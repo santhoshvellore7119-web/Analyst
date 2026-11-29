@@ -126,7 +126,7 @@ class ResearchEngine:
                     SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
                     SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes,
                     ROUND(SUM(batter_runs) * 100.0 / NULLIF(COUNT(CASE WHEN outcome_class != 8 THEN 1 END), 0), 2) as strike_rate,
-                    MAX(CASE WHEN is_wicket = 1 AND dismissed_player = batter THEN wicket_kind ELSE 'not out' END) as dismissal
+                    COALESCE(MAX(CASE WHEN is_wicket = 1 AND (dismissed_player = batter OR dismissed_player IS NULL OR dismissed_player = '') THEN COALESCE(wicket_kind, 'out') END), 'not out') as dismissal
                 FROM deliveries
                 WHERE match_id = ? AND innings = 1
                 GROUP BY batter
@@ -138,7 +138,7 @@ class ResearchEngine:
                 SELECT 
                     bowler,
                     COUNT(CASE WHEN outcome_class != 8 THEN 1 END) as balls,
-                    CONCAT(CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) / 6 AS VARCHAR), '.', CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) % 6 AS VARCHAR)) as overs,
+                    CONCAT(CAST(CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) / 6 AS INT) AS VARCHAR), '.', CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) % 6 AS VARCHAR)) as overs,
                     SUM(total_runs) as runs,
                     SUM(is_wicket) as wickets,
                     SUM(CASE WHEN total_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END) as dots,
@@ -158,7 +158,7 @@ class ResearchEngine:
                     SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
                     SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes,
                     ROUND(SUM(batter_runs) * 100.0 / NULLIF(COUNT(CASE WHEN outcome_class != 8 THEN 1 END), 0), 2) as strike_rate,
-                    MAX(CASE WHEN is_wicket = 1 AND dismissed_player = batter THEN wicket_kind ELSE 'not out' END) as dismissal
+                    COALESCE(MAX(CASE WHEN is_wicket = 1 AND (dismissed_player = batter OR dismissed_player IS NULL OR dismissed_player = '') THEN COALESCE(wicket_kind, 'out') END), 'not out') as dismissal
                 FROM deliveries
                 WHERE match_id = ? AND innings = 2
                 GROUP BY batter
@@ -170,7 +170,7 @@ class ResearchEngine:
                 SELECT 
                     bowler,
                     COUNT(CASE WHEN outcome_class != 8 THEN 1 END) as balls,
-                    CONCAT(CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) / 6 AS VARCHAR), '.', CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) % 6 AS VARCHAR)) as overs,
+                    CONCAT(CAST(CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) / 6 AS INT) AS VARCHAR), '.', CAST(COUNT(CASE WHEN outcome_class != 8 THEN 1 END) % 6 AS VARCHAR)) as overs,
                     SUM(total_runs) as runs,
                     SUM(is_wicket) as wickets,
                     SUM(CASE WHEN total_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END) as dots,
