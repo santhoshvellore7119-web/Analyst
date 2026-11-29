@@ -16,7 +16,8 @@ from sklearn.calibration import calibration_curve
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "processed")
 SAVED_DIR = os.path.join(os.path.dirname(__file__), "saved")
-REPORT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "reports")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPORT_DIR = os.path.join(REPO_ROOT, "reports")
 
 OUTCOME_MAP = {
     0: "dot",
@@ -255,26 +256,29 @@ def train_all_models():
             "p100": round(float(r['p100']), 3)
         }
 
-    # 10. Save all artifacts
-    print("Saving model artifacts...")
-    model_artifact = {
-        "model": model,
+    # 10. Save all artifacts natively (NO pickle - native LightGBM text format & JSON)
+    print("Saving model artifacts in native LightGBM format and JSON...")
+    model_txt_path = os.path.join(SAVED_DIR, "ball_outcome_model.txt")
+    model.save_model(model_txt_path)
+
+    meta_artifact = {
+        "model_version": "0.1.0",
+        "format": "LightGBM Native Booster Text Format",
+        "train_date": "2026-11-29",
+        "dataset": "Cricsheet IPL Open Data (2008-2024)",
+        "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: 2024)",
         "feature_cols": feature_cols,
-        "encoders": {
-            "hand": le_hand,
-            "bowler_type": le_bowler_type,
-            "phase": le_phase
-        },
         "venue_par": venue_par_dict,
         "global_par": global_par,
         "outcome_map": OUTCOME_MAP,
         "baseline_probs": baseline_probs.tolist()
     }
-    with open(os.path.join(SAVED_DIR, "ball_outcome_model.pkl"), "wb") as f:
-        pickle.dump(model_artifact, f)
+    with open(os.path.join(SAVED_DIR, "model_meta.json"), "w") as f:
+        json.dump(meta_artifact, f, indent=2)
 
+    compact_matchups = {k: v for k, v in matchup_records.items() if v['balls'] >= 12}
     with open(os.path.join(SAVED_DIR, "matchups.json"), "w") as f:
-        json.dump(matchup_records, f, indent=2)
+        json.dump(compact_matchups, f, separators=(',', ':'))
 
     with open(os.path.join(SAVED_DIR, "milestones.json"), "w") as f:
         json.dump(milestone_dict, f, indent=2)

@@ -1,91 +1,102 @@
-# PitchIQ: Free Professional Cricket Analytics Platform
+# PitchIQ: Open-Source Professional Cricket Analytics Platform
 
-Live analysis, on-demand data, trained prediction models, and Hawk-Eye-style ball tracking, built on a zero-licence-cost stack adhering to the **PitchIQ Master Plan**.
+Live match analysis, calibrated prediction models, 3D ball trajectory simulation, and on-demand analytics on a zero-licence-cost stack.
 
----
-
-## 1. System Architecture & Zero-Licence Stack
-
-- **Data Store & Analytics Engine**: In-memory **DuckDB** + column-oriented **Parquet** files indexing 295,732 deliveries across 1,243 historical IPL matches (2008–2024) from Cricsheet Open Data.
-- **Machine Learning**: **LightGBM** multiclass ball-outcome classification, isotonic calibration, and empirical Bayes shrinkage.
-- **Simulation**: Vectorized **Monte Carlo engine** running 5,000–10,000 forward simulations per ball in < 50ms.
-- **Tracking Physics**: **PitchIQ Tracking** 3D aerodynamic trajectory solver with Magnus swing/drift, seam/spin pitch collision, restitution, and official Hawkeye LBW adjudication with Umpire's Call margins.
-- **Field Optimization**: Real geometry 2D ground model with 30-yard inner circle, boundary detection, legal restriction checks (Powerplay max 2 outside, Bodyline leg-side checks), and gap vulnerability heatmap.
-- **Query & NLP Engine**: Natural Language to SQL converter executing safe read-only queries on DuckDB.
-- **Backend**: **FastAPI** + **Uvicorn** REST & WebSocket server.
-- **Frontend**: Responsive Single-Page Application (SPA) with dark-mode sports design, HTML5 Canvas 3D pitch view, and interactive charts.
+[![PitchIQ CI](https://github.com/santhoshvellore7119-web/Analyst/actions/workflows/ci.yml/badge.svg)](https://github.com/santhoshvellore7119-web/Analyst/actions)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%20%7C%203.11%20%7C%203.12-blue)](pyproject.toml)
 
 ---
 
-## 2. Models & Calibration Verification
+## 1. Quickstart (Under 5 Minutes)
 
-PitchIQ strictly follows the Master Plan training principles:
-1. **Time-Based Splits Only**: Training on seasons $\le 2021$ (208,042 deliveries), Validation on 2022–2023 (35,775 deliveries), and Holdout Testing on the **2024 Season** (51,915 deliveries). No future leakage.
-2. **Probability Calibration**: Calibrated against empirical baselines.
-3. **Evaluation on 2024 Holdout Test Set**:
-
-| Model Metric | PitchIQ Model | Historical Baseline | Quality Bar Status |
-|---|---|---|---|
-| **Multiclass Log Loss** | **1.6448** | 1.6889 | **Beats Baseline (+2.6% improvement)** |
-| **Wicket Brier Score** | **0.04794** | 0.04823 | **Beats Baseline** |
-| **Dot Ball Brier Score** | **0.18677** | 0.19501 | **Beats Baseline** |
-| **Boundary Brier Score** | **0.16242** | 0.16602 | **Beats Baseline** |
-
-### Empirical Bayes Matchup Shrinkage
-To eliminate small-sample noise (e.g. 10 balls between batter and bowler), PitchIQ applies empirical Bayes shrinkage:
-$$
-\hat{\theta} = w \cdot \bar{x}_{\text{actual}} + (1 - w) \cdot \mu_{\text{prior}}
-$$
-where sample weight $w = \frac{n}{n + 30}$. Over 25,000 head-to-head pairs are indexed.
-
----
-
-## 3. Quick Start & Execution
-
-### 1-Click Launch
-Double-click `run_pitchiq.bat` or run:
+### Installation
+Clone the repository and install in editable mode:
 ```bash
-python start_pitchiq.py
-```
-This automatically boots the FastAPI backend and opens the PitchIQ web app at:
-- **Web Interface**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
-- **Interactive API Docs (Swagger)**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-
-### Running Automated Test Suite
-To execute the QA suite across data integrity, model inference, Monte Carlo simulation, 3D tracking physics, field rules, and REST endpoints:
-```bash
-python -m unittest pitchiq/tests/test_pitchiq.py
+git clone https://github.com/santhoshvellore7119-web/Analyst.git
+cd Analyst
+pip install -e .
 ```
 
----
-
-## 4. Platform Features
-
-1. **Live Match Centre**:
-   - Real-time scorecard, CRR, Target, and RRR.
-   - 10,000-sim Monte Carlo Win Probability dynamic curve.
-   - Projected score bands (median $p50$, $80\%$ confidence range $p10 - p90$).
-   - Match Pressure Index gauge ($0 - 100$).
-   - Next-ball outcome probabilities (Dot, 1, 2, 4, 6, Wicket, Extra).
-2. **PitchIQ 3D Ball Tracking & LBW Predictor**:
-   - Full 3D trajectory visualization on cricket pitch with perspective projection.
-   - Interactive speed ($80-155$ km/h), pitch length, swing acceleration, and spin turn sliders.
-   - Official Hawk-Eye style LBW decision protocol: Pitching (In Line / Outside Off / Outside Leg), Impact, and Wickets Hitting with Umpire's Call margins.
-3. **Field Setting Analyzer & Optimizer**:
-   - 2D cricket ground with 30-yard circle and 70m boundary rope.
-   - Automated rules engine validating Powerplay limits and anti-Bodyline leg-side limits.
-   - Boundary gap detection highlighting vulnerable scoring angles.
-   - 3 tactical presets: Run Containment, Attacking Wicket Trap, and Death Overs Protection.
-4. **Matchup Engine**:
-   - Direct head-to-head lookup between any batter and bowler.
-   - Shows raw stats vs Bayes shrunk strike rate and dismissal risk.
-5. **Natural Language to DuckDB SQL Query**:
-   - Translates English questions into validated read-only SQL queries.
-   - Instant sortable data table and CSV download.
+### Launch
+Start the platform and web dashboard:
+```bash
+pitchiq
+```
+Or launch directly into the **Manual Live Match Scorer**:
+```bash
+pitchiq score
+```
+The web dashboard opens automatically at [http://127.0.0.1:8000](http://127.0.0.1:8000).
 
 ---
 
-## 5. Legal & Data Attribution
+## 2. Pluggable Real-Time Data Architecture
 
-- Data source: **Cricsheet** open data format ([cricsheet.org](https://cricsheet.org)) used under Creative Commons attribution terms.
-- Disclaimers: Hawk-Eye is a trademark of Sony. PitchIQ Tracking is an independent physical simulation approximation.
+Real, legal, ball-by-ball live cricket feeds are rare and often restricted. PitchIQ does not rely on fragile web scraping. Instead, it provides a clean **FeedAdapter** interface with three built-in modes:
+
+1. **ManualScorerAdapter**: Interactive real-time scorer allowing you or any user to score an in-progress local or televised match ball-by-ball. This makes real live prediction immediately usable for any cricket match with zero external API dependencies.
+2. **ReplayAdapter**: High-fidelity replay of 1,243 historical matches with variable playback speeds ($1\times, 2\times, 5\times$) for testing, verification, and strategy simulation.
+3. **HttpPollAdapter**: A template adapter for polling external REST score APIs using custom API keys and field mapping configurations. Users are responsible for complying with their data provider's terms.
+
+---
+
+## 3. Machine Learning & Calibration
+
+PitchIQ is built with scientific rigor and transparent evaluations:
+- **Strict Time-Based Splits**: Training on seasons $\le 2021$ ($208,042$ deliveries), validation on $2022–2023$ ($35,775$ deliveries), and holdout testing on the **2024 season** ($51,915$ deliveries). Zero future-leakage.
+- **Native Model Format**: Models are saved in native LightGBM text format (`ball_outcome_model.txt`) with metadata (`model_meta.json`) instead of unsafe Python pickles.
+- **Holdout Benchmarks (2024 Season)**:
+  - Multiclass Log Loss: **1.6448** vs. Baseline **1.6889** (+2.6% improvement)
+  - Wicket Brier Score: **0.04794** vs. Baseline **0.04823**
+  - Dot Ball Brier Score: **0.18677** vs. Baseline **0.19501**
+  - Boundary Brier Score: **0.16242** vs. Baseline **0.16602**
+- **Empirical Bayes Matchup Shrinkage**: Eliminates small-sample variance across $25,000+$ batter vs. bowler matchups using prior weighting $w = \frac{n}{n + 30}$.
+
+Full model card and reproducible training parameters are available in [`reports/model_card.md`](reports/model_card.md).
+
+---
+
+## 4. Platform Modules
+
+- **Live Match Centre**: Ball-by-ball live scores, 10,000-run Monte Carlo win probability curve, projected score ranges ($p10 - p90$), pressure meter ($0-100$), and next-ball outcome distribution.
+- **PitchIQ Ball Trajectory Simulator**: 3D aerodynamic physics model (gravity, drag, Magnus swing, pitch bounce, and spin turn) with official LBW adjudication protocol and *Umpire's Call* margins.
+- **Field Setting Analyzer & Optimizer**: 2D ground model with ICC 30-yard circle rule validation, anti-bodyline leg-side checks, and boundary gap detection.
+- **Natural Language to DuckDB SQL**: Converts English cricket queries into safe, parameterized, read-only SQL queries over $295,000+$ deliveries.
+
+---
+
+## 5. CLI Commands
+
+```bash
+pitchiq              # Start server and open dashboard
+pitchiq score        # Open Manual Live Scorer
+pitchiq build-data   # Download and rebuild Cricsheet DuckDB database
+pitchiq train        # Train LightGBM model and update model card
+pitchiq test         # Run unit and integration tests
+```
+
+---
+
+## 6. Testing
+
+Run all unit, safety, and integration tests:
+```bash
+pitchiq test
+# or
+python -m unittest discover tests
+```
+
+---
+
+## 7. Data Attribution & Legal Disclaimers
+
+- **Data Attribution**: Match data is provided courtesy of [Cricsheet](https://cricsheet.org/) under the Creative Commons Attribution 4.0 International (CC BY 4.0) license. See [`DATA_LICENSE.md`](DATA_LICENSE.md).
+- **Trademark Notice**: "Hawk-Eye" is a registered trademark of Sony / Hawk-Eye Innovations Ltd. PitchIQ's ball trajectory simulation is an independent approximation. "IPL" and team names are used purely descriptively.
+- **Non-Betting Disclaimer**: All projections and win probabilities are probabilistic statistical estimates for educational and analytical research. PitchIQ is not a betting tool.
+
+---
+
+## 8. License
+
+PitchIQ is licensed under the [Apache License, Version 2.0](LICENSE).

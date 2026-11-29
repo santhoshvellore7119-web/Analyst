@@ -84,6 +84,9 @@
     <button onclick="switchTab('match-centre')" id="tab-match-centre" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 bg-emerald-600 text-white">
       <i data-lucide="tv" class="w-4 h-4"></i> Live Match Centre
     </button>
+    <button onclick="switchTab('scorer')" id="tab-scorer" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
+      <i data-lucide="edit-3" class="w-4 h-4"></i> Manual Live Scorer
+    </button>
     <button onclick="switchTab('tracking')" id="tab-tracking" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
       <i data-lucide="crosshair" class="w-4 h-4"></i> PitchIQ 3D Tracking & LBW
     </button>
@@ -273,6 +276,91 @@
       </div>
     </section>
 
+
+    <!-- TAB: MANUAL LIVE MATCH SCORER -->
+    <section id="section-scorer" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="edit-3" class="w-5 h-5 text-emerald-400"></i> Manual Live Match Scorer (Zero-API Real Live Feed)
+            </h2>
+            <p class="text-xs text-gray-400">Score any in-progress match in real time. Every ball instantly updates win probabilities, 3D trajectory, and field gap heatmaps.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="activateManualAdapter()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-4 h-4"></i> Activate Manual Scorer Feed
+            </button>
+            <button onclick="resetManualMatch()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg text-xs font-medium border border-gray-700">
+              Reset Match
+            </button>
+          </div>
+        </div>
+
+        <!-- Scorer Matchup Form -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <div>
+            <label class="text-xs text-gray-400 font-medium">Striker Name:</label>
+            <input type="text" id="scorer-batter" value="V Kohli" class="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 font-medium">Batter Hand:</label>
+            <select id="scorer-batter-hand" class="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-emerald-500">
+              <option value="RHB">Right Hand Bat (RHB)</option>
+              <option value="LHB">Left Hand Bat (LHB)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 font-medium">Bowler Name:</label>
+            <input type="text" id="scorer-bowler" value="JJ Bumrah" class="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 font-medium">Bowler Style:</label>
+            <select id="scorer-bowler-type" class="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-emerald-500">
+              <option value="Right-arm Pace">Right-arm Pace</option>
+              <option value="Left-arm Pace">Left-arm Pace</option>
+              <option value="Off-spin">Off-spin</option>
+              <option value="Leg-spin">Leg-spin</option>
+              <option value="Left-arm Spin">Left-arm Spin</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Fast One-Tap Delivery Buttons -->
+        <div class="bg-gray-800/40 rounded-xl p-4 border border-gray-800 space-y-3">
+          <span class="text-xs font-semibold text-gray-300">Quick Ball Scoring:</span>
+          <div class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-9 gap-3">
+            <button onclick="submitBallAction(0, 0, null, false)" class="p-3 bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 rounded-xl text-center font-extrabold text-base transition">
+              DOT (0)
+            </button>
+            <button onclick="submitBallAction(1, 0, null, false)" class="p-3 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-400 rounded-xl text-center font-extrabold text-base transition">
+              1 RUN
+            </button>
+            <button onclick="submitBallAction(2, 0, null, false)" class="p-3 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-400 rounded-xl text-center font-extrabold text-base transition">
+              2 RUNS
+            </button>
+            <button onclick="submitBallAction(3, 0, null, false)" class="p-3 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-400 rounded-xl text-center font-extrabold text-base transition">
+              3 RUNS
+            </button>
+            <button onclick="submitBallAction(4, 0, null, false)" class="p-3 bg-blue-950/60 hover:bg-blue-900 border border-blue-500/40 text-blue-400 rounded-xl text-center font-extrabold text-base transition">
+              FOUR (4)
+            </button>
+            <button onclick="submitBallAction(6, 0, null, false)" class="p-3 bg-purple-950/60 hover:bg-purple-900 border border-purple-500/40 text-purple-400 rounded-xl text-center font-extrabold text-base transition">
+              SIX (6)
+            </button>
+            <button onclick="submitBallAction(0, 0, null, true, 'bowled')" class="p-3 bg-red-950/60 hover:bg-red-900 border border-red-500/40 text-red-400 rounded-xl text-center font-extrabold text-base transition">
+              WICKET
+            </button>
+            <button onclick="submitBallAction(0, 1, 'wide', false)" class="p-3 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-base transition">
+              WIDE (+1)
+            </button>
+            <button onclick="submitBallAction(0, 1, 'noball', false)" class="p-3 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-base transition">
+              NO BALL
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- TAB 2: PITCHIQ 3D TRACKING & LBW PREDICTOR -->
     <section id="section-tracking" class="hidden space-y-6">
@@ -845,16 +933,77 @@
       document.getElementById('tab-' + tabId).classList.add('bg-emerald-600', 'text-white');
       document.getElementById('tab-' + tabId).classList.remove('text-gray-400');
 
-      ['match-centre', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
-        document.getElementById('section-' + t).classList.add('hidden');
+      ['match-centre', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
+        const el = document.getElementById('section-' + t);
+        if (el) el.classList.add('hidden');
       });
-      document.getElementById('section-' + tabId).classList.remove('hidden');
+      const targetSec = document.getElementById('section-' + tabId);
+      if (targetSec) targetSec.classList.remove('hidden');
       activeTab = tabId;
 
       if (tabId === 'tracking') {
         drawPitch3D();
       } else if (tabId === 'field-optimizer') {
         drawCricketField();
+      }
+    }
+
+    // Manual Live Scorer Handlers
+    async function activateManualAdapter() {
+      try {
+        const res = await fetch('/api/adapter/switch', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ adapter_type: 'MANUAL' })
+        });
+        const data = await res.json();
+        if (data.success) {
+          alert('Manual Live Scorer is now ACTIVE! Every ball you score here updates live match predictions.');
+        }
+      } catch (e) {
+        console.error('Activate manual adapter error:', e);
+      }
+    }
+
+    async function resetManualMatch() {
+      try {
+        await fetch('/api/scorer/reset', { method: 'POST' });
+        winHistory = [50];
+        drawWinChart();
+        alert('Manual match reset to 0/0 (Over 0.0).');
+      } catch (e) {
+        console.error('Reset error:', e);
+      }
+    }
+
+    async function submitBallAction(runsBatter, runsExtra, extraType, isWicket, wicketKind) {
+      const batter = document.getElementById('scorer-batter').value.trim() || 'Striker';
+      const bowler = document.getElementById('scorer-bowler').value.trim() || 'Bowler';
+      const batterHand = document.getElementById('scorer-batter-hand').value;
+      const bowlerType = document.getElementById('scorer-bowler-type').value;
+
+      try {
+        const res = await fetch('/api/scorer/submit', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            batter: batter,
+            bowler: bowler,
+            runs_batter: runsBatter,
+            extra_runs: runsExtra,
+            extra_type: extraType,
+            is_wicket: isWicket,
+            wicket_kind: wicketKind || (isWicket ? 'caught' : ''),
+            batter_hand: batterHand,
+            bowler_type: bowlerType
+          })
+        });
+        const data = await res.json();
+        if (data.success && data.pipeline_packet) {
+          handleLiveDelivery(data.pipeline_packet);
+        }
+      } catch (e) {
+        console.error('Submit ball error:', e);
       }
     }
 

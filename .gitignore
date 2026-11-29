@@ -1,14 +1,29 @@
-# Byte-compiled / optimized / DLL files
+# Large data files and databases
+*.duckdb
+*.duckdb.wal
+*.zip
+*.parquet
+*.pkl
+
+# Byte-compiled / build artifacts
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+dist/
+build/
 
-# Testing and caches
+# Testing and linters
 .pytest_cache/
 .coverage
 htmlcov/
+.ruff_cache/
 
-# Logs and temp
+# Logs and virtual environments
 *.log
+.env
+.venv/
+env/
+venv/
 .DS_Store
 Thumbs.db

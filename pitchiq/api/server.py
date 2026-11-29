@@ -1,0 +1,301 @@
+"""
+PitchIQ FastAPI Server
+Provides high-performance REST APIs, WebSocket endpoints (/ws/live),
+live health/metrics monitoring, manual scorer endpoints, and natural language query.
+"""
+
+import os
+import json
+import time
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any
+
+from pitchiq.engine.simulator import simulator
+from pitchiq.engine.ball_tracking import ball_tracker
+from pitchiq.engine.field_optimizer import field_optimizer
+from pitchiq.engine.nl_query import query_engine
+from pitchiq.engine.replay_engine import replay_engine
+from pitchiq.engine.live_feed import live_feed
+
+STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
+SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+REPORT_PATH = os.path.join(REPO_ROOT, "reports", "evaluation_report.json")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup: connect active adapter and start background loop
+    await live_feed.adapter.connect()
+    live_feed.start()
+    yield
+    # Shutdown
+    live_feed.stop()
+    await live_feed.adapter.close()
+
+app = FastAPI(
+    title="PitchIQ Cricket Analytics API",
+    description="Professional Open-Source Cricket Analytics Platform",
+    version="0.1.0",
+    lifespan=lifespan
+)
+
+# Mount static files
+if os.path.exists(STATIC_DIR):
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+# Request Models
+class ManualBallRequest(BaseModel):
+    batter: str = "Striker"
+    bowler: str = "Bowler"
+    runs_batter: int = Field(0, ge=0, le=6)
+    extra_runs: int = Field(0, ge=0, le=7)
+    extra_type: Optional[str] = None # "wide", "noball", "bye", "legbye"
+    is_wicket: bool = False
+    wicket_kind: str = ""
+    dismissed_player: str = ""
+    batter_hand: str = "RHB"
+    bowler_type: str = "Right-arm Pace"
+
+class AdapterSwitchRequest(BaseModel):
+    adapter_type: str  # "REPLAY", "MANUAL", "HTTP_POLL"
+    match_id: Optional[str] = None
+    speed: Optional[float] = 1.0
+    url: Optional[str] = None
+
+class TrackingRequest(BaseModel):
+    speed_kmh: float = 138.0
+    release_x: float = 0.35
+    release_z: float = 2.10
+    release_angle_vert: float = -4.5
+    release_angle_horiz: float = -1.2
+    pitch_y: float = 15.2
+    swing_accel: float = 0.8
+    spin_turn_deg: float = 0.0
+    batter_impact_y: float = 18.8
+
+class NLQueryRequest(BaseModel):
+    query: str
+
+class SQLQueryRequest(BaseModel):
+    sql: str
+    params: Optional[List[Any]] = None
+
+class MatchupRequest(BaseModel):
+    batter: str
+    bowler: str
+
+class PredictBallRequest(BaseModel):
+    innings: int = 1
+    over: int = 0
+    ball: int = 1
+    current_score: int = 0
+    wickets: int = 0
+    balls_remaining: int = 120
+    crr: float = 0.0
+    target: int = 0
+    runs_needed: int = 0
+    rrr: float = 0.0
+    batter_hand: str = "RHB"
+    bowler_type: str = "Right-arm Pace"
+    venue: str = "Wankhede Stadium"
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_index():
+    index_file = os.path.join(STATIC_DIR, "index.html")
+    if os.path.exists(index_file):
+        with open(index_file, "r", encoding="utf-8") as f:
+            return f.read()
+    return "<h1>PitchIQ Backend Running</h1><p>Static dashboard not found.</p>"
+
+# Health & Metrics Monitoring Endpoints
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "healthy",
+        "version": "0.1.0",
+        "uptime_seconds": round(time.time() - live_feed.start_time, 1),
+        "adapter_active": live_feed.adapter_type
+    }
+
+@app.get("/metrics")
+async def metrics():
+    lat = live_feed.get_latency_stats()
+    return {
+        "latency_p50_ms": lat["p50"],
+        "latency_p95_ms": lat["p95"],
+        "latency_samples": lat["samples"],
+        "active_websocket_connections": len(live_feed.active_connections),
+        "events_processed_total": live_feed.event_counter
+    }
+
+# WebSocket Real-Time Endpoint
+@app.websocket("/ws/live")
+async def websocket_live_endpoint(websocket: WebSocket):
+    await live_feed.connect(websocket)
+    try:
+        while True:
+            data = await websocket.receive_text()
+            try:
+                msg = json.loads(data)
+                cmd = msg.get("command")
+                if cmd == "SET_SPEED":
+                    speed = float(msg.get("speed", 1.0))
+                    if isinstance(live_feed.adapter, ReplayAdapter):
+                        live_feed.adapter.speed_multiplier = speed
+                elif cmd == "PAUSE":
+                    live_feed.stop()
+                elif cmd == "RESUME":
+                    live_feed.start()
+            except Exception:
+                pass
+    except WebSocketDisconnect:
+        live_feed.disconnect(websocket)
+
+# Manual Live Scorer Endpoints
+@app.post("/api/scorer/submit")
+async def submit_manual_ball(req: ManualBallRequest):
+    """Submits a delivery from the manual live scorer and pushes through prediction pipeline."""
+    deliv = live_feed.manual_scorer.submit_ball(
+        batter=req.batter,
+        bowler=req.bowler,
+        runs_batter=req.runs_batter,
+        extra_runs=req.extra_runs,
+        extra_type=req.extra_type,
+        is_wicket=req.is_wicket,
+        wicket_kind=req.wicket_kind,
+        dismissed_player=req.dismissed_player,
+        batter_hand=req.batter_hand,
+        bowler_type=req.bowler_type
+    )
+    # Process immediately
+    packet = await live_feed.process_delivery(deliv)
+    return {"success": True, "delivery": deliv.dict(), "pipeline_packet": packet}
+
+@app.post("/api/scorer/reset")
+async def reset_manual_scorer(match_id: str = "LIVE_MATCH_01", target: int = 0):
+    live_feed.manual_scorer = ManualScorerAdapter(match_id=match_id, target=target)
+    if live_feed.adapter_type == "MANUAL":
+        live_feed.adapter = live_feed.manual_scorer
+    return {"success": True, "match_id": match_id, "target": target}
+
+@app.post("/api/adapter/switch")
+async def switch_adapter_endpoint(req: AdapterSwitchRequest):
+    await live_feed.switch_adapter(
+        adapter_type=req.adapter_type,
+        match_id=req.match_id,
+        speed=req.speed or 1.0,
+        url=req.url
+    )
+    return {"success": True, "active_adapter": live_feed.adapter_type}
+
+@app.get("/api/matches")
+async def list_matches(limit: int = 25):
+    return {"matches": replay_engine.get_available_matches(limit=limit)}
+
+@app.post("/api/predict/ball")
+async def predict_ball(req: PredictBallRequest):
+    state = req.dict()
+    probs = simulator.get_ball_outcome_probs(state)
+    sim_res = simulator.simulate_innings(state, n_sims=5000)
+    labels = ["Dot", "1 Run", "2 Runs", "3 Runs", "4 Runs", "5 Runs", "6 Runs", "Wicket", "Extra"]
+    return {
+        "probabilities": {label: round(float(p), 4) for label, p in zip(labels, probs)},
+        "simulation": sim_res
+    }
+
+# Standard Analytical Query Endpoints
+@app.post("/api/query/nl")
+async def query_natural_language(req: NLQueryRequest):
+    sql, params = query_engine.natural_language_to_sql(req.query)
+    res = query_engine.execute_safe_sql(sql, params=params)
+    res["generated_sql"] = sql
+    return res
+
+@app.post("/api/query/sql")
+async def query_sql(req: SQLQueryRequest):
+    return query_engine.execute_safe_sql(req.sql, params=req.params)
+
+@app.post("/api/tracking/simulate")
+async def simulate_tracking(req: TrackingRequest):
+    traj = ball_tracker.simulate_delivery(
+        speed_kmh=req.speed_kmh,
+        release_x=req.release_x,
+        release_z=req.release_z,
+        release_angle_vert=req.release_angle_vert,
+        release_angle_horiz=req.release_angle_horiz,
+        pitch_y=req.pitch_y,
+        swing_accel=req.swing_accel,
+        spin_turn_deg=req.spin_turn_deg,
+        batter_impact_y=req.batter_impact_y
+    )
+    return traj
+
+@app.post("/api/matchup")
+async def get_matchup(req: MatchupRequest):
+    matchups_file = os.path.join(SAVED_DIR, "matchups.json")
+    if not os.path.exists(matchups_file):
+        raise HTTPException(status_code=404, detail="Matchup records not found")
+    with open(matchups_file, "r") as f:
+        data = json.load(f)
+    key = f"{req.batter}__vs__{req.bowler}"
+    if key in data:
+        return {"found": True, "matchup": data[key]}
+
+    b_sub = req.batter.lower()
+    bw_sub = req.bowler.lower()
+    for k, v in data.items():
+        if b_sub in v["batter"].lower() and bw_sub in v["bowler"].lower():
+            return {"found": True, "matchup": v}
+
+    # Fallback to dynamic DuckDB query if available
+    try:
+        sql = """
+            SELECT batter, bowler, COUNT(*) as balls,
+                   SUM(batter_runs) as runs,
+                   SUM(is_wicket) as wickets,
+                   SUM(CASE WHEN batter_runs = 0 AND is_wicket = 0 THEN 1 ELSE 0 END) as dots,
+                   SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
+                   SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
+            FROM deliveries
+            WHERE LOWER(batter) LIKE ? AND LOWER(bowler) LIKE ?
+            GROUP BY batter, bowler
+        """
+        res = query_engine.execute_safe_sql(sql, params=[f"%{b_sub}%", f"%{bw_sub}%"])
+        if res.get("success") and res.get("data"):
+            row = res["data"][0]
+            balls = int(row["balls"])
+            runs = int(row["runs"])
+            sr = round(runs * 100.0 / balls, 2) if balls > 0 else 0.0
+            return {
+                "found": True,
+                "matchup": {
+                    "batter": row["batter"],
+                    "bowler": row["bowler"],
+                    "balls": balls,
+                    "runs": runs,
+                    "wickets": int(row["wickets"]),
+                    "dots": int(row["dots"]),
+                    "fours": int(row["fours"]),
+                    "sixes": int(row["sixes"]),
+                    "raw_strike_rate": sr,
+                    "shrunk_strike_rate": sr
+                }
+            }
+    except Exception:
+        pass
+
+    return {
+        "found": False,
+        "message": f"No direct head-to-head recorded between {req.batter} and {req.bowler}."
+    }
+
+@app.get("/api/evaluation")
+async def get_evaluation_report():
+    if os.path.exists(REPORT_PATH):
+        with open(REPORT_PATH, "r") as f:
+            return json.load(f)
+    return {"message": "Report not yet generated"}

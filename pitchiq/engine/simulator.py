@@ -5,11 +5,13 @@ innings score distributions (p10, p50, p90), and pressure indices.
 """
 
 import os
-import pickle
+import json
 import numpy as np
+import lightgbm as lgb
 
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
-MODEL_PKL = os.path.join(SAVED_DIR, "ball_outcome_model.pkl")
+MODEL_TXT = os.path.join(SAVED_DIR, "ball_outcome_model.txt")
+META_JSON = os.path.join(SAVED_DIR, "model_meta.json")
 
 class PitchIQSimulator:
     def __init__(self):
@@ -21,19 +23,20 @@ class PitchIQSimulator:
         self.load_model()
 
     def load_model(self):
-        if os.path.exists(MODEL_PKL):
+        if os.path.exists(MODEL_TXT):
             try:
-                with open(MODEL_PKL, "rb") as f:
-                    data = pickle.load(f)
-                    self.model = data.get("model")
-                    self.feature_cols = data.get("feature_cols", [])
-                    self.venue_par = data.get("venue_par", {})
-                    self.global_par = data.get("global_par", 165.0)
-                    bp = data.get("baseline_probs")
-                    if bp:
-                        self.baseline_probs = np.array(bp)
+                self.model = lgb.Booster(model_file=MODEL_TXT)
+                if os.path.exists(META_JSON):
+                    with open(META_JSON, "r") as f:
+                        meta = json.load(f)
+                        self.feature_cols = meta.get("feature_cols", [])
+                        self.venue_par = meta.get("venue_par", {})
+                        self.global_par = meta.get("global_par", 165.0)
+                        bp = meta.get("baseline_probs")
+                        if bp:
+                            self.baseline_probs = np.array(bp)
             except Exception as e:
-                print(f"Warning loading model in simulator: {e}")
+                print(f"Warning loading LightGBM native model: {e}")
 
     def get_ball_outcome_probs(self, state: dict) -> np.ndarray:
         """
@@ -60,7 +63,7 @@ class PitchIQSimulator:
             self.venue_par.get(state.get("venue"), self.global_par)
         ]
         X = np.array([features])
-        probs = self.model.predict(X, num_iteration=self.model.best_iteration)[0]
+        probs = self.model.predict(X)[0]
         return probs
 
     def simulate_innings(self, state: dict, n_sims: int = 5000) -> dict:

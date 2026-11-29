@@ -1,0 +1,120 @@
+"""
+PitchIQ CLI Entry Point
+Provides command-line interface for running the platform, building data, training models, and manual scoring.
+"""
+
+import sys
+import os
+import argparse
+import webbrowser
+import uvicorn
+
+def cmd_run(args):
+    """Starts the PitchIQ server."""
+    host = args.host
+    port = args.port
+    url = f"http://{host}:{port}"
+
+    print("=" * 68)
+    print("  PitchIQ: Open-Source Professional Cricket Analytics Platform")
+    print("=" * 68)
+    print(f"  • Web Dashboard:    {url}")
+    print(f"  • Live Manual Scorer: {url}#scorer")
+    print(f"  • REST & WebSocket API: {url}/docs")
+    print("=" * 68)
+
+    if not args.no_browser:
+        try:
+            webbrowser.open(url)
+        except Exception:
+            pass
+
+    from pitchiq.api.server import app
+    uvicorn.run(app, host=host, port=port, log_level="info")
+
+def cmd_build_data(args):
+    """Downloads Cricsheet open data and builds DuckDB and Parquet datasets."""
+    print("Starting data ingestion and DuckDB build...")
+    from pitchiq.data.pipeline import extract_cricsheet_data
+    extract_cricsheet_data(max_matches=args.limit)
+    print("Data build completed successfully!")
+
+def cmd_train(args):
+    """Trains calibrated LightGBM model and generates reproducible model card."""
+    print("Starting professional model training suite...")
+    from pitchiq.models.train_models import train_all_models
+    train_all_models()
+    print("Model training and model card generation complete!")
+
+def cmd_score(args):
+    """Launches server directly to the manual live scorer."""
+    args.no_browser = False
+    args.host = "127.0.0.1"
+    args.port = 8000
+    print("Opening PitchIQ Manual Live Scorer...")
+    try:
+        webbrowser.open("http://127.0.0.1:8000#scorer")
+    except Exception:
+        pass
+    from pitchiq.api.server import app
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+
+def cmd_test(args):
+    """Runs automated test suite."""
+    import unittest
+    tests_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "tests")
+    print(f"Discovering and running tests in {tests_dir}...")
+    loader = unittest.TestLoader()
+    suite = loader.discover(tests_dir)
+    runner = unittest.TextTestRunner(verbosity=2)
+    result = runner.run(suite)
+    sys.exit(0 if result.wasSuccessful() else 1)
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="pitchiq",
+        description="PitchIQ: Real-Time Open-Source Cricket Analytics Platform"
+    )
+    parser.add_argument("--version", action="version", version="%(prog)s 0.1.0")
+
+    subparsers = parser.add_subparsers(dest="command", help="Available subcommands")
+
+    # run command (default)
+    run_parser = subparsers.add_parser("run", help="Start the PitchIQ web server and live engine")
+    run_parser.add_argument("--host", default="127.0.0.1", help="Host address (default: 127.0.0.1)")
+    run_parser.add_argument("--port", type=int, default=8000, help="Port (default: 8000)")
+    run_parser.add_argument("--no-browser", action="store_true", help="Do not open browser automatically")
+
+    # build-data command
+    data_parser = subparsers.add_parser("build-data", help="Download Cricsheet open data and build DuckDB")
+    data_parser.add_argument("--limit", type=int, default=None, help="Limit number of matches parsed (optional)")
+
+    # train command
+    train_parser = subparsers.add_parser("train", help="Train calibrated LightGBM model and update model card")
+
+    # score command
+    score_parser = subparsers.add_parser("score", help="Open the Manual Live Match Scorer interface")
+
+    # test command
+    test_parser = subparsers.add_parser("test", help="Run automated test suite")
+
+    args = parser.parse_args()
+
+    if args.command is None or args.command == "run":
+        if args.command is None:
+            # Default to run options
+            args.host = "127.0.0.1"
+            args.port = 8000
+            args.no_browser = False
+        cmd_run(args)
+    elif args.command == "build-data":
+        cmd_build_data(args)
+    elif args.command == "train":
+        cmd_train(args)
+    elif args.command == "score":
+        cmd_score(args)
+    elif args.command == "test":
+        cmd_test(args)
+
+if __name__ == "__main__":
+    main()
