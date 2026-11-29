@@ -72,16 +72,16 @@
       <nav class="hidden md:flex items-center gap-1 text-slate-400">
         <div class="relative group">
           <button class="px-2.5 py-1 rounded hover:bg-slate-800 hover:text-slate-200 transition">File</button>
-          <div class="hidden group-hover:block absolute top-full left-0 w-48 bg-surface-900 border border-slate-800 rounded-lg shadow-xl py-1 z-50">
-            <button onclick="openTool('scorer')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="edit-3" class="w-3.5 h-3.5 text-brand-400"></i> New Match Scorer
-            </button>
+          <div class="hidden group-hover:block absolute top-full left-0 w-52 bg-surface-900 border border-slate-800 rounded-lg shadow-xl py-1 z-50">
             <button onclick="openTool('match-centre')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="tv" class="w-3.5 h-3.5 text-blue-400"></i> Load Replay Stream
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span> Live Match Centre
+            </button>
+            <button onclick="openTool('research')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
+              <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-400"></i> Historical Research Lab
             </button>
             <div class="border-t border-slate-800 my-1"></div>
             <button onclick="resetManualMatch()" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i> Reset Live State
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-amber-400"></i> Reset Live Match
             </button>
           </div>
         </div>
@@ -93,7 +93,7 @@
               <i data-lucide="layout" class="w-3.5 h-3.5 text-emerald-400"></i> Single App Focus
             </button>
             <button onclick="setLayoutMode('grid')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="grid" class="w-3.5 h-3.5 text-indigo-400"></i> Broadcast Control Room (Grid)
+              <i data-lucide="grid" class="w-3.5 h-3.5 text-indigo-400"></i> Broadcast Control Room
             </button>
             <div class="border-t border-slate-800 my-1"></div>
             <button onclick="toggleFullscreen()" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
@@ -105,20 +105,20 @@
         <div class="relative group">
           <button class="px-2.5 py-1 rounded hover:bg-slate-800 hover:text-slate-200 transition">Analytics</button>
           <div class="hidden group-hover:block absolute top-full left-0 w-56 bg-surface-900 border border-slate-800 rounded-lg shadow-xl py-1 z-50">
+            <button onclick="openTool('research')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
+              <i data-lucide="database" class="w-3.5 h-3.5 text-blue-400"></i> 1,243 Match Archive
+            </button>
             <button onclick="openTool('tracking')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
               <i data-lucide="crosshair" class="w-3.5 h-3.5 text-emerald-400"></i> 3D Ball Trajectory Simulator
             </button>
             <button onclick="openTool('field-optimizer')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="shield" class="w-3.5 h-3.5 text-blue-400"></i> Field Setting & Boundary Gaps
+              <i data-lucide="shield" class="w-3.5 h-3.5 text-amber-400"></i> Field Setting & Boundary Gaps
             </button>
             <button onclick="openTool('matchups')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
               <i data-lucide="swords" class="w-3.5 h-3.5 text-purple-400"></i> Empirical Bayes Matchup Engine
             </button>
             <button onclick="openTool('on-demand')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="search" class="w-3.5 h-3.5 text-amber-400"></i> Natural Language & SQL Console
-            </button>
-            <button onclick="openTool('models-card')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <i data-lucide="check-circle" class="w-3.5 h-3.5 text-teal-400"></i> Model Card & Calibration Audit
+              <i data-lucide="search" class="w-3.5 h-3.5 text-cyan-400"></i> Natural Language & SQL Console
             </button>
           </div>
         </div>
@@ -126,14 +126,14 @@
         <div class="relative group">
           <button class="px-2.5 py-1 rounded hover:bg-slate-800 hover:text-slate-200 transition">Feeds</button>
           <div class="hidden group-hover:block absolute top-full left-0 w-52 bg-surface-900 border border-slate-800 rounded-lg shadow-xl py-1 z-50">
-            <button onclick="switchFeedAdapter('REPLAY')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-blue-400"></span> Replay Feed (Simulation)
-            </button>
             <button onclick="switchFeedAdapter('MANUAL')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-brand-400"></span> Manual Live Scorer (Real Live)
+              <span class="w-2 h-2 rounded-full bg-brand-400"></span> Live In-Play (Manual Scorer)
+            </button>
+            <button onclick="switchFeedAdapter('REPLAY')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-blue-400"></span> Historical Replay Simulation
             </button>
             <button onclick="switchFeedAdapter('HTTP_POLL')" class="w-full text-left px-3 py-1.5 hover:bg-slate-800 text-slate-300 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-purple-400"></span> Custom API Poller (BYOK)
+              <span class="w-2 h-2 rounded-full bg-purple-400"></span> External Live API (BYOK)
             </button>
           </div>
         </div>
@@ -142,7 +142,7 @@
       </nav>
     </div>
 
-    <!-- Right: Telemetry, Feed Mode, Clock & Command Palette Button -->
+    <!-- Right: Telemetry, Mode Toggle & Command Search -->
     <div class="flex items-center gap-3">
       <!-- Quick Command Search -->
       <button onclick="openCommandPalette()" class="hidden sm:flex items-center gap-2 px-2.5 py-1 bg-surface-900 hover:bg-slate-800 border border-slate-800 rounded text-slate-400 hover:text-slate-200 transition">
@@ -151,10 +151,10 @@
         <kbd class="px-1.5 py-0.5 text-[9px] bg-slate-800 border border-slate-700 rounded text-slate-400">Ctrl+K</kbd>
       </button>
 
-      <!-- Active Feed Badge -->
+      <!-- Active Mode Pill -->
       <div id="active-feed-pill" class="hidden sm:flex items-center gap-1.5 px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[11px] text-slate-300">
-        <span class="text-slate-500">Feed:</span>
-        <strong id="active-feed-name" class="text-brand-400 font-mono">REPLAY</strong>
+        <span class="text-slate-500">Mode:</span>
+        <strong id="active-feed-name" class="text-brand-400 font-mono">LIVE SCORER</strong>
       </div>
 
       <!-- Latency Metric -->
@@ -163,27 +163,27 @@
         <strong id="latency-display" class="text-brand-400 font-mono">18 ms</strong>
       </div>
 
-      <!-- WebSocket Live Indicator -->
+      <!-- Status Indicator -->
       <div id="ws-status-badge" class="flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-brand-950/60 border border-brand-500/40 text-brand-400 font-medium">
         <span class="relative flex h-2 w-2">
           <span class="live-dot absolute inline-flex h-full w-full rounded-full bg-brand-400 opacity-75"></span>
           <span class="relative inline-flex rounded-full h-2 w-2 bg-brand-500"></span>
         </span>
-        <span id="ws-status-text" class="text-[11px]">LIVE STREAMING</span>
+        <span id="ws-status-text" class="text-[11px]">LIVE READY</span>
       </div>
 
-      <!-- View Mode Toggle Pill -->
+      <!-- Layout View Toggle -->
       <div class="flex items-center bg-surface-900 border border-slate-800 rounded p-0.5">
-        <button id="btn-view-focus" onclick="setLayoutMode('focus')" title="Single Software App Focus (Ctrl+Shift+F)" class="px-2 py-1 rounded bg-slate-800 text-white font-medium text-[11px] flex items-center gap-1">
+        <button id="btn-view-focus" onclick="setLayoutMode('focus')" title="Focus Mode" class="px-2 py-1 rounded bg-slate-800 text-white font-medium text-[11px] flex items-center gap-1">
           <i data-lucide="maximize-2" class="w-3 h-3"></i> Focus
         </button>
-        <button id="btn-view-grid" onclick="setLayoutMode('grid')" title="Multi-Pane Broadcast Control Room (Ctrl+Shift+G)" class="px-2 py-1 rounded text-slate-400 hover:text-white font-medium text-[11px] flex items-center gap-1">
+        <button id="btn-view-grid" onclick="setLayoutMode('grid')" title="Control Room Grid" class="px-2 py-1 rounded text-slate-400 hover:text-white font-medium text-[11px] flex items-center gap-1">
           <i data-lucide="grid" class="w-3 h-3"></i> Control Room
         </button>
       </div>
 
-      <!-- Settings Drawer Trigger -->
-      <button onclick="toggleSettingsDrawer()" title="Studio Settings & Telemetry" class="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800">
+      <!-- Settings -->
+      <button onclick="toggleSettingsDrawer()" title="Settings & Telemetry" class="p-1 rounded text-slate-400 hover:text-slate-200 hover:bg-slate-800">
         <i data-lucide="sliders" class="w-4 h-4"></i>
       </button>
     </div>
@@ -205,13 +205,15 @@
           </button>
         </div>
 
-        <!-- Section 1: Live Operations -->
+        <!-- Section 1: LIVE MATCH OPERATIONS (Real-Time In-Play) -->
         <div class="px-2 space-y-1">
-          <div class="hidden md:block px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Live Operations</div>
+          <div class="hidden md:flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-rose-400">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span> Live Match Operations
+          </div>
           <button onclick="openTool('match-centre')" id="dock-match-centre" class="software-dock-item active w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
             <div class="flex items-center gap-3 truncate">
-              <i data-lucide="tv" class="w-4 h-4 text-blue-400 shrink-0"></i>
-              <span class="hidden md:inline truncate">Live Match Centre</span>
+              <i data-lucide="radio" class="w-4 h-4 text-rose-400 shrink-0"></i>
+              <span class="hidden md:inline truncate">Live In-Play Match</span>
             </div>
             <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">1</kbd>
           </button>
@@ -224,66 +226,64 @@
           </button>
         </div>
 
-        <!-- Section 2: Tactical Labs -->
+        <!-- Section 2: HISTORICAL MATCH RESEARCH LAB (All 1,243 Matches) -->
         <div class="px-2 space-y-1">
-          <div class="hidden md:block px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Tactical Labs</div>
+          <div class="hidden md:flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-400">
+            <i data-lucide="database" class="w-3 h-3"></i> Historical Research Lab
+          </div>
+          <button onclick="openTool('research')" id="dock-research" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
+            <div class="flex items-center gap-3 truncate">
+              <i data-lucide="book-open" class="w-4 h-4 text-blue-400 shrink-0"></i>
+              <span class="hidden md:inline truncate font-semibold text-slate-200">Match Archive & Dossiers</span>
+            </div>
+            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-blue-950/60 border border-blue-500/30 rounded text-blue-300">1.2k</kbd>
+          </button>
+          <button onclick="openTool('on-demand')" id="dock-on-demand" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
+            <div class="flex items-center gap-3 truncate">
+              <i data-lucide="search" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+              <span class="hidden md:inline truncate">Natural Language SQL</span>
+            </div>
+            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">3</kbd>
+          </button>
+        </div>
+
+        <!-- Section 3: TACTICAL & PHYSICS LABS -->
+        <div class="px-2 space-y-1">
+          <div class="hidden md:block px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Tactical & Physics</div>
           <button onclick="openTool('tracking')" id="dock-tracking" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
             <div class="flex items-center gap-3 truncate">
               <i data-lucide="crosshair" class="w-4 h-4 text-emerald-400 shrink-0"></i>
               <span class="hidden md:inline truncate">3D Trajectory & LBW</span>
             </div>
-            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">3</kbd>
+            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">4</kbd>
           </button>
           <button onclick="openTool('field-optimizer')" id="dock-field-optimizer" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
             <div class="flex items-center gap-3 truncate">
               <i data-lucide="shield" class="w-4 h-4 text-amber-400 shrink-0"></i>
               <span class="hidden md:inline truncate">Field Gaps & Rules</span>
             </div>
-            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">4</kbd>
+            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">5</kbd>
           </button>
           <button onclick="openTool('matchups')" id="dock-matchups" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
             <div class="flex items-center gap-3 truncate">
               <i data-lucide="swords" class="w-4 h-4 text-purple-400 shrink-0"></i>
               <span class="hidden md:inline truncate">Bayes Matchup Engine</span>
             </div>
-            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">5</kbd>
-          </button>
-        </div>
-
-        <!-- Section 3: Intelligence & Audit -->
-        <div class="px-2 space-y-1">
-          <div class="hidden md:block px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Intelligence & Audit</div>
-          <button onclick="openTool('on-demand')" id="dock-on-demand" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
-            <div class="flex items-center gap-3 truncate">
-              <i data-lucide="search" class="w-4 h-4 text-cyan-400 shrink-0"></i>
-              <span class="hidden md:inline truncate">Natural Language SQL</span>
-            </div>
             <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">6</kbd>
-          </button>
-          <button onclick="openTool('models-card')" id="dock-models-card" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
-            <div class="flex items-center gap-3 truncate">
-              <i data-lucide="check-circle" class="w-4 h-4 text-teal-400 shrink-0"></i>
-              <span class="hidden md:inline truncate">Model Card & Calibration</span>
-            </div>
-            <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">7</kbd>
           </button>
         </div>
       </div>
 
-      <!-- Dock Footer: Multi-Grid, Health & GitHub -->
+      <!-- Dock Footer -->
       <div class="px-2 space-y-1 border-t border-slate-800/80 pt-2">
-        <button onclick="setLayoutMode('grid')" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 transition">
-          <i data-lucide="layout-grid" class="w-4 h-4 text-indigo-400 shrink-0"></i>
-          <span class="hidden md:inline truncate">Control Room Mode</span>
+        <button onclick="openTool('models-card')" id="dock-models-card" class="software-dock-item w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 transition">
+          <i data-lucide="check-circle" class="w-4 h-4 text-teal-400 shrink-0"></i>
+          <span class="hidden md:inline truncate">Model Card & Audit</span>
         </button>
         <button onclick="toggleDiagnosticsModal()" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 transition">
           <i data-lucide="heart-pulse" class="w-4 h-4 text-rose-400 shrink-0"></i>
           <span class="hidden md:inline truncate">System Diagnostics</span>
         </button>
-        <a href="https://github.com/santhoshvellore7119-web/Analyst" target="_blank" class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 transition">
-          <i data-lucide="github" class="w-4 h-4 text-slate-400 shrink-0"></i>
-          <span class="hidden md:inline truncate">GitHub Repo</span>
-        </a>
       </div>
     </aside>
 
@@ -292,16 +292,19 @@
 
       <!-- WORKSPACE TAB STRIP & ACTIVE TOOL BREADCRUMB -->
       <div class="h-9 bg-surface-950 border-b border-slate-800 flex items-center justify-between px-3 select-none text-xs shrink-0">
-        <!-- Opened Software Document Tabs -->
+        <!-- Opened Tabs -->
         <div id="tab-strip" class="flex items-center gap-1 overflow-x-auto h-full">
-          <!-- Dynamically populated or switchable tabs -->
           <div id="tab-pill-hub" onclick="openTool('hub')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-emerald-400"></i>
             <span>Software Hub</span>
           </div>
           <div id="tab-pill-match-centre" onclick="openTool('match-centre')" class="software-tab active px-3 h-full flex items-center gap-2 cursor-pointer text-slate-300 border-b-2 border-brand-500 transition">
-            <i data-lucide="tv" class="w-3.5 h-3.5 text-blue-400"></i>
-            <span>Live Match Centre</span>
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+            <span>Live Match In-Play</span>
+          </div>
+          <div id="tab-pill-research" onclick="openTool('research')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
+            <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-400"></i>
+            <span>Match Research Lab (1,243)</span>
           </div>
           <div id="tab-pill-scorer" onclick="openTool('scorer')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="edit-3" class="w-3.5 h-3.5 text-brand-400"></i>
@@ -317,11 +320,11 @@
           </div>
           <div id="tab-pill-matchups" onclick="openTool('matchups')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="swords" class="w-3.5 h-3.5 text-purple-400"></i>
-            <span>Matchups</span>
+            <span>Bayes Matchups</span>
           </div>
           <div id="tab-pill-on-demand" onclick="openTool('on-demand')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="search" class="w-3.5 h-3.5 text-cyan-400"></i>
-            <span>SQL Analytics</span>
+            <span>SQL Console</span>
           </div>
           <div id="tab-pill-models-card" onclick="openTool('models-card')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="check-circle" class="w-3.5 h-3.5 text-teal-400"></i>
@@ -329,9 +332,9 @@
           </div>
         </div>
 
-        <!-- Right Quick Window Controls -->
+        <!-- Breadcrumb -->
         <div class="flex items-center gap-2 text-slate-400 shrink-0">
-          <span id="active-breadcrumb" class="text-[11px] text-slate-400 hidden xl:inline">PitchIQ Studio > Live Operations > Live Match Centre</span>
+          <span id="active-breadcrumb" class="text-[11px] text-slate-400 hidden xl:inline">PitchIQ Studio > Live Operations > Live In-Play Match</span>
           <button onclick="refreshActiveTool()" title="Refresh Active Window" class="p-1 hover:text-white rounded hover:bg-slate-800">
             <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
           </button>
@@ -350,23 +353,23 @@
             <div class="relative z-10 flex flex-wrap items-center justify-between gap-6">
               <div class="space-y-2 max-w-2xl">
                 <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-400 text-xs font-semibold">
-                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Unified Cricket Analytics Suite
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Dual-Mode Platform: Real-Time Live & Match Research Lab
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                   PitchIQ <span class="text-brand-400">Studio</span>
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-400 leading-relaxed">
-                  Real-time cricket operations and intelligence platform. Launch individual analytical applications or operate the unified multi-pane broadcast control room with zero external licensing costs.
+                  Operate real live matches ball-by-ball with calibrated win probabilities, or dive into the <strong>Historical Match Research Lab</strong> to study all 1,243 IPL matches with full scorecards, worms, and tactical turning points.
                 </p>
               </div>
 
-              <!-- Quick Status Cards -->
+              <!-- Quick Launch Actions -->
               <div class="flex items-center gap-3">
-                <button onclick="setLayoutMode('grid')" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-indigo-600/20">
-                  <i data-lucide="grid" class="w-4 h-4"></i> Open Broadcast Control Room
+                <button onclick="openTool('match-centre')" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-rose-600/20">
+                  <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> Live In-Play Match
                 </button>
-                <button onclick="openTool('scorer')" class="px-4 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-brand-600/20">
-                  <i data-lucide="edit-3" class="w-4 h-4"></i> Launch Manual Scorer
+                <button onclick="openTool('research')" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-2 shadow-lg shadow-blue-600/20">
+                  <i data-lucide="book-open" class="w-4 h-4"></i> Match Research Lab (1,243)
                 </button>
               </div>
             </div>
@@ -375,29 +378,51 @@
           <!-- Software Tools Grid -->
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
 
-            <!-- Software App Card 1: Live Match Centre -->
-            <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4">
+            <!-- Card 1: Live In-Play Match -->
+            <div class="glass-card rounded-2xl p-5 hover:border-rose-500/40 transition flex flex-col justify-between group space-y-4">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
-                  <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:scale-105 transition">
-                    <i data-lucide="tv" class="w-5 h-5"></i>
+                  <div class="w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 group-hover:scale-105 transition">
+                    <i data-lucide="radio" class="w-5 h-5"></i>
                   </div>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">LIVE OPS</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20">REAL-TIME IN-PLAY</span>
                 </div>
-                <h3 class="text-base font-bold text-white group-hover:text-blue-400 transition">Live Match Centre</h3>
+                <h3 class="text-base font-bold text-white group-hover:text-rose-400 transition">Live In-Play Match Centre</h3>
                 <p class="text-xs text-slate-400">
-                  Autonomous ball-by-ball streaming, real-time win probability worm chart, 10,000 Monte Carlo innings simulations, and next-ball multiclass odds.
+                  Real live match console with in-play win probability worm, match pressure gauge, next-ball multiclass odds, and embedded ball scoring keypad.
                 </p>
               </div>
               <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span class="text-slate-500">Sub-second Latency</span>
-                <button onclick="openTool('match-centre')" class="text-blue-400 font-semibold hover:text-blue-300 flex items-center gap-1">
-                  Open Software <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                <span class="text-slate-500">Sub-Second Live</span>
+                <button onclick="openTool('match-centre')" class="text-rose-400 font-semibold hover:text-rose-300 flex items-center gap-1">
+                  Open Live Centre <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
-            <!-- Software App Card 2: Manual Live Scorer -->
+            <!-- Card 2: Match Research Lab -->
+            <div class="glass-card rounded-2xl p-5 hover:border-blue-500/40 transition flex flex-col justify-between group space-y-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 group-hover:scale-105 transition">
+                    <i data-lucide="book-open" class="w-5 h-5"></i>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">RESEARCH LAB</span>
+                </div>
+                <h3 class="text-base font-bold text-white group-hover:text-blue-400 transition">Historical Match Research Lab</h3>
+                <p class="text-xs text-slate-400">
+                  Search & explore all 1,243 matches in database history. Deep match dossiers with full scorecards, comparative worms, turning points & phase breakdowns.
+                </p>
+              </div>
+              <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <span class="text-blue-400 font-mono font-bold">1,243 Matches</span>
+                <button onclick="openTool('research')" class="text-blue-400 font-semibold hover:text-blue-300 flex items-center gap-1">
+                  Explore Archive <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card 3: Manual Live Scorer -->
             <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
@@ -408,19 +433,19 @@
                 </div>
                 <h3 class="text-base font-bold text-white group-hover:text-brand-400 transition">Manual Live Match Scorer</h3>
                 <p class="text-xs text-slate-400">
-                  Interactive real-time ball scoring console. Single-click entry for dots, boundaries, extras, and wickets with automated legal ball tracking.
+                  Score ongoing real-world matches ball-by-ball. Automatic legal delivery counters, innings over transitions, and instant model pipeline execution.
                 </p>
               </div>
               <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span class="text-slate-500">Autonomous Pipeline</span>
+                <span class="text-slate-500">Autonomous Queue</span>
                 <button onclick="openTool('scorer')" class="text-brand-400 font-semibold hover:text-brand-300 flex items-center gap-1">
-                  Open Software <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  Open Scorer <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
-            <!-- Software App Card 3: 3D Trajectory & LBW -->
-            <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4">
+            <!-- Card 4: 3D Trajectory & LBW -->
+            <div class="glass-card rounded-2xl p-5 hover:border-emerald-500/40 transition flex flex-col justify-between group space-y-4">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition">
@@ -430,19 +455,19 @@
                 </div>
                 <h3 class="text-base font-bold text-white group-hover:text-emerald-400 transition">3D Ball Trajectory Simulator</h3>
                 <p class="text-xs text-slate-400">
-                  Aerodynamic flight solver with Magnus swing, seam/spin deviation, and complete 3-stage LBW protocol (Pitching, Impact, Wickets).
+                  Aerodynamic flight solver with Magnus swing, seam/spin deviation, and full 3-stage LBW protocol (Pitching, Impact, Wickets).
                 </p>
               </div>
               <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span class="text-slate-500">Canvas 3D Physics</span>
+                <span class="text-slate-500">Interactive Canvas 3D</span>
                 <button onclick="openTool('tracking')" class="text-emerald-400 font-semibold hover:text-emerald-300 flex items-center gap-1">
-                  Open Software <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  Open Simulator <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
-            <!-- Software App Card 4: Field Optimizer & Gaps -->
-            <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4">
+            <!-- Card 5: Field Optimizer -->
+            <div class="glass-card rounded-2xl p-5 hover:border-amber-500/40 transition flex flex-col justify-between group space-y-4">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 group-hover:scale-105 transition">
@@ -458,13 +483,13 @@
               <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
                 <span class="text-slate-500">ICC Rule Verified</span>
                 <button onclick="openTool('field-optimizer')" class="text-amber-400 font-semibold hover:text-amber-300 flex items-center gap-1">
-                  Open Software <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  Open Optimizer <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
 
-            <!-- Software App Card 5: Bayes Matchup Engine -->
-            <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4">
+            <!-- Card 6: Bayes Matchup Engine -->
+            <div class="glass-card rounded-2xl p-5 hover:border-purple-500/40 transition flex flex-col justify-between group space-y-4">
               <div class="space-y-3">
                 <div class="flex items-center justify-between">
                   <div class="w-10 h-10 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 group-hover:scale-105 transition">
@@ -472,7 +497,7 @@
                   </div>
                   <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/10 text-purple-400 border border-purple-500/20">BAYESIAN ML</span>
                 </div>
-                <h3 class="text-base font-bold text-white group-hover:text-purple-400 transition">Empirical Bayes Matchup Engine</h3>
+                <h3 class="text-base font-bold text-white group-hover:text-purple-400 transition">Empirical Bayes Matchups</h3>
                 <p class="text-xs text-slate-400">
                   Head-to-head batter vs bowler tactical analysis. Eliminates small-sample distortion by shrinking records toward hand/style priors.
                 </p>
@@ -480,47 +505,7 @@
               <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
                 <span class="text-slate-500">M=30 Prior Shrinkage</span>
                 <button onclick="openTool('matchups')" class="text-purple-400 font-semibold hover:text-purple-300 flex items-center gap-1">
-                  Open Software <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Software App Card 6: Natural Language & SQL -->
-            <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4">
-              <div class="space-y-3">
-                <div class="flex items-center justify-between">
-                  <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition">
-                    <i data-lucide="search" class="w-5 h-5"></i>
-                  </div>
-                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">DUCKDB ENGINE</span>
-                </div>
-                <h3 class="text-base font-bold text-white group-hover:text-cyan-400 transition">Natural Language & SQL Console</h3>
-                <p class="text-xs text-slate-400">
-                  Conversational plain-English query interface compiling into parameterized, injection-safe SQL over 295,000+ canonical deliveries.
-                </p>
-              </div>
-              <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
-                <span class="text-slate-500">Safe Parameterized AST</span>
-                <button onclick="openTool('on-demand')" class="text-cyan-400 font-semibold hover:text-cyan-300 flex items-center gap-1">
-                  Open Software <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                </button>
-              </div>
-            </div>
-
-            <!-- Software App Card 7: Model Card & Calibration -->
-            <div class="glass-card rounded-2xl p-5 hover:border-brand-500/40 transition flex flex-col justify-between group space-y-4 md:col-span-2 lg:col-span-3">
-              <div class="flex flex-wrap items-center justify-between gap-4">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400">
-                    <i data-lucide="check-circle" class="w-5 h-5"></i>
-                  </div>
-                  <div>
-                    <h3 class="text-base font-bold text-white">Model Card, Calibration & Audit</h3>
-                    <p class="text-xs text-slate-400">Time-split holdout evaluation (2024 season), Brier scores by class, calibration curves, and ethical disclaimers.</p>
-                  </div>
-                </div>
-                <button onclick="openTool('models-card')" class="px-4 py-2 bg-teal-600/20 hover:bg-teal-600/30 text-teal-400 border border-teal-500/30 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
-                  View Full Model Audit <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                  Analyze Matchup <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
             </div>
@@ -530,32 +515,55 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 1: LIVE MATCH CENTRE                                            -->
+        <!-- APP 1: LIVE IN-PLAY MATCH CENTRE (REAL-TIME OPERATIONS)             -->
         <!-- =================================================================== -->
         <section id="section-match-centre" class="space-y-6 max-w-7xl mx-auto">
-          <!-- Control & Live Feed Header -->
-          <div class="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 border border-slate-800">
+          <!-- Real-Time Operations Banner -->
+          <div class="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 border border-rose-500/30 bg-gradient-to-r from-rose-950/20 via-surface-900 to-surface-900">
             <div class="flex items-center gap-3">
-              <label class="text-xs text-slate-400 font-medium">Active Replay Match:</label>
-              <select id="match-select" onchange="changeLiveMatch()" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-2 outline-none focus:border-brand-500">
-                <option value="">Connecting to live feed...</option>
-              </select>
+              <div class="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-sm font-bold text-white">Real-Time In-Play Match Operations</h2>
+                  <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-500/20 text-rose-400 border border-rose-500/30">🔴 LIVE MATCH</span>
+                </div>
+                <p class="text-xs text-slate-400">Real-time ball ingestion, live calibrated win probability, and instant Monte Carlo projections.</p>
+              </div>
             </div>
 
             <div class="flex items-center gap-2">
-              <!-- Replay Speed Controls -->
-              <div class="flex rounded-lg bg-surface-900 p-0.5 border border-slate-800 text-xs">
-                <button onclick="setStreamInterval(1.2)" class="px-2.5 py-1.5 rounded text-slate-400 hover:text-white" id="speed-fast">Fast (1.2s)</button>
-                <button onclick="setStreamInterval(2.5)" class="px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold" id="speed-normal">Normal (2.5s)</button>
-                <button onclick="setStreamInterval(5.0)" class="px-2.5 py-1.5 rounded text-slate-400 hover:text-white" id="speed-slow">Broadcast (5s)</button>
-              </div>
+              <button onclick="openLiveMatchSetupModal()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="settings" class="w-3.5 h-3.5 text-brand-400"></i> Setup Live Teams
+              </button>
+              <button onclick="activateManualAdapter()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shadow-md shadow-brand-600/20">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Live Ball Entry
+              </button>
+              <button onclick="openTool('research')" class="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Open Historical Research Lab →
+              </button>
+            </div>
+          </div>
 
-              <button id="stream-toggle-btn" onclick="toggleStream()" class="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
-                <i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause Stream
-              </button>
-              <button onclick="stepSingleBall()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg text-xs font-medium transition flex items-center gap-1.5">
-                <i data-lucide="step-forward" class="w-3.5 h-3.5"></i> Step 1 Ball
-              </button>
+          <!-- Quick Live Ball Scoring Strip (Embedded right into the Live Centre) -->
+          <div class="glass-card rounded-2xl p-4 border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                <i data-lucide="zap" class="w-3.5 h-3.5 text-brand-400"></i> Quick Live Delivery Input (Click to score immediately into live feed):
+              </span>
+              <span class="text-slate-500">Striker: <strong id="quick-striker-label" class="text-white">V Kohli</strong> | Bowler: <strong id="quick-bowler-label" class="text-white">JJ Bumrah</strong></span>
+            </div>
+            <div class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-9 gap-2">
+              <button onclick="submitBallAction(0, 0, null, false)" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-center font-extrabold text-xs transition">0 (DOT)</button>
+              <button onclick="submitBallAction(1, 0, null, false)" class="p-2.5 bg-brand-950/60 hover:bg-brand-900 border border-brand-500/30 text-brand-400 rounded-xl text-center font-extrabold text-xs transition">1 RUN</button>
+              <button onclick="submitBallAction(2, 0, null, false)" class="p-2.5 bg-brand-950/60 hover:bg-brand-900 border border-brand-500/30 text-brand-400 rounded-xl text-center font-extrabold text-xs transition">2 RUNS</button>
+              <button onclick="submitBallAction(3, 0, null, false)" class="p-2.5 bg-brand-950/60 hover:bg-brand-900 border border-brand-500/30 text-brand-400 rounded-xl text-center font-extrabold text-xs transition">3 RUNS</button>
+              <button onclick="submitBallAction(4, 0, null, false)" class="p-2.5 bg-blue-950/60 hover:bg-blue-900 border border-blue-500/40 text-blue-400 rounded-xl text-center font-extrabold text-xs transition">FOUR (4)</button>
+              <button onclick="submitBallAction(6, 0, null, false)" class="p-2.5 bg-purple-950/60 hover:bg-purple-900 border border-purple-500/40 text-purple-400 rounded-xl text-center font-extrabold text-xs transition">SIX (6)</button>
+              <button onclick="submitBallAction(0, 0, null, true, 'bowled')" class="p-2.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-400 rounded-xl text-center font-extrabold text-xs transition">WICKET</button>
+              <button onclick="submitBallAction(0, 1, 'wide', false)" class="p-2.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-xs transition">WIDE (+1)</button>
+              <button onclick="submitBallAction(0, 1, 'noball', false)" class="p-2.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-xs transition">NO BALL</button>
             </div>
           </div>
 
@@ -565,18 +573,18 @@
             <div class="glass-panel rounded-2xl p-5 lg:col-span-2 space-y-4 border border-slate-800">
               <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div>
-                  <span id="venue-text" class="text-xs text-slate-400">Narendra Modi Stadium, Ahmedabad</span>
-                  <h2 id="teams-header" class="text-lg font-bold text-white">Live Match Feed Active</h2>
+                  <span id="venue-text" class="text-xs text-slate-400">Wankhede Stadium, Mumbai</span>
+                  <h2 id="teams-header" class="text-lg font-bold text-white">Live Match In Play</h2>
                 </div>
-                <div id="innings-badge" class="px-3 py-1 bg-brand-500/20 text-brand-400 border border-brand-500/30 rounded-full text-xs font-semibold">
-                  Live In Play
+                <div id="innings-badge" class="px-3 py-1 bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-full text-xs font-semibold">
+                  🔴 LIVE IN PROGRESS
                 </div>
               </div>
 
               <!-- Score & Ball Details -->
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div class="bg-surface-900/80 rounded-xl p-3 border border-slate-800">
-                  <span class="text-xs text-slate-400">Current Score</span>
+                  <span class="text-xs text-slate-400">Live Score</span>
                   <div class="text-3xl font-extrabold text-white metric-value" id="score-display">0/0</div>
                   <span class="text-xs text-slate-400" id="overs-display">Over: 0.0</span>
                 </div>
@@ -601,8 +609,8 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div class="bg-surface-900/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
                   <div>
-                    <span class="text-xs text-slate-400">Striker</span>
-                    <div class="font-bold text-sm text-slate-200" id="batter-display">Batter</div>
+                    <span class="text-xs text-slate-400">Striker (On Strike)</span>
+                    <div class="font-bold text-sm text-slate-200" id="batter-display">V Kohli</div>
                     <span class="text-xs text-brand-400 font-semibold" id="batter-hand-badge">RHB</span>
                   </div>
                   <div class="text-right">
@@ -612,8 +620,8 @@
                 </div>
                 <div class="bg-surface-900/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
                   <div>
-                    <span class="text-xs text-slate-400">Bowler</span>
-                    <div class="font-bold text-sm text-slate-200" id="bowler-display">Bowler</div>
+                    <span class="text-xs text-slate-400">Bowler (Current Spell)</span>
+                    <div class="font-bold text-sm text-slate-200" id="bowler-display">JJ Bumrah</div>
                     <span class="text-xs text-blue-400 font-semibold" id="bowler-type-badge">Right-arm Pace</span>
                   </div>
                   <div class="text-right">
@@ -627,7 +635,7 @@
               <div id="last-ball-banner" class="bg-brand-950/40 border border-brand-500/30 rounded-xl p-3 flex items-center justify-between">
                 <div class="flex items-center gap-3">
                   <span id="last-ball-pill" class="px-2.5 py-0.5 bg-brand-500 text-slate-950 font-extrabold text-xs rounded-md">LIVE</span>
-                  <span id="last-ball-text" class="text-xs text-slate-200">Listening to live delivery events over WebSocket...</span>
+                  <span id="last-ball-text" class="text-xs text-slate-200">Ready for live delivery input or live feed connection...</span>
                 </div>
                 <span id="ball-speed-badge" class="text-xs font-semibold text-slate-400">Speed: 138.2 km/h</span>
               </div>
@@ -670,20 +678,18 @@
             </div>
           </div>
 
-          <!-- Win Probability Timeline Canvas & Next Ball Outcomes -->
+          <!-- Live Win Probability Curve & Next Ball Probabilities -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Dynamic Win Probability Worm -->
             <div class="glass-panel rounded-2xl p-5 lg:col-span-2 space-y-3 border border-slate-800">
               <div class="flex items-center justify-between">
                 <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
                   <i data-lucide="trending-up" class="w-4 h-4 text-brand-400"></i> Ball-by-Ball Live Win Probability Curve
                 </h3>
-                <span class="text-xs text-slate-500">Auto-plotting live events</span>
+                <span class="text-xs text-slate-500">Auto-plotting live in-play deliveries</span>
               </div>
               <canvas id="win-chart-canvas" width="700" height="240" class="w-full h-60 bg-surface-950/80"></canvas>
             </div>
 
-            <!-- Next Ball Multiclass Outcome Probabilities -->
             <div class="glass-panel rounded-2xl p-5 space-y-3 border border-slate-800">
               <div class="flex items-center justify-between border-b border-slate-800 pb-2">
                 <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
@@ -691,15 +697,99 @@
                 </h3>
                 <span class="text-xs text-slate-500">LightGBM GBDT</span>
               </div>
-              <p class="text-xs text-slate-400">Predicted outcome distribution for the immediate next delivery:</p>
+              <p class="text-xs text-slate-400">Probability distribution for the immediate next live ball:</p>
               <div class="space-y-2 text-xs" id="outcome-bars-container"></div>
+            </div>
+          </div>
+
+          <!-- Replay Simulation Controls (Clearly separated as demo/testing tools) -->
+          <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="text-slate-400">Need to test without a live match?</span>
+              <span class="text-slate-500">Run a simulated replay feed from archive:</span>
+              <select id="match-select" onchange="changeLiveMatch()" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-500">
+                <option value="">Load Simulated Match Demo...</option>
+              </select>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="flex rounded-lg bg-surface-900 p-0.5 border border-slate-800 text-xs">
+                <button onclick="setStreamInterval(1.2)" class="px-2 py-1 rounded text-slate-400 hover:text-white" id="speed-fast">Fast (1.2s)</button>
+                <button onclick="setStreamInterval(2.5)" class="px-2 py-1 rounded bg-brand-600 text-white font-semibold" id="speed-normal">Normal (2.5s)</button>
+                <button onclick="setStreamInterval(5.0)" class="px-2 py-1 rounded text-slate-400 hover:text-white" id="speed-slow">Broadcast (5s)</button>
+              </div>
+              <button id="stream-toggle-btn" onclick="toggleStream()" class="px-3 py-1 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Play/Pause
+              </button>
+              <button onclick="stepSingleBall()" class="px-3 py-1 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1">
+                <i data-lucide="step-forward" class="w-3.5 h-3.5"></i> Step Ball
+              </button>
             </div>
           </div>
         </section>
 
 
         <!-- =================================================================== -->
-        <!-- APP 2: MANUAL LIVE SCORER (ZERO-API REAL LIVE FEED)                 -->
+        <!-- APP 2: HISTORICAL MATCH RESEARCH LAB (ALL 1,243 MATCHES)            -->
+        <!-- =================================================================== -->
+        <section id="section-research" class="hidden space-y-6 max-w-7xl mx-auto">
+          <!-- Research Lab Header -->
+          <div class="glass-panel rounded-2xl p-5 border border-blue-500/30 bg-gradient-to-r from-blue-950/20 via-surface-900 to-surface-900 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                  <i data-lucide="book-open" class="w-5 h-5 text-blue-400"></i> Historical Match Research & Analytics Lab
+                </h2>
+                <span id="research-total-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                  1,243 Matches Available
+                </span>
+              </div>
+              <p class="text-xs text-slate-400 mt-1">Deep retrospective analysis: full scorecards, over-by-over worm charts, tactical phase comparisons, and turning points across 2008–2026.</p>
+            </div>
+
+            <!-- Quick Filter Bar -->
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="research-season-filter" onchange="loadResearchMatches(0)" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-500">
+                <option value="">All Seasons (2008-2026)</option>
+              </select>
+              <select id="research-team-filter" onchange="loadResearchMatches(0)" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-500">
+                <option value="">All Franchises / Teams</option>
+              </select>
+              <select id="research-venue-filter" onchange="loadResearchMatches(0)" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-500">
+                <option value="">All Venues</option>
+              </select>
+              <input type="text" id="research-search-input" placeholder="Search team, venue, player..." oninput="debounceResearchSearch()" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-3 py-1.5 outline-none focus:border-blue-500 w-44">
+            </div>
+          </div>
+
+          <!-- Two-Column Explorer Layout (Left: Match List, Right: Deep Match Dossier) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Left Match Catalog (4 cols) -->
+            <div class="lg:col-span-4 space-y-3">
+              <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+                <span>Select match to analyze:</span>
+                <span id="research-count-label" class="text-blue-400 font-semibold">Showing matches</span>
+              </div>
+              <div id="research-match-list" class="space-y-2.5 max-h-[720px] overflow-y-auto pr-1">
+                <!-- Dynamically populated match cards -->
+              </div>
+            </div>
+
+            <!-- Right Deep Match Dossier (8 cols) -->
+            <div class="lg:col-span-8 space-y-5" id="research-detail-panel">
+              <div class="glass-panel rounded-2xl p-8 border border-slate-800 text-center text-slate-400 space-y-3">
+                <i data-lucide="mouse-pointer-click" class="w-8 h-8 text-blue-400 mx-auto"></i>
+                <div class="font-bold text-white text-base">Select any match from the archive</div>
+                <p class="text-xs max-w-md mx-auto">Click any match card on the left to inspect its complete scorecard, over-by-over worm graph, phase breakdown, and decisive turning points.</p>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+
+        <!-- =================================================================== -->
+        <!-- APP 3: MANUAL LIVE SCORER                                           -->
         <!-- =================================================================== -->
         <section id="section-scorer" class="hidden space-y-6 max-w-7xl mx-auto">
           <div class="glass-panel rounded-2xl p-5 space-y-5 border border-slate-800">
@@ -708,7 +798,7 @@
                 <h2 class="text-lg font-bold text-white flex items-center gap-2">
                   <i data-lucide="edit-3" class="w-5 h-5 text-brand-400"></i> Manual Live Match Scorer (Zero-API Real Live Feed)
                 </h2>
-                <p class="text-xs text-slate-400">Score any real match ball-by-ball. Every entry immediately drives live win probabilities, 3D trajectory simulations, and field gap radar.</p>
+                <p class="text-xs text-slate-400">Score any ongoing match ball-by-ball. Updates live win probabilities, 3D trajectory simulations, and field gap radar.</p>
               </div>
               <div class="flex items-center gap-2">
                 <button onclick="activateManualAdapter()" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-brand-600/20">
@@ -787,7 +877,7 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 3: 3D BALL TRAJECTORY SIMULATOR & LBW DECISION                  -->
+        <!-- APP 4: 3D BALL TRAJECTORY & LBW                                     -->
         <!-- =================================================================== -->
         <section id="section-tracking" class="hidden space-y-6 max-w-7xl mx-auto">
           <div class="glass-panel rounded-2xl p-5 space-y-4 border border-slate-800">
@@ -805,7 +895,6 @@
 
             <!-- Trajectory Canvas & LBW Verdict Grid -->
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <!-- 3D Trajectory Canvas -->
               <div class="lg:col-span-2 bg-surface-950 rounded-xl p-4 border border-slate-800 flex flex-col space-y-3">
                 <div class="flex items-center justify-between text-xs text-slate-400">
                   <span>3D Trajectory (Bowler Hand [y=0] -> Pitch Point -> Stumps [y=20.12m])</span>
@@ -887,7 +976,7 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 4: FIELD OPTIMIZER & BOUNDARY GAP RADAR                         -->
+        <!-- APP 5: FIELD OPTIMIZER                                              -->
         <!-- =================================================================== -->
         <section id="section-field-optimizer" class="hidden space-y-6 max-w-7xl mx-auto">
           <div class="glass-panel rounded-2xl p-5 space-y-4 border border-slate-800">
@@ -904,7 +993,6 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <!-- 2D Ground Canvas -->
               <div class="lg:col-span-2 bg-surface-950 rounded-xl p-4 border border-slate-800 flex flex-col items-center">
                 <div class="flex items-center justify-between w-full text-xs text-slate-400 pb-2">
                   <span>Cricket Ground (70m Boundary & 30-yard Infield Ring)</span>
@@ -913,7 +1001,6 @@
                 <canvas id="field-canvas" width="560" height="420" class="max-w-full bg-turf rounded-xl shadow-inner"></canvas>
               </div>
 
-              <!-- Optimization Presets & Rules -->
               <div class="glass-card rounded-xl p-5 flex flex-col justify-between space-y-4 border border-slate-800">
                 <div>
                   <h3 class="font-bold text-sm text-white mb-2 flex items-center gap-2">
@@ -935,7 +1022,6 @@
                   </div>
                 </div>
 
-                <!-- Detected Gaps -->
                 <div class="bg-surface-900/60 rounded-xl p-3 border border-slate-800 space-y-2">
                   <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                     <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-400"></i> Detected Vulnerable Gaps
@@ -949,7 +1035,7 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 5: BAYES MATCHUP ENGINE                                         -->
+        <!-- APP 6: BAYES MATCHUP ENGINE                                         -->
         <!-- =================================================================== -->
         <section id="section-matchups" class="hidden space-y-6 max-w-7xl mx-auto">
           <div class="glass-panel rounded-2xl p-5 space-y-4 border border-slate-800">
@@ -1015,7 +1101,7 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 6: NATURAL LANGUAGE & SQL ANALYTICS                             -->
+        <!-- APP 7: NATURAL LANGUAGE & SQL ANALYTICS                             -->
         <!-- =================================================================== -->
         <section id="section-on-demand" class="hidden space-y-6 max-w-7xl mx-auto">
           <div class="glass-panel rounded-2xl p-5 space-y-4 border border-slate-800">
@@ -1061,7 +1147,7 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 7: MODEL CARD, CALIBRATION & AUDIT                              -->
+        <!-- APP 8: MODEL CARD & CALIBRATION AUDIT                               -->
         <!-- =================================================================== -->
         <section id="section-models-card" class="hidden space-y-6 max-w-7xl mx-auto">
           <div class="glass-panel rounded-2xl p-5 space-y-5 border border-slate-800">
@@ -1114,7 +1200,7 @@
 
 
         <!-- =================================================================== -->
-        <!-- MULTI-GRID VIEW: BROADCAST CONTROL ROOM (ALL TOOLS LIVE SIDE-BY-SIDE)-->
+        <!-- MULTI-GRID VIEW: BROADCAST CONTROL ROOM                             -->
         <!-- =================================================================== -->
         <section id="section-multigrid" class="hidden space-y-6">
           <div class="flex items-center justify-between bg-surface-950 p-3 rounded-xl border border-slate-800 text-xs">
@@ -1128,7 +1214,6 @@
             </button>
           </div>
 
-          <!-- 4-Pane Responsive Software Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Pane 1: Live Match Operations -->
             <div class="glass-panel rounded-2xl p-4 border border-slate-800 flex flex-col justify-between space-y-3">
@@ -1218,7 +1303,7 @@
             <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span> Studio Ready
           </span>
           <span class="hidden sm:inline">Port: <strong>8000</strong></span>
-          <span class="hidden md:inline">Database: <strong>DuckDB (295k deliveries)</strong></span>
+          <span class="hidden md:inline">Research Database: <strong>DuckDB (1,243 matches / 295k deliveries)</strong></span>
           <span class="hidden lg:inline">Booster: <strong>LightGBM Native (.txt)</strong></span>
         </div>
         <div class="flex items-center gap-3">
@@ -1230,20 +1315,52 @@
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 3. MODALS & SLIDEOVERS (SETTINGS, COMMAND PALETTE, DIAGNOSTICS, HELP)     -->
+  <!-- 3. MODALS (MATCH SETUP, SETTINGS, COMMAND PALETTE, DIAGNOSTICS, HELP)     -->
   <!-- ========================================================================= -->
+
+  <!-- LIVE MATCH SETUP MODAL -->
+  <div id="live-setup-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface-900 border border-slate-800 rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="settings" class="w-4 h-4 text-brand-400"></i> Configure Real-Time In-Play Match
+        </h3>
+        <button onclick="closeLiveMatchSetupModal()" class="p-1 hover:text-white text-slate-400 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 font-medium">Batting Team (Team 1):</label>
+          <input type="text" id="live-team1-input" value="India" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-brand-500">
+        </div>
+        <div>
+          <label class="text-slate-400 font-medium">Bowling Team (Team 2):</label>
+          <input type="text" id="live-team2-input" value="Australia" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-brand-500">
+        </div>
+        <div>
+          <label class="text-slate-400 font-medium">Match Venue:</label>
+          <input type="text" id="live-venue-input" value="Wankhede Stadium, Mumbai" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-brand-500">
+        </div>
+        <div>
+          <label class="text-slate-400 font-medium">Target Score (0 if Batting First):</label>
+          <input type="number" id="live-target-input" value="0" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 outline-none focus:border-brand-500">
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button onclick="closeLiveMatchSetupModal()" class="px-4 py-2 bg-surface-950 hover:bg-slate-800 text-slate-300 rounded-lg">Cancel</button>
+          <button onclick="saveLiveMatchSetup()" class="px-4 py-2 bg-brand-600 hover:bg-brand-500 text-white font-bold rounded-lg shadow-md shadow-brand-600/20">Apply to Live Centre</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- COMMAND PALETTE (CTRL+K) -->
   <div id="command-palette-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-start justify-center pt-20 p-4">
     <div class="bg-surface-900 border border-slate-800 rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden space-y-2">
       <div class="p-3 border-b border-slate-800 flex items-center gap-3">
         <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
-        <input type="text" id="palette-search" placeholder="Search application, tool, or run command (e.g. '3d', 'scorer', 'grid', 'sql')..." class="w-full bg-transparent text-sm text-slate-100 outline-none" oninput="filterPaletteCommands()">
+        <input type="text" id="palette-search" placeholder="Search application, tool, or run command (e.g. 'research', '3d', 'scorer', 'grid', 'sql')..." class="w-full bg-transparent text-sm text-slate-100 outline-none" oninput="filterPaletteCommands()">
         <kbd class="px-1.5 py-0.5 text-[10px] bg-slate-800 border border-slate-700 rounded text-slate-400">ESC</kbd>
       </div>
-      <div id="palette-list" class="max-h-72 overflow-y-auto p-2 space-y-1 text-xs">
-        <!-- Dynamically rendered commands -->
-      </div>
+      <div id="palette-list" class="max-h-72 overflow-y-auto p-2 space-y-1 text-xs"></div>
     </div>
   </div>
 
@@ -1263,19 +1380,19 @@
       <div class="space-y-2">
         <label class="text-xs font-semibold text-slate-300">Active Feed Adapter:</label>
         <div class="space-y-2">
-          <button onclick="switchFeedAdapter('REPLAY')" class="w-full text-left p-3 rounded-xl bg-surface-950 border border-slate-800 hover:border-brand-500/40 transition text-xs flex items-center justify-between">
-            <div>
-              <div class="font-bold text-white">ReplayAdapter</div>
-              <div class="text-slate-400 text-[11px]">Replays Cricsheet matches with speed control</div>
-            </div>
-            <span id="adapter-check-REPLAY" class="text-brand-400 font-bold">ACTIVE</span>
-          </button>
           <button onclick="switchFeedAdapter('MANUAL')" class="w-full text-left p-3 rounded-xl bg-surface-950 border border-slate-800 hover:border-brand-500/40 transition text-xs flex items-center justify-between">
             <div>
               <div class="font-bold text-white">ManualScorerAdapter</div>
               <div class="text-slate-400 text-[11px]">Real live ball-by-ball manual entry (zero API)</div>
             </div>
-            <span id="adapter-check-MANUAL" class="text-slate-600 font-bold">READY</span>
+            <span id="adapter-check-MANUAL" class="text-brand-400 font-bold">ACTIVE</span>
+          </button>
+          <button onclick="switchFeedAdapter('REPLAY')" class="w-full text-left p-3 rounded-xl bg-surface-950 border border-slate-800 hover:border-brand-500/40 transition text-xs flex items-center justify-between">
+            <div>
+              <div class="font-bold text-white">ReplayAdapter</div>
+              <div class="text-slate-400 text-[11px]">Replays Cricsheet matches with speed control</div>
+            </div>
+            <span id="adapter-check-REPLAY" class="text-slate-600 font-bold">READY</span>
           </button>
           <button onclick="switchFeedAdapter('HTTP_POLL')" class="w-full text-left p-3 rounded-xl bg-surface-950 border border-slate-800 hover:border-brand-500/40 transition text-xs flex items-center justify-between">
             <div>
@@ -1287,23 +1404,13 @@
         </div>
       </div>
 
-      <!-- Stream Intervals -->
-      <div class="space-y-2">
-        <label class="text-xs font-semibold text-slate-300">Replay Speed Interval:</label>
-        <div class="grid grid-cols-3 gap-2 text-xs">
-          <button onclick="setStreamInterval(1.2)" class="p-2 bg-surface-950 hover:bg-slate-800 rounded border border-slate-800 text-center text-slate-300">1.2s (Fast)</button>
-          <button onclick="setStreamInterval(2.5)" class="p-2 bg-surface-950 hover:bg-slate-800 rounded border border-slate-800 text-center text-slate-300">2.5s (Normal)</button>
-          <button onclick="setStreamInterval(5.0)" class="p-2 bg-surface-950 hover:bg-slate-800 rounded border border-slate-800 text-center text-slate-300">5.0s (Slow)</button>
-        </div>
-      </div>
-
       <!-- Telemetry Info -->
       <div class="bg-surface-950 rounded-xl p-4 border border-slate-800 space-y-2 text-xs">
         <span class="font-bold text-slate-200">Live Telemetry Metrics</span>
         <div class="flex justify-between text-slate-400"><span>p50 Latency:</span> <strong class="text-brand-400 font-mono" id="settings-p50">72 ms</strong></div>
         <div class="flex justify-between text-slate-400"><span>p95 Latency:</span> <strong class="text-brand-400 font-mono" id="settings-p95">83 ms</strong></div>
         <div class="flex justify-between text-slate-400"><span>Active Connections:</span> <strong class="text-white font-mono" id="settings-conns">1</strong></div>
-        <div class="flex justify-between text-slate-400"><span>Events Processed:</span> <strong class="text-white font-mono" id="settings-events">0</strong></div>
+        <div class="flex justify-between text-slate-400"><span>Research Database:</span> <strong class="text-white font-mono">1,243 matches</strong></div>
       </div>
     </div>
   </div>
@@ -1320,20 +1427,18 @@
       <div class="space-y-2.5 text-xs text-slate-300">
         <div class="flex justify-between py-1 border-b border-slate-800"><span>Open Command Palette</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Ctrl + K</kbd></div>
         <div class="flex justify-between py-1 border-b border-slate-800"><span>Toggle Control Room (Grid View)</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">G</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Live Match Centre</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">1</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Manual Scorer</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">2</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to 3D Trajectory Simulator</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">3</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Field Optimizer</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">4</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Bayes Matchup Engine</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">5</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to SQL Analytics Console</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">6</kbd></div>
-        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Model Card & Calibration</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">7</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Live In-Play Match</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">1</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Historical Research Lab</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">2</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Natural Language SQL</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">3</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to 3D Trajectory Simulator</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">4</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Field Optimizer</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">5</kbd></div>
+        <div class="flex justify-between py-1 border-b border-slate-800"><span>Switch to Bayes Matchup Engine</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">6</kbd></div>
         <div class="flex justify-between py-1 border-b border-slate-800"><span>Pause / Resume Stream</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Space</kbd></div>
-        <div class="flex justify-between py-1"><span>Close Open Modal</span> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700">Esc</kbd></div>
       </div>
     </div>
   </div>
 
-  <!-- SYSTEM DIAGNOSTICS MODAL -->
+  <!-- DIAGNOSTICS MODAL -->
   <div id="diagnostics-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-surface-900 border border-slate-800 rounded-2xl w-full max-w-md p-6 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -1345,33 +1450,39 @@
       <div class="space-y-3 text-xs">
         <div class="bg-surface-950 p-3 rounded-xl border border-slate-800 space-y-1.5">
           <div class="flex justify-between text-slate-400"><span>FastAPI Backend:</span> <strong class="text-brand-400">Online (Healthy)</strong></div>
-          <div class="flex justify-between text-slate-400"><span>WebSocket State:</span> <strong class="text-brand-400" id="diag-ws">Connected</strong></div>
-          <div class="flex justify-between text-slate-400"><span>DuckDB Storage:</span> <strong class="text-white">Read-Only Safety Lock</strong></div>
-          <div class="flex justify-between text-slate-400"><span>Inference Engine:</span> <strong class="text-blue-400">LightGBM Native (.txt)</strong></div>
-          <div class="flex justify-between text-slate-400"><span>Monte Carlo Simulator:</span> <strong class="text-white">asyncio.to_thread Offloaded</strong></div>
+          <div class="flex justify-between text-slate-400"><span>Live WebSocket Pipeline:</span> <strong class="text-brand-400" id="diag-ws">Active</strong></div>
+          <div class="flex justify-between text-slate-400"><span>Historical Database:</span> <strong class="text-white">DuckDB (1,243 matches / 295k balls)</strong></div>
+          <div class="flex justify-between text-slate-400"><span>Inference Engine:</span> <strong class="text-blue-400">LightGBM Native Booster</strong></div>
+          <div class="flex justify-between text-slate-400"><span>Simulation Engine:</span> <strong class="text-white">10,000 Monte Carlo Sims / Ball</strong></div>
         </div>
       </div>
     </div>
   </div>
 
   <!-- ========================================================================= -->
-  <!-- 4. FRONTEND SCRIPT & REAL-TIME WEBSOCKET CLIENT                           -->
+  <!-- 4. FRONTEND SCRIPT & CLIENT CONTROLLERS                                   -->
   <!-- ========================================================================= -->
   <script>
     lucide.createIcons();
 
-    // Studio State Variables
+    // Studio Global State
     let ws = null;
     let isStreamRunning = true;
     let activeTool = 'match-centre';
-    let currentLayoutMode = 'focus'; // 'focus' or 'grid'
+    let currentLayoutMode = 'focus';
     let availableMatches = [];
     let winHistory = [50];
     let currentTrajectory = null;
 
+    // Research Lab State
+    let researchMatches = [];
+    let selectedResearchMatchId = null;
+    let searchDebounceTimer = null;
+
     const toolMeta = {
       'hub': { title: 'Software Hub', breadcrumb: 'PitchIQ Studio > Software Hub' },
-      'match-centre': { title: 'Live Match Centre', breadcrumb: 'PitchIQ Studio > Live Operations > Live Match Centre' },
+      'match-centre': { title: 'Live In-Play Match', breadcrumb: 'PitchIQ Studio > Live Operations > Live In-Play Match' },
+      'research': { title: 'Historical Research Lab', breadcrumb: 'PitchIQ Studio > Historical Research Lab > 1,243 Match Archive' },
       'scorer': { title: 'Manual Live Scorer', breadcrumb: 'PitchIQ Studio > Live Operations > Manual Live Scorer' },
       'tracking': { title: '3D Ball Trajectory', breadcrumb: 'PitchIQ Studio > Tactical Labs > 3D Ball Trajectory' },
       'field-optimizer': { title: 'Field Optimizer', breadcrumb: 'PitchIQ Studio > Tactical Labs > Field Gaps & Rules' },
@@ -1380,39 +1491,30 @@
       'models-card': { title: 'Model Card', breadcrumb: 'PitchIQ Studio > Intelligence & Audit > Model Card & Calibration' }
     };
 
-    // Live UTC Clock
     function updateStudioClock() {
       const now = new Date();
-      const timeStr = now.toTimeString().split(' ')[0] + ' UTC';
       const el = document.getElementById('studio-clock');
-      if (el) el.textContent = timeStr;
+      if (el) el.textContent = now.toTimeString().split(' ')[0] + ' UTC';
     }
     setInterval(updateStudioClock, 1000);
     updateStudioClock();
 
-    // Switch and Open Software Tool Window
     function openTool(toolId) {
-      if (currentLayoutMode === 'grid') {
-        setLayoutMode('focus');
-      }
+      if (currentLayoutMode === 'grid') setLayoutMode('focus');
 
-      // Hide all tool sections
-      const allTools = ['hub', 'match-centre', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card', 'multigrid'];
+      const allTools = ['hub', 'match-centre', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card', 'multigrid'];
       allTools.forEach(t => {
         const sec = document.getElementById('section-' + t);
         if (sec) sec.classList.add('hidden');
       });
 
-      // Show selected tool
       const targetSec = document.getElementById('section-' + toolId);
       if (targetSec) targetSec.classList.remove('hidden');
 
-      // Update Dock styling
       document.querySelectorAll('.software-dock-item').forEach(el => el.classList.remove('active'));
       const activeDock = document.getElementById('dock-' + toolId);
       if (activeDock) activeDock.classList.add('active');
 
-      // Update Tab strip styling
       document.querySelectorAll('.software-tab').forEach(el => {
         el.classList.remove('active', 'border-brand-500', 'text-slate-300');
         el.classList.add('border-transparent', 'text-slate-400');
@@ -1423,24 +1525,17 @@
         activeTab.classList.remove('border-transparent', 'text-slate-400');
       }
 
-      // Update breadcrumb
       if (toolMeta[toolId]) {
         document.getElementById('active-breadcrumb').textContent = toolMeta[toolId].breadcrumb;
       }
-
       activeTool = toolId;
 
-      // Render canvases on view change
-      if (toolId === 'match-centre') {
-        drawWinChart();
-      } else if (toolId === 'tracking') {
-        drawPitch3D();
-      } else if (toolId === 'field-optimizer') {
-        drawCricketField();
-      }
+      if (toolId === 'match-centre') drawWinChart();
+      else if (toolId === 'research' && researchMatches.length === 0) loadResearchMatches();
+      else if (toolId === 'tracking') drawPitch3D();
+      else if (toolId === 'field-optimizer') drawCricketField();
     }
 
-    // Toggle Single App Focus vs Multi-Pane Control Room Grid
     function setLayoutMode(mode) {
       currentLayoutMode = mode;
       const focusBtn = document.getElementById('btn-view-focus');
@@ -1450,18 +1545,14 @@
         focusBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white font-medium text-[11px] flex items-center gap-1';
         gridBtn.className = 'px-2 py-1 rounded bg-indigo-600 text-white font-medium text-[11px] flex items-center gap-1';
 
-        // Hide all single sections and show multi-grid
-        ['hub', 'match-centre', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
+        ['hub', 'match-centre', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
           const el = document.getElementById('section-' + t);
           if (el) el.classList.add('hidden');
         });
         document.getElementById('section-multigrid').classList.remove('hidden');
         document.getElementById('active-breadcrumb').textContent = 'PitchIQ Studio > Broadcast Control Room (Grid)';
 
-        // Draw grid canvases
-        setTimeout(() => {
-          drawGridCanvases();
-        }, 50);
+        setTimeout(() => { drawGridCanvases(); }, 50);
       } else {
         gridBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white font-medium text-[11px] flex items-center gap-1';
         focusBtn.className = 'px-2 py-1 rounded bg-slate-800 text-white font-medium text-[11px] flex items-center gap-1';
@@ -1472,6 +1563,7 @@
 
     function refreshActiveTool() {
       if (activeTool === 'match-centre') drawWinChart();
+      else if (activeTool === 'research') loadResearchMatches();
       else if (activeTool === 'tracking') drawPitch3D();
       else if (activeTool === 'field-optimizer') drawCricketField();
       else if (activeTool === 'matchups') queryMatchup();
@@ -1479,14 +1571,11 @@
     }
 
     function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      } else {
-        document.exitFullscreen().catch(() => {});
-      }
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
     }
 
-    // Connect to WebSocket Real-time Feed
+    // Connect WebSocket
     function connectWebSocket() {
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
       const wsUrl = `${protocol}//${window.location.host}/ws/live`;
@@ -1502,9 +1591,7 @@
       ws.onmessage = (event) => {
         try {
           const packet = JSON.parse(event.data);
-          if (packet.type === 'LIVE_DELIVERY') {
-            handleLiveDelivery(packet);
-          }
+          if (packet.type === 'LIVE_DELIVERY') handleLiveDelivery(packet);
         } catch (e) {
           console.error('Error handling WebSocket packet:', e);
         }
@@ -1562,7 +1649,9 @@
         document.getElementById('bowler-display').textContent = deliv.bowler;
         document.getElementById('bowler-type-badge').textContent = deliv.bowler_type || 'Right-arm Pace';
 
-        // Commentary text
+        if (document.getElementById('quick-striker-label')) document.getElementById('quick-striker-label').textContent = deliv.batter;
+        if (document.getElementById('quick-bowler-label')) document.getElementById('quick-bowler-label').textContent = deliv.bowler;
+
         const pill = document.getElementById('last-ball-pill');
         const text = document.getElementById('last-ball-text');
         if (deliv.is_wicket) {
@@ -1609,9 +1698,7 @@
         drawGridWinChart();
       }
 
-      if (probs) {
-        renderOutcomeBars(probs);
-      }
+      if (probs) renderOutcomeBars(probs);
 
       if (traj) {
         currentTrajectory = traj;
@@ -1656,15 +1743,479 @@
       });
     }
 
+    // Historical Match Research Engine Handlers
+    async function loadResearchFilters() {
+      try {
+        const res = await fetch('/api/research/filters');
+        const data = await res.json();
+        const seasonSel = document.getElementById('research-season-filter');
+        const teamSel = document.getElementById('research-team-filter');
+        const venueSel = document.getElementById('research-venue-filter');
+
+        if (seasonSel && data.seasons) {
+          data.seasons.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s;
+            opt.textContent = `Season ${s}`;
+            seasonSel.appendChild(opt);
+          });
+        }
+        if (teamSel && data.teams) {
+          data.teams.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t;
+            teamSel.appendChild(opt);
+          });
+        }
+        if (venueSel && data.venues) {
+          data.venues.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v;
+            venueSel.appendChild(opt);
+          });
+        }
+        if (document.getElementById('research-total-badge')) {
+          document.getElementById('research-total-badge').textContent = `${data.total_matches} Matches in Archive`;
+        }
+      } catch (e) {
+        console.error('Error loading research filters:', e);
+      }
+    }
+
+    function debounceResearchSearch() {
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        loadResearchMatches(0);
+      }, 300);
+    }
+
+    async function loadResearchMatches(offset = 0) {
+      const season = document.getElementById('research-season-filter') ? document.getElementById('research-season-filter').value : '';
+      const team = document.getElementById('research-team-filter') ? document.getElementById('research-team-filter').value : '';
+      const venue = document.getElementById('research-venue-filter') ? document.getElementById('research-venue-filter').value : '';
+      const search = document.getElementById('research-search-input') ? document.getElementById('research-search-input').value.trim() : '';
+
+      let url = `/api/research/matches?limit=25&offset=${offset}`;
+      if (season) url += `&season=${season}`;
+      if (team) url += `&team=${encodeURIComponent(team)}`;
+      if (venue) url += `&venue=${encodeURIComponent(venue)}`;
+      if (search) url += `&search=${encodeURIComponent(search)}`;
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        researchMatches = data.matches || [];
+        document.getElementById('research-count-label').textContent = `${data.total} matches found`;
+        renderResearchMatchList(researchMatches);
+        if (researchMatches.length > 0 && !selectedResearchMatchId) {
+          selectResearchMatch(researchMatches[0].match_id);
+        }
+      } catch (e) {
+        console.error('Error loading research matches:', e);
+      }
+    }
+
+    function renderResearchMatchList(matches) {
+      const list = document.getElementById('research-match-list');
+      if (!list) return;
+      list.innerHTML = '';
+      if (matches.length === 0) {
+        list.innerHTML = '<div class="p-6 text-center text-slate-500 text-xs bg-surface-900 rounded-xl">No matches match your filter criteria.</div>';
+        return;
+      }
+      matches.forEach(m => {
+        const card = document.createElement('div');
+        const isSelected = m.match_id === selectedResearchMatchId;
+        card.className = `p-3 rounded-xl border cursor-pointer transition text-xs space-y-1.5 ${isSelected ? 'bg-blue-950/40 border-blue-500/60 shadow-lg' : 'bg-surface-900/60 border-slate-800 hover:border-slate-700'}`;
+        card.onclick = () => selectResearchMatch(m.match_id);
+
+        const score1 = m.inn1_runs ? `${m.team1}: ${m.inn1_runs}/${m.inn1_wickets} (${m.inn1_overs} ov)` : m.team1;
+        const score2 = m.inn2_runs ? `${m.team2}: ${m.inn2_runs}/${m.inn2_wickets} (${m.inn2_overs} ov)` : m.team2;
+        const winner = m.winner ? `${m.winner} won` : 'No Result';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono font-bold">${m.season}</span>
+            <span>${m.date}</span>
+          </div>
+          <div class="font-bold text-white text-xs">${m.team1} <span class="text-slate-500 font-normal">vs</span> ${m.team2}</div>
+          <div class="text-[11px] text-slate-400 space-y-0.5">
+            <div>${score1}</div>
+            <div>${score2}</div>
+          </div>
+          <div class="pt-1.5 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+            <span class="text-blue-400 font-semibold">${winner}</span>
+            <span class="text-slate-500">${m.player_of_match ? 'POTM: ' + m.player_of_match : ''}</span>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    async function selectResearchMatch(matchId) {
+      selectedResearchMatchId = matchId;
+      renderResearchMatchList(researchMatches);
+      const detailPanel = document.getElementById('research-detail-panel');
+      if (!detailPanel) return;
+
+      detailPanel.innerHTML = '<div class="glass-panel rounded-2xl p-8 border border-slate-800 text-center text-slate-400">Loading deep match dossier...</div>';
+
+      try {
+        const res = await fetch(`/api/research/match/${matchId}`);
+        const data = await res.json();
+        renderResearchMatchDossier(data);
+      } catch (e) {
+        console.error('Error loading match dossier:', e);
+      }
+    }
+
+    function renderResearchMatchDossier(data) {
+      const panel = document.getElementById('research-detail-panel');
+      if (!panel) return;
+
+      const m = data.match_info;
+      const inn1 = data.innings1;
+      const inn2 = data.innings2;
+      const worm = data.worm;
+      const phases = data.phases;
+      const turning = data.turning_points;
+
+      panel.innerHTML = `
+        <!-- Match Overview Header -->
+        <div class="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 bg-blue-500/20 text-blue-400 font-bold text-xs rounded border border-blue-500/30">Season ${m.season}</span>
+                <span class="text-xs text-slate-400">${m.date} • ${m.venue}</span>
+              </div>
+              <h2 class="text-xl font-extrabold text-white mt-1">${m.team1} vs ${m.team2}</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="loadResearchMatchIntoSimulator('${m.match_id}')" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-brand-600/20">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i> Replay This Match in Simulator
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500">Winner:</span>
+              <div class="font-bold text-brand-400">${m.winner || 'No Result'}</div>
+            </div>
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500">Toss:</span>
+              <div class="font-bold text-slate-200">${m.toss_winner} (${m.toss_decision})</div>
+            </div>
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500">Player of Match:</span>
+              <div class="font-bold text-blue-400">${m.player_of_match || '--'}</div>
+            </div>
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500">Target Score:</span>
+              <div class="font-bold text-amber-400">${m.target_score || '--'}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Over-by-Over Worm Graph Comparison (Innings 1 vs Innings 2) -->
+        <div class="glass-panel rounded-2xl p-5 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-blue-400"></i> Match Worm Progression (Innings 1 vs Innings 2)
+            </h3>
+            <div class="flex items-center gap-4 text-xs">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-emerald-400 inline-block"></span> ${m.team1} (Inn 1)</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded-full bg-blue-400 inline-block"></span> ${m.team2} (Inn 2)</span>
+            </div>
+          </div>
+          <canvas id="research-worm-canvas" width="700" height="200" class="w-full h-52 bg-surface-950 rounded-xl"></canvas>
+        </div>
+
+        <!-- Scorecards Container -->
+        <div class="space-y-4">
+          <!-- Innings 1 Scorecard -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h4 class="font-bold text-xs text-brand-400">Innings 1: ${m.team1} Batting</h4>
+              <span class="text-xs text-slate-400">First Innings</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-surface-950 text-slate-400 uppercase text-[10px]">
+                  <tr><th class="p-2">Batter</th><th class="p-2">Dismissal</th><th class="p-2 text-right">R</th><th class="p-2 text-right">B</th><th class="p-2 text-right">4s</th><th class="p-2 text-right">6s</th><th class="p-2 text-right">SR</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 font-mono">
+                  ${inn1.batting.map(b => `<tr><td class="p-2 font-sans font-bold text-white">${b.batter}</td><td class="p-2 text-slate-500 font-sans">${b.dismissal}</td><td class="p-2 text-right font-bold text-brand-400">${b.runs}</td><td class="p-2 text-right text-slate-400">${b.balls}</td><td class="p-2 text-right">${b.fours}</td><td class="p-2 text-right">${b.sixes}</td><td class="p-2 text-right text-slate-400">${b.strike_rate}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Innings 1 Bowling -->
+            <div class="pt-2 border-t border-slate-800">
+              <span class="text-[11px] font-bold text-slate-400 uppercase">Bowling (${m.team2})</span>
+              <table class="w-full text-left text-xs text-slate-300 mt-1">
+                <thead class="bg-surface-950 text-slate-400 uppercase text-[10px]">
+                  <tr><th class="p-2">Bowler</th><th class="p-2 text-right">O</th><th class="p-2 text-right">R</th><th class="p-2 text-right">W</th><th class="p-2 text-right">Dots</th><th class="p-2 text-right">Econ</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 font-mono">
+                  ${inn1.bowling.map(bw => `<tr><td class="p-2 font-sans font-bold text-white">${bw.bowler}</td><td class="p-2 text-right">${bw.overs}</td><td class="p-2 text-right">${bw.runs}</td><td class="p-2 text-right font-bold text-blue-400">${bw.wickets}</td><td class="p-2 text-right text-slate-400">${bw.dots}</td><td class="p-2 text-right text-slate-400">${bw.economy}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Innings 2 Scorecard -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h4 class="font-bold text-xs text-blue-400">Innings 2: ${m.team2} Batting (Chase)</h4>
+              <span class="text-xs text-slate-400">Target: ${m.target_score || '--'}</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-surface-950 text-slate-400 uppercase text-[10px]">
+                  <tr><th class="p-2">Batter</th><th class="p-2">Dismissal</th><th class="p-2 text-right">R</th><th class="p-2 text-right">B</th><th class="p-2 text-right">4s</th><th class="p-2 text-right">6s</th><th class="p-2 text-right">SR</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 font-mono">
+                  ${inn2.batting.map(b => `<tr><td class="p-2 font-sans font-bold text-white">${b.batter}</td><td class="p-2 text-slate-500 font-sans">${b.dismissal}</td><td class="p-2 text-right font-bold text-blue-400">${b.runs}</td><td class="p-2 text-right text-slate-400">${b.balls}</td><td class="p-2 text-right">${b.fours}</td><td class="p-2 text-right">${b.sixes}</td><td class="p-2 text-right text-slate-400">${b.strike_rate}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Innings 2 Bowling -->
+            <div class="pt-2 border-t border-slate-800">
+              <span class="text-[11px] font-bold text-slate-400 uppercase">Bowling (${m.team1})</span>
+              <table class="w-full text-left text-xs text-slate-300 mt-1">
+                <thead class="bg-surface-950 text-slate-400 uppercase text-[10px]">
+                  <tr><th class="p-2">Bowler</th><th class="p-2 text-right">O</th><th class="p-2 text-right">R</th><th class="p-2 text-right">W</th><th class="p-2 text-right">Dots</th><th class="p-2 text-right">Econ</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800 font-mono">
+                  ${inn2.bowling.map(bw => `<tr><td class="p-2 font-sans font-bold text-white">${bw.bowler}</td><td class="p-2 text-right">${bw.overs}</td><td class="p-2 text-right">${bw.runs}</td><td class="p-2 text-right font-bold text-brand-400">${bw.wickets}</td><td class="p-2 text-right text-slate-400">${bw.dots}</td><td class="p-2 text-right text-slate-400">${bw.economy}</td></tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Phase Breakdown Comparison Table -->
+        <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+          <h4 class="font-bold text-xs text-white flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-purple-400"></i> Phase-by-Phase Comparison (Powerplay, Middle, Death)
+          </h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-surface-950 text-slate-400 uppercase text-[10px]">
+                <tr><th class="p-2">Phase</th><th class="p-2">Innings</th><th class="p-2 text-right">Runs</th><th class="p-2 text-right">Wickets</th><th class="p-2 text-right">Run Rate</th><th class="p-2 text-right">Boundaries</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800 font-mono">
+                ${phases.map(p => `<tr><td class="p-2 font-sans font-bold text-slate-200">${p.phase_name}</td><td class="p-2 font-sans text-slate-400">${p.innings === 1 ? m.team1 : m.team2}</td><td class="p-2 text-right font-bold ${p.innings === 1 ? 'text-brand-400' : 'text-blue-400'}">${p.runs}</td><td class="p-2 text-right text-rose-400 font-bold">${p.wickets}</td><td class="p-2 text-right text-slate-300">${p.run_rate}</td><td class="p-2 text-right">${p.boundaries}</td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      lucide.createIcons();
+      drawResearchWormChart(worm);
+    }
+
+    function drawResearchWormChart(worm) {
+      const canvas = document.getElementById('research-worm-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const inn1 = worm.filter(r => r.innings === 1);
+      const inn2 = worm.filter(r => r.innings === 2);
+
+      const maxScore = Math.max(
+        ...worm.map(r => r.cumulative_score),
+        180
+      );
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      for (let sc = 50; sc < maxScore; sc += 50) {
+        const y = h - (sc / maxScore) * (h - 20) - 10;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // Draw Innings 1 Line (Emerald)
+      if (inn1.length > 0) {
+        ctx.beginPath();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2.5;
+        ctx.moveTo(10, h - 10);
+        inn1.forEach(pt => {
+          const x = 10 + (pt.over_num / 20.0) * (w - 30);
+          const y = h - (pt.cumulative_score / maxScore) * (h - 20) - 10;
+          ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      // Draw Innings 2 Line (Blue)
+      if (inn2.length > 0) {
+        ctx.beginPath();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.moveTo(10, h - 10);
+        inn2.forEach(pt => {
+          const x = 10 + (pt.over_num / 20.0) * (w - 30);
+          const y = h - (pt.cumulative_score / maxScore) * (h - 20) - 10;
+          ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+    }
+
+    function loadResearchMatchIntoSimulator(matchId) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ command: 'LOAD_MATCH', match_id: matchId }));
+        winHistory = [50];
+        openTool('match-centre');
+      }
+    }
+
+    // Live Match Setup Handlers
+    function openLiveMatchSetupModal() {
+      document.getElementById('live-setup-modal').classList.remove('hidden');
+    }
+
+    function closeLiveMatchSetupModal() {
+      document.getElementById('live-setup-modal').classList.add('hidden');
+    }
+
+    function saveLiveMatchSetup() {
+      const t1 = document.getElementById('live-team1-input').value.trim() || 'Team 1';
+      const t2 = document.getElementById('live-team2-input').value.trim() || 'Team 2';
+      const venue = document.getElementById('live-venue-input').value.trim() || 'Ground';
+      const target = parseInt(document.getElementById('live-target-input').value) || 0;
+
+      document.getElementById('teams-header').textContent = `${t1} vs ${t2}`;
+      document.getElementById('venue-text').textContent = venue;
+      document.getElementById('team-bat-name').textContent = t1;
+      document.getElementById('team-bowl-name').textContent = t2;
+      if (target > 0) document.getElementById('target-display').textContent = target;
+
+      closeLiveMatchSetupModal();
+      openTool('match-centre');
+    }
+
+    // Command Palette Logic (Ctrl+K)
+    const studioCommands = [
+      { name: 'Open Live In-Play Match', desc: 'Real-time score & win prob worm', tool: 'match-centre', shortcut: '1' },
+      { name: 'Open Historical Research Lab', desc: 'Browse all 1,243 matches in archive', tool: 'research', shortcut: '2' },
+      { name: 'Open Natural Language SQL', desc: 'Query 295k deliveries in plain English', tool: 'on-demand', shortcut: '3' },
+      { name: 'Launch Manual Live Scorer', desc: 'Score match ball-by-ball (Zero-API)', tool: 'scorer' },
+      { name: 'Open 3D Trajectory Simulator', desc: 'Physics solver & LBW adjudication', tool: 'tracking', shortcut: '4' },
+      { name: 'Open Field Optimizer', desc: '2D ground mapping & boundary gaps', tool: 'field-optimizer', shortcut: '5' },
+      { name: 'Open Bayes Matchup Engine', desc: 'Prior shrinkage head-to-head records', tool: 'matchups', shortcut: '6' },
+      { name: 'Switch to Control Room Grid', desc: 'Multi-pane broadcast studio layout', action: () => setLayoutMode('grid'), shortcut: 'G' },
+      { name: 'Pause / Resume Live Feed', desc: 'Toggles stream pause/resume', action: () => toggleStream(), shortcut: 'Space' }
+    ];
+
+    function openCommandPalette() {
+      const m = document.getElementById('command-palette-modal');
+      m.classList.remove('hidden');
+      document.getElementById('palette-search').value = '';
+      document.getElementById('palette-search').focus();
+      filterPaletteCommands();
+    }
+
+    function closeCommandPalette() {
+      document.getElementById('command-palette-modal').classList.add('hidden');
+    }
+
+    function filterPaletteCommands() {
+      const q = document.getElementById('palette-search').value.toLowerCase().trim();
+      const list = document.getElementById('palette-list');
+      list.innerHTML = '';
+
+      const matched = studioCommands.filter(c => c.name.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q));
+      matched.forEach(cmd => {
+        const item = document.createElement('div');
+        item.className = 'p-2.5 rounded-lg hover:bg-slate-800 cursor-pointer flex items-center justify-between text-slate-200 transition';
+        item.innerHTML = `
+          <div>
+            <div class="font-bold text-white">${cmd.name}</div>
+            <div class="text-[11px] text-slate-400">${cmd.desc}</div>
+          </div>
+          ${cmd.shortcut ? `<kbd class="px-1.5 py-0.5 text-[10px] bg-slate-800 border border-slate-700 rounded text-slate-400">${cmd.shortcut}</kbd>` : ''}
+        `;
+        item.onclick = () => {
+          closeCommandPalette();
+          if (cmd.tool) openTool(cmd.tool);
+          else if (cmd.action) cmd.action();
+        };
+        list.appendChild(item);
+      });
+    }
+
+    // Modal Toggles
+    function toggleSettingsDrawer() { document.getElementById('settings-drawer').classList.toggle('hidden'); }
+    function toggleHelpModal() { document.getElementById('help-modal').classList.toggle('hidden'); }
+    function toggleDiagnosticsModal() { document.getElementById('diagnostics-modal').classList.toggle('hidden'); }
+
+    // Keyboard Shortcuts Listener
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
+        if (e.key === 'Escape') {
+          e.target.blur();
+          closeCommandPalette();
+          closeLiveMatchSetupModal();
+        }
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openCommandPalette();
+      } else if (e.key === 'Escape') {
+        closeCommandPalette();
+        closeLiveMatchSetupModal();
+        document.getElementById('settings-drawer').classList.add('hidden');
+        document.getElementById('help-modal').classList.add('hidden');
+        document.getElementById('diagnostics-modal').classList.add('hidden');
+      } else if (e.key === '1') {
+        openTool('match-centre');
+      } else if (e.key === '2') {
+        openTool('research');
+      } else if (e.key === '3') {
+        openTool('on-demand');
+      } else if (e.key === '4') {
+        openTool('tracking');
+      } else if (e.key === '5') {
+        openTool('field-optimizer');
+      } else if (e.key === '6') {
+        openTool('matchups');
+      } else if (e.key.toLowerCase() === 'g') {
+        setLayoutMode(currentLayoutMode === 'grid' ? 'focus' : 'grid');
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        toggleStream();
+      } else if (e.key === '?') {
+        toggleHelpModal();
+      }
+    });
+
     // Replay Streaming Controls
     function setStreamInterval(seconds) {
       ['fast', 'normal', 'slow'].forEach(s => {
         const b = document.getElementById('speed-' + s);
         if (b) b.className = 'px-2.5 py-1.5 rounded text-slate-400 hover:text-white';
       });
-      if (seconds <= 1.5) document.getElementById('speed-fast').className = 'px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold';
-      else if (seconds <= 3.0) document.getElementById('speed-normal').className = 'px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold';
-      else document.getElementById('speed-slow').className = 'px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold';
+      if (seconds <= 1.5 && document.getElementById('speed-fast')) document.getElementById('speed-fast').className = 'px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold';
+      else if (seconds <= 3.0 && document.getElementById('speed-normal')) document.getElementById('speed-normal').className = 'px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold';
+      else if (document.getElementById('speed-slow')) document.getElementById('speed-slow').className = 'px-2.5 py-1.5 rounded bg-brand-600 text-white font-semibold';
 
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ command: 'SET_INTERVAL', interval: seconds }));
@@ -1675,13 +2226,11 @@
       const btn = document.getElementById('stream-toggle-btn');
       if (isStreamRunning) {
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ command: 'PAUSE' }));
-        btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i> Resume Stream';
-        btn.className = 'px-3.5 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5';
+        if (btn) btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i> Resume Stream';
         isStreamRunning = false;
       } else {
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ command: 'RESUME' }));
-        btn.innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause Stream';
-        btn.className = 'px-3.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-1.5';
+        if (btn) btn.innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5"></i> Pause Stream';
         isStreamRunning = true;
       }
       lucide.createIcons();
@@ -1701,7 +2250,6 @@
       }
     }
 
-    // Manual Live Scorer Actions
     async function activateManualAdapter() {
       try {
         const res = await fetch('/api/adapter/switch', {
@@ -1711,10 +2259,10 @@
         });
         const data = await res.json();
         if (data.success) {
-          document.getElementById('active-feed-name').textContent = 'MANUAL';
+          document.getElementById('active-feed-name').textContent = 'LIVE SCORER';
           document.getElementById('adapter-check-MANUAL').textContent = 'ACTIVE';
           document.getElementById('adapter-check-REPLAY').textContent = 'READY';
-          alert('Manual Live Scorer is ACTIVE! Every ball you score here drives live predictions.');
+          alert('Live Scorer is ACTIVE! Every ball you score drives live predictions.');
         }
       } catch (e) {
         console.error('Activate manual adapter error:', e);
@@ -1792,8 +2340,6 @@
       const h = canvas.height;
 
       ctx.clearRect(0, 0, w, h);
-
-      // 50% Equilibrium Line
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
@@ -1818,7 +2364,6 @@
       });
       ctx.stroke();
 
-      // Gradient Fill
       ctx.lineTo((winHistory.length - 1) * step, h);
       ctx.lineTo(0, h);
       ctx.closePath();
@@ -1866,10 +2411,8 @@
       const ctx = canvas.getContext('2d');
       const w = canvas.width;
       const h = canvas.height;
-
       ctx.clearRect(0, 0, w, h);
 
-      // Pitch Turf Polygon
       ctx.fillStyle = '#1e3a2f';
       ctx.beginPath();
       ctx.moveTo(w * 0.15, h * 0.25);
@@ -1879,7 +2422,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Pitch Crease Lines
       ctx.strokeStyle = 'rgba(255,255,255,0.7)';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1889,14 +2431,12 @@
       ctx.lineTo(w * 0.90, h * 0.75);
       ctx.stroke();
 
-      // Stumps at Both Ends
       ctx.fillStyle = '#f59e0b';
       for (let i = -1; i <= 1; i++) {
         ctx.fillRect(w * 0.5 + i * 8 - 2, h * 0.25 - 28, 4, 28);
         ctx.fillRect(w * 0.5 + i * 14 - 3, h * 0.75 - 45, 6, 45);
       }
 
-      // Ball Trajectory Curve
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -1906,7 +2446,6 @@
       ctx.quadraticCurveTo(w * 0.49, h * 0.35, pitchX, pitchY);
       ctx.stroke();
 
-      // Bounce Path into Stumps
       ctx.strokeStyle = '#ef4444';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -1914,7 +2453,6 @@
       ctx.quadraticCurveTo(w * 0.49, h * 0.65, w * 0.50, h * 0.74);
       ctx.stroke();
 
-      // Pitch Impact Point
       ctx.fillStyle = '#10b981';
       ctx.beginPath();
       ctx.arc(pitchX, pitchY, 6, 0, Math.PI * 2);
@@ -2063,7 +2601,6 @@
 
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Boundary Oval
       ctx.fillStyle = '#1e3f30';
       ctx.beginPath();
       ctx.arc(cx, cy, rBound, 0, Math.PI * 2);
@@ -2072,7 +2609,6 @@
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // 30-yard Infield Ring
       ctx.setLineDash([4, 4]);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
       ctx.beginPath();
@@ -2080,11 +2616,9 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Pitch Strip
       ctx.fillStyle = '#ca8a04';
       ctx.fillRect(cx - 5, cy - 20, 10, 40);
 
-      // Fielders
       currentField.forEach(f => {
         const rad = (f.angle - 90) * Math.PI / 180;
         const distRatio = Math.min(f.distance / 70.0, 0.95);
@@ -2101,7 +2635,6 @@
         ctx.fillText(f.name, fx + 7, fy + 3);
       });
 
-      // Update Detected Gaps
       const gapsEl = document.getElementById('detected-gaps-list');
       if (gapsEl) {
         gapsEl.innerHTML = `
@@ -2118,7 +2651,6 @@
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
       const rBound = Math.min(cx, cy) - 10;
-      const rRing = rBound * 0.45;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = '#1e3f30';
       ctx.beginPath();
@@ -2206,7 +2738,6 @@
       const tbody = document.getElementById('query-table-body');
       thead.innerHTML = '';
       tbody.innerHTML = '';
-
       if (!cols || !rows || rows.length === 0) return;
 
       const hr = document.createElement('tr');
@@ -2231,128 +2762,22 @@
       });
     }
 
-    // Command Palette Logic (Ctrl+K)
-    const studioCommands = [
-      { name: 'Open Live Match Centre', desc: 'Real-time score & win prob worm', tool: 'match-centre', shortcut: '1' },
-      { name: 'Launch Manual Live Scorer', desc: 'Score match ball-by-ball (Zero-API)', tool: 'scorer', shortcut: '2' },
-      { name: 'Open 3D Trajectory Simulator', desc: 'Physics solver & LBW adjudication', tool: 'tracking', shortcut: '3' },
-      { name: 'Open Field Optimizer', desc: '2D ground mapping & boundary gaps', tool: 'field-optimizer', shortcut: '4' },
-      { name: 'Open Bayes Matchup Engine', desc: 'Prior shrinkage head-to-head records', tool: 'matchups', shortcut: '5' },
-      { name: 'Open Natural Language SQL', desc: 'Query 295k deliveries in plain English', tool: 'on-demand', shortcut: '6' },
-      { name: 'Open Model Card & Calibration', desc: 'Reproducible ML validation & audit', tool: 'models-card', shortcut: '7' },
-      { name: 'Switch to Control Room Grid', desc: 'Multi-pane broadcast studio layout', action: () => setLayoutMode('grid'), shortcut: 'G' },
-      { name: 'Pause / Resume Live Feed', desc: 'Toggles stream pause/resume', action: () => toggleStream(), shortcut: 'Space' }
-    ];
-
-    function openCommandPalette() {
-      const m = document.getElementById('command-palette-modal');
-      m.classList.remove('hidden');
-      document.getElementById('palette-search').value = '';
-      document.getElementById('palette-search').focus();
-      filterPaletteCommands();
-    }
-
-    function closeCommandPalette() {
-      document.getElementById('command-palette-modal').classList.add('hidden');
-    }
-
-    function filterPaletteCommands() {
-      const q = document.getElementById('palette-search').value.toLowerCase().trim();
-      const list = document.getElementById('palette-list');
-      list.innerHTML = '';
-
-      const matched = studioCommands.filter(c => c.name.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q));
-      matched.forEach(cmd => {
-        const item = document.createElement('div');
-        item.className = 'p-2.5 rounded-lg hover:bg-slate-800 cursor-pointer flex items-center justify-between text-slate-200 transition';
-        item.innerHTML = `
-          <div>
-            <div class="font-bold text-white">${cmd.name}</div>
-            <div class="text-[11px] text-slate-400">${cmd.desc}</div>
-          </div>
-          ${cmd.shortcut ? `<kbd class="px-1.5 py-0.5 text-[10px] bg-slate-800 border border-slate-700 rounded text-slate-400">${cmd.shortcut}</kbd>` : ''}
-        `;
-        item.onclick = () => {
-          closeCommandPalette();
-          if (cmd.tool) openTool(cmd.tool);
-          else if (cmd.action) cmd.action();
-        };
-        list.appendChild(item);
-      });
-    }
-
-    // Modal Toggles
-    function toggleSettingsDrawer() {
-      const d = document.getElementById('settings-drawer');
-      d.classList.toggle('hidden');
-    }
-
-    function toggleHelpModal() {
-      const m = document.getElementById('help-modal');
-      m.classList.toggle('hidden');
-    }
-
-    function toggleDiagnosticsModal() {
-      const m = document.getElementById('diagnostics-modal');
-      m.classList.toggle('hidden');
-    }
-
-    // Keyboard Shortcuts Listener
-    document.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') {
-        if (e.key === 'Escape') {
-          e.target.blur();
-          closeCommandPalette();
-        }
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        openCommandPalette();
-      } else if (e.key === 'Escape') {
-        closeCommandPalette();
-        document.getElementById('settings-drawer').classList.add('hidden');
-        document.getElementById('help-modal').classList.add('hidden');
-        document.getElementById('diagnostics-modal').classList.add('hidden');
-      } else if (e.key === '1') {
-        openTool('match-centre');
-      } else if (e.key === '2') {
-        openTool('scorer');
-      } else if (e.key === '3') {
-        openTool('tracking');
-      } else if (e.key === '4') {
-        openTool('field-optimizer');
-      } else if (e.key === '5') {
-        openTool('matchups');
-      } else if (e.key === '6') {
-        openTool('on-demand');
-      } else if (e.key === '7') {
-        openTool('models-card');
-      } else if (e.key.toLowerCase() === 'g') {
-        setLayoutMode(currentLayoutMode === 'grid' ? 'focus' : 'grid');
-      } else if (e.key === ' ') {
-        e.preventDefault();
-        toggleStream();
-      } else if (e.key === '?') {
-        toggleHelpModal();
-      }
-    });
-
-    // Initial Platform Ingestion
+    // Initial Studio Startup
     async function initPlatform() {
       try {
         const res = await fetch('/api/matches?limit=25');
         const data = await res.json();
         availableMatches = data.matches || [];
         const select = document.getElementById('match-select');
-        select.innerHTML = '';
-        availableMatches.forEach(m => {
-          const opt = document.createElement('option');
-          opt.value = m.match_id;
-          opt.textContent = `${m.season} - ${m.team1} vs ${m.team2} (${m.venue.split(',')[0]})`;
-          select.appendChild(opt);
-        });
+        if (select) {
+          select.innerHTML = '<option value="">Load Simulated Match Demo...</option>';
+          availableMatches.forEach(m => {
+            const opt = document.createElement('option');
+            opt.value = m.match_id;
+            opt.textContent = `${m.season} - ${m.team1} vs ${m.team2} (${m.venue.split(',')[0]})`;
+            select.appendChild(opt);
+          });
+        }
       } catch (e) {
         console.error('Error fetching matches:', e);
       }
@@ -2362,6 +2787,8 @@
       drawCricketField();
       queryMatchup();
       runNLQuery();
+      loadResearchFilters();
+      loadResearchMatches(0);
     }
 
     window.addEventListener('DOMContentLoaded', initPlatform);

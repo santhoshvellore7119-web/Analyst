@@ -19,6 +19,7 @@ from pitchiq.engine.ball_tracking import ball_tracker
 from pitchiq.engine.field_optimizer import field_optimizer
 from pitchiq.engine.nl_query import query_engine
 from pitchiq.engine.replay_engine import replay_engine
+from pitchiq.engine.research_engine import research_engine
 from pitchiq.engine.live_feed import live_feed
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
@@ -299,3 +300,33 @@ async def get_evaluation_report():
         with open(REPORT_PATH, "r") as f:
             return json.load(f)
     return {"message": "Report not yet generated"}
+
+# Historical Match Research Endpoints
+@app.get("/api/research/filters")
+async def get_research_filters():
+    return research_engine.get_filter_options()
+
+@app.get("/api/research/matches")
+async def list_research_matches(
+    season: Optional[int] = None,
+    team: Optional[str] = None,
+    venue: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0
+):
+    return research_engine.list_matches(
+        season=season,
+        team=team,
+        venue=venue,
+        search=search,
+        limit=limit,
+        offset=offset
+    )
+
+@app.get("/api/research/match/{match_id}")
+async def get_research_match_details(match_id: str):
+    details = research_engine.get_match_details(match_id)
+    if not details:
+        raise HTTPException(status_code=404, detail="Match not found")
+    return details
