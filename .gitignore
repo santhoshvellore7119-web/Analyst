@@ -1,0 +1,14 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Testing and caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Logs and temp
+*.log
+.DS_Store
+Thumbs.db

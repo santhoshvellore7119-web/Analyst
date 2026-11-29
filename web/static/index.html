@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PitchIQ - Real-Time Cricket Analytics & Live Predictor</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              900: '#064e3b',
+            },
+            pitch: '#1b4332',
+            turf: '#2d6a4f'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #0b0f19; color: #f3f4f6; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    .glass-card { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .metric-value { font-variant-numeric: tabular-nums; }
+    canvas { display: block; border-radius: 0.5rem; }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #111827; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 3px; }
+    @keyframes pulse-fast {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .live-pulse { animation: pulse-fast 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800 bg-gray-900/90 backdrop-blur sticky top-0 z-50 px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+        <i data-lucide="activity" class="w-6 h-6 text-white"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-xl font-bold tracking-tight text-white">Pitch<span class="text-emerald-400">IQ</span></span>
+          <span class="px-2 py-0.5 text-xs font-semibold bg-emerald-500/20 text-emerald-400 rounded-full border border-emerald-500/30">PRO EDITION</span>
+          <span class="px-2 py-0.5 text-xs font-semibold bg-blue-500/20 text-blue-400 rounded-full border border-blue-500/30">Zero Licence Cost</span>
+        </div>
+        <p class="text-xs text-gray-400">Autonomous Real-Time Ingestion • 10,000 Monte Carlo Sims • 3D Hawk-Eye • Sub-Second Inference</p>
+      </div>
+    </div>
+
+    <!-- Live Status Badge & Latency Monitor -->
+    <div class="flex items-center gap-3 text-xs">
+      <div id="ws-status-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 font-medium">
+        <span class="relative flex h-2.5 w-2.5">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+        </span>
+        <span id="ws-status-text">WEBSOCKET LIVE: STREAMING</span>
+      </div>
+
+      <div class="px-3 py-1.5 rounded-lg bg-gray-800/80 border border-gray-700 text-gray-300 hidden sm:flex items-center gap-2">
+        <span>Inference Latency:</span>
+        <strong id="latency-display" class="text-emerald-400 font-mono">18 ms</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-gray-900 border-b border-gray-800 px-6 py-2 flex gap-2 overflow-x-auto">
+    <button onclick="switchTab('match-centre')" id="tab-match-centre" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 bg-emerald-600 text-white">
+      <i data-lucide="tv" class="w-4 h-4"></i> Live Match Centre
+    </button>
+    <button onclick="switchTab('tracking')" id="tab-tracking" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
+      <i data-lucide="crosshair" class="w-4 h-4"></i> PitchIQ 3D Tracking & LBW
+    </button>
+    <button onclick="switchTab('field-optimizer')" id="tab-field-optimizer" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
+      <i data-lucide="shield" class="w-4 h-4"></i> Field Setting & Gaps
+    </button>
+    <button onclick="switchTab('matchups')" id="tab-matchups" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
+      <i data-lucide="swords" class="w-4 h-4"></i> Matchup Engine (Bayes)
+    </button>
+    <button onclick="switchTab('on-demand')" id="tab-on-demand" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
+      <i data-lucide="search" class="w-4 h-4"></i> Natural Language & SQL
+    </button>
+    <button onclick="switchTab('models-card')" id="tab-models-card" class="nav-btn px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 text-gray-400 hover:text-white hover:bg-gray-800">
+      <i data-lucide="check-circle" class="w-4 h-4"></i> Model Card & Calibration
+    </button>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="flex-1 p-6 max-w-7xl mx-auto w-full space-y-6">
+
+    <!-- TAB 1: LIVE MATCH CENTRE -->
+    <section id="section-match-centre" class="space-y-6">
+      <!-- Live Stream Control Banner -->
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <label class="text-xs text-gray-400 font-medium">Live Match Feed:</label>
+          <select id="match-select" onchange="changeLiveMatch()" class="bg-gray-800 border border-gray-700 text-sm text-gray-200 rounded-lg px-3 py-2 outline-none focus:border-emerald-500">
+            <option value="">Connecting to live feed...</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Interval Speed Control -->
+          <div class="flex rounded-lg bg-gray-800 p-0.5 border border-gray-700 text-xs">
+            <button onclick="setStreamInterval(1.2)" class="px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white" id="speed-fast">Fast (1.2s)</button>
+            <button onclick="setStreamInterval(2.5)" class="px-2.5 py-1.5 rounded-md bg-emerald-600 text-white font-semibold" id="speed-normal">Normal (2.5s)</button>
+            <button onclick="setStreamInterval(5.0)" class="px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white" id="speed-slow">Broadcast (5s)</button>
+          </div>
+
+          <button id="stream-toggle-btn" onclick="toggleStream()" class="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+            <i data-lucide="pause" class="w-4 h-4"></i> Pause Live Stream
+          </button>
+          <button onclick="stepSingleBall()" class="px-3 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 rounded-lg text-sm font-medium transition flex items-center gap-1.5">
+            <i data-lucide="step-forward" class="w-4 h-4"></i> Step 1 Ball
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Scoreboard & Situation Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Live Match State Card -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-2 space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+            <div>
+              <span id="venue-text" class="text-xs text-gray-400">Narendra Modi Stadium, Ahmedabad</span>
+              <h2 id="teams-header" class="text-lg font-bold text-white">Live Match Feed Active</h2>
+            </div>
+            <div id="innings-badge" class="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-semibold">
+              Live In Play
+            </div>
+          </div>
+
+          <!-- Current Score & Ball Details -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="bg-gray-800/60 rounded-xl p-3 border border-gray-800">
+              <span class="text-xs text-gray-400">Current Score</span>
+              <div class="text-3xl font-extrabold text-white metric-value" id="score-display">0/0</div>
+              <span class="text-xs text-gray-400" id="overs-display">Over: 0.0</span>
+            </div>
+            <div class="bg-gray-800/60 rounded-xl p-3 border border-gray-800">
+              <span class="text-xs text-gray-400">Current Run Rate</span>
+              <div class="text-2xl font-bold text-emerald-400 metric-value" id="crr-display">0.00</div>
+              <span class="text-xs text-gray-400" id="phase-display">Powerplay (Overs 0-6)</span>
+            </div>
+            <div class="bg-gray-800/60 rounded-xl p-3 border border-gray-800">
+              <span class="text-xs text-gray-400">Target / RRR</span>
+              <div class="text-2xl font-bold text-amber-400 metric-value" id="target-display">--</div>
+              <span class="text-xs text-gray-400" id="rrr-display">Req Rate: --</span>
+            </div>
+            <div class="bg-gray-800/60 rounded-xl p-3 border border-gray-800">
+              <span class="text-xs text-gray-400">Projected Score (p50)</span>
+              <div class="text-2xl font-bold text-blue-400 metric-value" id="projected-display">165</div>
+              <span class="text-xs text-gray-400" id="band-display">80% Band: 148 - 182</span>
+            </div>
+          </div>
+
+          <!-- Active Batter & Bowler -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div class="bg-gray-800/40 border border-gray-800 rounded-xl p-3 flex items-center justify-between">
+              <div>
+                <span class="text-xs text-gray-400">Striker (On Strike)</span>
+                <div class="font-bold text-sm text-gray-200" id="batter-display">Batter</div>
+                <span class="text-xs text-emerald-400 font-semibold" id="batter-hand-badge">RHB</span>
+              </div>
+              <div class="text-right">
+                <span class="text-xs text-gray-400">Milestone P(50+)</span>
+                <div class="text-sm font-bold text-emerald-400" id="milestone-p50">28.4%</div>
+              </div>
+            </div>
+            <div class="bg-gray-800/40 border border-gray-800 rounded-xl p-3 flex items-center justify-between">
+              <div>
+                <span class="text-xs text-gray-400">Bowler (Current Spell)</span>
+                <div class="font-bold text-sm text-gray-200" id="bowler-display">Bowler</div>
+                <span class="text-xs text-blue-400 font-semibold" id="bowler-type-badge">Right-arm Pace</span>
+              </div>
+              <div class="text-right">
+                <span class="text-xs text-gray-400">Projected Economy</span>
+                <div class="text-sm font-bold text-blue-400" id="bowler-econ">7.8</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Last Ball Commentary Event Banner -->
+          <div id="last-ball-banner" class="bg-emerald-950/40 border border-emerald-500/30 rounded-xl p-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+              <span id="last-ball-pill" class="px-2.5 py-1 bg-emerald-500 text-gray-950 font-extrabold text-sm rounded-lg">LIVE</span>
+              <span id="last-ball-text" class="text-sm text-gray-200">Listening to live delivery events over WebSocket...</span>
+            </div>
+            <span id="ball-speed-badge" class="text-xs font-semibold text-gray-400">Speed: 138.2 km/h</span>
+          </div>
+        </div>
+
+        <!-- Live Win Probability & Pressure Gauge -->
+        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="border-b border-gray-800 pb-3 flex items-center justify-between">
+            <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="gauge" class="w-4 h-4 text-emerald-400"></i> Live Win Probability
+            </h3>
+            <span class="text-xs text-gray-400">10,000 Monte Carlo Sims</span>
+          </div>
+
+          <div class="text-center py-2">
+            <div class="text-5xl font-black text-emerald-400 metric-value" id="win-prob-display">50.0%</div>
+            <span class="text-xs text-gray-400 font-medium" id="win-team-label">Live Calibrated Win Probability</span>
+          </div>
+
+          <!-- Win Probability Bar -->
+          <div class="w-full bg-gray-800 rounded-full h-3 overflow-hidden flex">
+            <div id="win-bar-bat" class="bg-emerald-500 h-full transition-all duration-300" style="width: 50%;"></div>
+            <div id="win-bar-bowl" class="bg-blue-600 h-full transition-all duration-300" style="width: 50%;"></div>
+          </div>
+          <div class="flex justify-between text-xs text-gray-400">
+            <span id="team-bat-name">Batting Team</span>
+            <span id="team-bowl-name">Bowling Team</span>
+          </div>
+
+          <!-- Pressure Index Meter -->
+          <div class="bg-gray-800/40 rounded-xl p-3 border border-gray-800 space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <span class="text-gray-400">Match Pressure Index</span>
+              <span class="font-bold text-amber-400" id="pressure-index-display">50 / 100</span>
+            </div>
+            <div class="w-full bg-gray-800 rounded-full h-2 overflow-hidden">
+              <div id="pressure-bar" class="bg-amber-500 h-full transition-all duration-300" style="width: 50%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Win Probability Chart & Outcome Probabilities Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Dynamic Win Probability Timeline Canvas -->
+        <div class="glass-card rounded-2xl p-5 lg:col-span-2 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i> Ball-by-Ball Live Win Probability Curve
+            </h3>
+            <span class="text-xs text-gray-400">Auto-plotting on every live delivery</span>
+          </div>
+          <canvas id="win-chart-canvas" width="700" height="240" class="w-full h-60 bg-gray-950/60"></canvas>
+        </div>
+
+        <!-- Next Ball Multiclass Outcome Probabilities (Model 1) -->
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+            <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
+              <i data-lucide="pie-chart" class="w-4 h-4 text-blue-400"></i> Next Ball Outcome Model
+            </h3>
+            <span class="text-xs text-gray-400">LightGBM Calibrated</span>
+          </div>
+          <p class="text-xs text-gray-400">Probability distribution across 8 discrete outcomes for the immediate next delivery:</p>
+
+          <div class="space-y-2 text-xs" id="outcome-bars-container">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- TAB 2: PITCHIQ 3D TRACKING & LBW PREDICTOR -->
+    <section id="section-tracking" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="crosshair" class="w-5 h-5 text-emerald-400"></i> PitchIQ 3D Ball Tracking ("Hawk-Eye Style")
+            </h2>
+            <p class="text-xs text-gray-400">Aerodynamic trajectory solver with Magnus swing, seam/spin deviation, and full LBW adjudication.</p>
+          </div>
+          <span class="px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-full text-xs font-semibold">
+            Live Trajectory Replay
+          </span>
+        </div>
+
+        <!-- Trajectory Canvas & LBW Verdict Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- 3D Trajectory Canvas -->
+          <div class="lg:col-span-2 bg-gray-950/80 rounded-xl p-4 border border-gray-800 flex flex-col space-y-3">
+            <div class="flex items-center justify-between text-xs text-gray-400">
+              <span>3D Trajectory (Bowler Hand [y=0] -> Pitch Point -> Stumps [y=20.12m])</span>
+              <span id="canvas-speed-label" class="text-emerald-400 font-bold">138.0 km/h</span>
+            </div>
+            <canvas id="pitch-3d-canvas" width="760" height="340" class="w-full h-80 bg-gray-900 rounded-lg"></canvas>
+            <div class="flex items-center justify-between text-xs text-gray-400 pt-1">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Pitch Impact Point</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Batter Crease</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Stumps Plane (20.12m)</span>
+            </div>
+          </div>
+
+          <!-- Official LBW Adjudication Card -->
+          <div class="glass-card rounded-xl p-5 flex flex-col justify-between space-y-4 border border-gray-800">
+            <div class="border-b border-gray-800 pb-2">
+              <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                <i data-lucide="scale" class="w-4 h-4 text-emerald-400"></i> LBW Predictor Protocol
+              </h3>
+              <span class="text-xs text-gray-400">Official Decision Protocol</span>
+            </div>
+
+            <div class="space-y-3">
+              <!-- Step 1: Pitching -->
+              <div class="bg-gray-800/50 rounded-lg p-2.5 flex items-center justify-between text-xs">
+                <div>
+                  <span class="text-gray-400">1. Pitching</span>
+                  <div class="font-bold text-gray-200" id="lbw-pitching">In Line</div>
+                </div>
+                <span id="lbw-pitching-badge" class="px-2 py-0.5 rounded text-emerald-400 bg-emerald-500/20 font-bold">PASS</span>
+              </div>
+
+              <!-- Step 2: Impact -->
+              <div class="bg-gray-800/50 rounded-lg p-2.5 flex items-center justify-between text-xs">
+                <div>
+                  <span class="text-gray-400">2. Impact</span>
+                  <div class="font-bold text-gray-200" id="lbw-impact">In Line</div>
+                </div>
+                <span id="lbw-impact-badge" class="px-2 py-0.5 rounded text-emerald-400 bg-emerald-500/20 font-bold">PASS</span>
+              </div>
+
+              <!-- Step 3: Wickets Hitting -->
+              <div class="bg-gray-800/50 rounded-lg p-2.5 flex items-center justify-between text-xs">
+                <div>
+                  <span class="text-gray-400">3. Wickets Hitting</span>
+                  <div class="font-bold text-gray-200" id="lbw-wickets">Hitting (Middle Stump)</div>
+                </div>
+                <span id="lbw-wickets-badge" class="px-2 py-0.5 rounded text-red-400 bg-red-500/20 font-bold">HITTING</span>
+              </div>
+            </div>
+
+            <!-- Grand Decision Box -->
+            <div id="lbw-verdict-box" class="rounded-xl p-4 text-center border-2 border-red-500 bg-red-950/40">
+              <span class="text-xs text-red-300 uppercase tracking-widest font-semibold">Official Hawk-Eye Verdict</span>
+              <div class="text-3xl font-black text-red-400 mt-1" id="lbw-final-verdict">OUT (LBW)</div>
+              <span class="text-xs text-gray-300" id="lbw-margin-note">Projected Stumps Intersection: (X: +2.1cm, Z: 48.5cm)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Physics Simulation Controls -->
+        <div class="glass-card rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+          <div>
+            <label class="text-gray-400 flex justify-between">Speed (km/h): <span id="ctrl-speed-val" class="text-emerald-400 font-bold">138</span></label>
+            <input type="range" min="80" max="155" value="138" id="ctrl-speed" class="w-full mt-2 accent-emerald-500" oninput="updateTrackingSimManual()">
+          </div>
+          <div>
+            <label class="text-gray-400 flex justify-between">Pitch Length (m): <span id="ctrl-pitch-val" class="text-emerald-400 font-bold">15.2</span></label>
+            <input type="range" min="12.0" max="18.5" step="0.2" value="15.2" id="ctrl-pitch" class="w-full mt-2 accent-emerald-500" oninput="updateTrackingSimManual()">
+          </div>
+          <div>
+            <label class="text-gray-400 flex justify-between">Swing Accel (m/s²): <span id="ctrl-swing-val" class="text-emerald-400 font-bold">0.8</span></label>
+            <input type="range" min="-3.0" max="3.0" step="0.2" value="0.8" id="ctrl-swing" class="w-full mt-2 accent-emerald-500" oninput="updateTrackingSimManual()">
+          </div>
+          <div>
+            <label class="text-gray-400 flex justify-between">Spin Turn (deg): <span id="ctrl-turn-val" class="text-emerald-400 font-bold">0.0</span></label>
+            <input type="range" min="-6.0" max="6.0" step="0.5" value="0.0" id="ctrl-turn" class="w-full mt-2 accent-emerald-500" oninput="updateTrackingSimManual()">
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- TAB 3: FIELD SETTING & GAP ANALYZER -->
+    <section id="section-field-optimizer" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-gray-800 pb-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="shield" class="w-5 h-5 text-emerald-400"></i> Field Setting Analyzer & Legal Rule Engine
+            </h2>
+            <p class="text-xs text-gray-400">2D Ground mapping, 30-yard circle rule validation, boundary gap detection, and tactical optimization presets.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="field-legal-badge" class="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-bold">
+              ✓ LEGAL FIELD SETTING
+            </span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- 2D Ground Canvas -->
+          <div class="lg:col-span-2 bg-gray-950/80 rounded-xl p-4 border border-gray-800 flex flex-col items-center">
+            <div class="flex items-center justify-between w-full text-xs text-gray-400 pb-2">
+              <span>Cricket Ground (70m Boundary & 30-yard Infield Ring)</span>
+              <span class="text-emerald-400 font-medium">11 Fielders Plotted</span>
+            </div>
+            <canvas id="field-canvas" width="560" height="420" class="max-w-full bg-turf rounded-xl shadow-inner"></canvas>
+          </div>
+
+          <!-- Optimization Presets & Rules -->
+          <div class="glass-card rounded-xl p-5 flex flex-col justify-between space-y-4 border border-gray-800">
+            <div>
+              <h3 class="font-bold text-sm text-white mb-2 flex items-center gap-2">
+                <i data-lucide="sliders" class="w-4 h-4 text-emerald-400"></i> Tactical Field Presets
+              </h3>
+              <div class="space-y-2">
+                <button onclick="setFieldPreset('powerplay')" class="w-full text-left p-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 transition text-xs">
+                  <div class="font-bold text-emerald-400">1. Powerplay Attacking (2 Outside)</div>
+                  <div class="text-gray-400">2 slips, ring covers, boundary third man & square leg.</div>
+                </button>
+                <button onclick="setFieldPreset('middle')" class="w-full text-left p-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 transition text-xs">
+                  <div class="font-bold text-blue-400">2. Middle Overs Balanced (5 Outside)</div>
+                  <div class="text-gray-400">Long off, long on, deep midwicket, deep square, deep point.</div>
+                </button>
+                <button onclick="setFieldPreset('death')" class="w-full text-left p-2.5 rounded-lg bg-gray-800 hover:bg-gray-700 border border-gray-700 transition text-xs">
+                  <div class="font-bold text-amber-400">3. Death Overs Boundary Protection</div>
+                  <div class="text-gray-400">Boundary riders at extra cover, long off/on, deep midwicket.</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Detected Gaps Box -->
+            <div class="bg-gray-800/60 rounded-xl p-3 border border-gray-800 space-y-2">
+              <span class="text-xs font-bold text-gray-300 flex items-center gap-1.5">
+                <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-400"></i> Detected Vulnerable Gaps
+              </span>
+              <div id="detected-gaps-list" class="space-y-1.5 text-xs text-gray-400">
+                <!-- Dynamically populated -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- TAB 4: MATCHUP ENGINE (EMPIRICAL BAYES) -->
+    <section id="section-matchups" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="border-b border-gray-800 pb-3">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="swords" class="w-5 h-5 text-emerald-400"></i> Matchup Engine with Empirical Bayes Shrinkage
+          </h2>
+          <p class="text-xs text-gray-400">Eliminates small-sample distortion (e.g. 12 balls is noise) by shrinking head-to-head records toward batter-type vs bowler-type priors.</p>
+        </div>
+
+        <!-- Search Selectors -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="text-xs text-gray-400 font-medium">Select Batter:</label>
+            <input type="text" id="matchup-batter-input" value="V Kohli" placeholder="e.g. V Kohli, RG Sharma, MS Dhoni" class="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 font-medium">Select Bowler:</label>
+            <input type="text" id="matchup-bowler-input" value="JJ Bumrah" placeholder="e.g. JJ Bumrah, YS Chahal, B Kumar" class="w-full mt-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 outline-none focus:border-emerald-500">
+          </div>
+          <div class="flex items-end">
+            <button onclick="queryMatchup()" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium transition flex items-center justify-center gap-2">
+              <i data-lucide="search" class="w-4 h-4"></i> Analyze Matchup
+            </button>
+          </div>
+        </div>
+
+        <!-- Matchup Output Card -->
+        <div id="matchup-result-card" class="bg-gray-800/40 rounded-xl p-5 border border-gray-800 space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-700 pb-3">
+            <div>
+              <span class="text-xs text-emerald-400 font-semibold" id="matchup-meta">RHB vs Right-arm Pace</span>
+              <h3 class="text-xl font-bold text-white" id="matchup-title">V Kohli vs JJ Bumrah</h3>
+            </div>
+            <span class="text-xs bg-gray-800 px-3 py-1 rounded-full border border-gray-700 text-gray-300" id="matchup-balls">92 Balls Bowled</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+            <div class="bg-gray-900/80 rounded-xl p-3 border border-gray-800">
+              <span class="text-xs text-gray-400">Raw Strike Rate</span>
+              <div class="text-2xl font-bold text-gray-200 metric-value" id="matchup-raw-sr">126.1</div>
+              <span class="text-xs text-gray-500">Small sample observed</span>
+            </div>
+            <div class="bg-gray-900/80 rounded-xl p-3 border border-emerald-500/30">
+              <span class="text-xs text-emerald-400 font-semibold">Bayes Shrunk Strike Rate</span>
+              <div class="text-2xl font-bold text-emerald-400 metric-value" id="matchup-shrunk-sr">127.8</div>
+              <span class="text-xs text-emerald-500/80">Calibrated true expectation</span>
+            </div>
+            <div class="bg-gray-900/80 rounded-xl p-3 border border-gray-800">
+              <span class="text-xs text-gray-400">Raw Dismissals</span>
+              <div class="text-2xl font-bold text-gray-200 metric-value" id="matchup-raw-dr">2 Out</div>
+              <span class="text-xs text-gray-500" id="matchup-dr-pct">2.1% dismissal rate</span>
+            </div>
+            <div class="bg-gray-900/80 rounded-xl p-3 border border-blue-500/30">
+              <span class="text-xs text-blue-400 font-semibold">Shrunk Dismissal Risk</span>
+              <div class="text-2xl font-bold text-blue-400 metric-value" id="matchup-shrunk-dr">3.2%</div>
+              <span class="text-xs text-blue-500/80">Per delivery risk</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- TAB 5: ON-DEMAND DATA & NATURAL LANGUAGE QUERY -->
+    <section id="section-on-demand" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-4">
+        <div class="border-b border-gray-800 pb-3">
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="search" class="w-5 h-5 text-emerald-400"></i> Natural Language to SQL Analytics Engine
+          </h2>
+          <p class="text-xs text-gray-400">Ask any cricket query in plain English. PitchIQ safely translates it into validated DuckDB SQL over 295,000+ canonical deliveries.</p>
+        </div>
+
+        <div class="flex gap-3">
+          <input type="text" id="nl-query-input" value="Top 10 run scorers in IPL history" placeholder="Ask e.g. 'Top 10 run scorers', 'Highest team totals at Wankhede', 'Kohli against pace'" class="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-4 py-2.5 text-sm text-gray-100 outline-none focus:border-emerald-500">
+          <button onclick="runNLQuery()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold transition flex items-center gap-2">
+            <i data-lucide="play" class="w-4 h-4"></i> Run Query
+          </button>
+        </div>
+
+        <!-- Suggestion Chips -->
+        <div class="flex flex-wrap gap-2 text-xs">
+          <span class="text-gray-400 py-1">Quick examples:</span>
+          <button onclick="setNLQuery('Top 10 run scorers in IPL history')" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-gray-300">Top 10 Run Scorers</button>
+          <button onclick="setNLQuery('Top wicket takers by economy')" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-gray-300">Top Wicket Takers</button>
+          <button onclick="setNLQuery('Virat Kohli stats')" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-gray-300">Virat Kohli Stats</button>
+          <button onclick="setNLQuery('Rohit Sharma stats')" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-gray-300">Rohit Sharma Stats</button>
+          <button onclick="setNLQuery('Highest scores at Wankhede Stadium')" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-gray-300">Wankhede Stadium Totals</button>
+          <button onclick="setNLQuery('Death overs highest strike rates')" class="px-2.5 py-1 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-gray-300">Death Overs Hitters</button>
+        </div>
+
+        <!-- Generated SQL Display -->
+        <div class="bg-gray-950 rounded-xl p-3 border border-gray-800 text-xs font-mono text-emerald-400 overflow-x-auto" id="sql-display-box">
+          SELECT batter, matches, balls_faced, total_runs, strike_rate, average, fours, sixes FROM player_batting_summary ORDER BY total_runs DESC LIMIT 10;
+        </div>
+
+        <!-- Query Results Table -->
+        <div class="overflow-x-auto rounded-xl border border-gray-800 bg-gray-900/60 max-h-96">
+          <table class="w-full text-left text-xs text-gray-300" id="query-results-table">
+            <thead class="bg-gray-800/80 text-gray-400 uppercase tracking-wider sticky top-0" id="query-table-head">
+            </thead>
+            <tbody class="divide-y divide-gray-800" id="query-table-body">
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- TAB 6: PROFESSIONAL MODEL CARD & CALIBRATION REPORT -->
+    <section id="section-models-card" class="hidden space-y-6">
+      <div class="glass-card rounded-2xl p-5 space-y-5">
+        <div class="border-b border-gray-800 pb-3 flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <i data-lucide="check-circle" class="w-5 h-5 text-emerald-400"></i> Model Card & Calibration Verification
+            </h2>
+            <p class="text-xs text-gray-400">Strict Time-based Split Evaluation on Holdout 2024 Season (51,915 deliveries).</p>
+          </div>
+          <span class="px-3 py-1 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-full text-xs font-bold">
+            Audited Against Baselines
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
+          <div class="bg-gray-800/60 rounded-xl p-4 border border-gray-800">
+            <span class="text-xs text-gray-400">Multiclass Log Loss</span>
+            <div class="text-3xl font-extrabold text-emerald-400 metric-value">1.6448</div>
+            <span class="text-xs text-emerald-500/80">Beats Baseline (1.6889)</span>
+          </div>
+          <div class="bg-gray-800/60 rounded-xl p-4 border border-gray-800">
+            <span class="text-xs text-gray-400">Wicket Brier Score</span>
+            <div class="text-3xl font-extrabold text-blue-400 metric-value">0.04794</div>
+            <span class="text-xs text-blue-500/80">Beats Baseline (0.04823)</span>
+          </div>
+          <div class="bg-gray-800/60 rounded-xl p-4 border border-gray-800">
+            <span class="text-xs text-gray-400">Dot Ball Brier Score</span>
+            <div class="text-3xl font-extrabold text-emerald-400 metric-value">0.18677</div>
+            <span class="text-xs text-emerald-500/80">Beats Baseline (0.19501)</span>
+          </div>
+          <div class="bg-gray-800/60 rounded-xl p-4 border border-gray-800">
+            <span class="text-xs text-gray-400">Boundary Brier Score</span>
+            <div class="text-3xl font-extrabold text-purple-400 metric-value">0.16242</div>
+            <span class="text-xs text-purple-500/80">Beats Baseline (0.16602)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-gray-800 bg-gray-950 px-6 py-4 text-xs text-gray-500 flex flex-wrap justify-between items-center gap-4">
+    <div>
+      <span>PitchIQ Cricket Analytics Platform • Built on Zero-Licence-Cost Open Stack</span>
+    </div>
+    <div class="flex items-center gap-4">
+      <span>Cricsheet Open Data</span>
+      <span>DuckDB In-Memory</span>
+      <span>LightGBM ML</span>
+      <span>FastAPI + WebSockets</span>
+    </div>
+  </footer>
+
+  <!-- Frontend Logic & Real-Time WebSocket Client -->
+  <script>
+    lucide.createIcons();
+
+    let ws = null;
+    let isStreamRunning = true;
+    let activeTab = 'match-centre';
+    let availableMatches = [];
+    let winHistory = [50];
+    let currentTrajectory = null;
+
+    // Connect to Real-time WebSocket
+    function connectWebSocket() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws/live`;
+      
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        console.log("WebSocket connected to live pitch feed");
+        const badge = document.getElementById('ws-status-badge');
+        badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 font-medium';
+        document.getElementById('ws-status-text').textContent = 'WEBSOCKET LIVE: STREAMING';
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const packet = JSON.parse(event.data);
+          if (packet.type === 'LIVE_DELIVERY') {
+            handleLiveDelivery(packet);
+          } else if (packet.type === 'INITIAL_SNAPSHOT') {
+            console.log('Received initial snapshot', packet.state);
+          }
+        } catch (e) {
+          console.error('Error handling WebSocket message:', e);
+        }
+      };
+
+      ws.onclose = () => {
+        console.warn("WebSocket disconnected. Reconnecting in 2s...");
+        const badge = document.getElementById('ws-status-badge');
+        badge.className = 'flex items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-400 font-medium';
+        document.getElementById('ws-status-text').textContent = 'RECONNECTING...';
+        setTimeout(connectWebSocket, 2000);
+      };
+
+      ws.onerror = (err) => {
+        console.error("WebSocket error:", err);
+      };
+    }
+
+    function handleLiveDelivery(packet) {
+      const deliv = packet.delivery;
+      const sim = packet.simulation;
+      const probs = packet.next_ball_probabilities;
+      const info = packet.match_info;
+      const traj = packet.ball_tracking;
+
+      // Update Latency
+      if (packet.pipeline_latency_ms !== undefined) {
+        document.getElementById('latency-display').textContent = `${packet.pipeline_latency_ms} ms`;
+      }
+
+      // Update Match Info
+      if (info) {
+        document.getElementById('teams-header').textContent = `${info.team1} vs ${info.team2}`;
+        document.getElementById('venue-text').textContent = info.venue || 'Live Stadium';
+        document.getElementById('team-bat-name').textContent = deliv.batting_team || info.team1;
+        document.getElementById('team-bowl-name').textContent = deliv.bowling_team || info.team2;
+      }
+
+      // Update Scoreboard
+      document.getElementById('innings-badge').textContent = `Innings ${deliv.innings} (${deliv.phase.toUpperCase()})`;
+      document.getElementById('score-display').textContent = `${deliv.current_score}/${deliv.wickets}`;
+      document.getElementById('overs-display').textContent = `Over: ${deliv.over}.${deliv.ball}`;
+      document.getElementById('crr-display').textContent = Number(deliv.crr).toFixed(2);
+      document.getElementById('phase-display').textContent = `Phase: ${deliv.phase.toUpperCase()}`;
+
+      if (deliv.innings === 2) {
+        document.getElementById('target-display').textContent = `${deliv.target} (${deliv.runs_needed} needed)`;
+        document.getElementById('rrr-display').textContent = `Req Rate: ${Number(deliv.rrr).toFixed(2)}`;
+      } else {
+        document.getElementById('target-display').textContent = `1st Innings`;
+        document.getElementById('rrr-display').textContent = `Par: ~165`;
+      }
+
+      // Projected Score
+      document.getElementById('projected-display').textContent = sim.projected_score;
+      document.getElementById('band-display').textContent = `80% Band: ${sim.p10} - ${sim.p90}`;
+
+      // Batter & Bowler
+      document.getElementById('batter-display').textContent = deliv.batter;
+      document.getElementById('batter-hand-badge').textContent = deliv.batter_hand;
+      document.getElementById('bowler-display').textContent = deliv.bowler;
+      document.getElementById('bowler-type-badge').textContent = deliv.bowler_type;
+
+      // Win Probability
+      const winP = Math.round(sim.win_probability * 100);
+      document.getElementById('win-prob-display').textContent = `${winP}%`;
+      document.getElementById('win-bar-bat').style.width = `${winP}%`;
+      document.getElementById('win-bar-bowl').style.width = `${100 - winP}%`;
+      
+      if (packet.win_prob_history && packet.win_prob_history.length > 0) {
+        winHistory = packet.win_prob_history;
+      } else {
+        winHistory.push(winP);
+      }
+      drawWinChart();
+
+      // Pressure Index
+      const pressure = sim.pressure_index || 50;
+      document.getElementById('pressure-index-display').textContent = `${pressure} / 100`;
+      document.getElementById('pressure-bar').style.width = `${pressure}%`;
+
+      // Last Ball Commentary
+      const bannerPill = document.getElementById('last-ball-pill');
+      const bannerText = document.getElementById('last-ball-text');
+      const speedBadge = document.getElementById('ball-speed-badge');
+      if (traj && traj.speed_kmh) {
+        speedBadge.textContent = `Speed: ${traj.speed_kmh} km/h`;
+      }
+
+      if (deliv.is_wicket) {
+        bannerPill.textContent = 'WICKET!';
+        bannerPill.className = 'px-2.5 py-1 bg-red-500 text-white font-extrabold text-sm rounded-lg live-pulse';
+        bannerText.textContent = `${deliv.bowler} dismisses ${deliv.dismissed_player || deliv.batter} (${deliv.wicket_kind})!`;
+      } else if (deliv.batter_runs === 4) {
+        bannerPill.textContent = 'FOUR!';
+        bannerPill.className = 'px-2.5 py-1 bg-blue-500 text-white font-extrabold text-sm rounded-lg';
+        bannerText.textContent = `${deliv.batter} drives past the boundary for 4 runs!`;
+      } else if (deliv.batter_runs === 6) {
+        bannerPill.textContent = 'SIX!';
+        bannerPill.className = 'px-2.5 py-1 bg-purple-500 text-white font-extrabold text-sm rounded-lg';
+        bannerText.textContent = `MASSIVE SIX! ${deliv.batter} launches it into the stands!`;
+      } else if (deliv.batter_runs > 0) {
+        bannerPill.textContent = `${deliv.batter_runs} RUNS`;
+        bannerPill.className = 'px-2.5 py-1 bg-emerald-500 text-gray-950 font-extrabold text-sm rounded-lg';
+        bannerText.textContent = `${deliv.batter} and non-striker rotate strike with ${deliv.batter_runs} run(s)`;
+      } else {
+        bannerPill.textContent = 'DOT';
+        bannerPill.className = 'px-2.5 py-1 bg-gray-700 text-gray-300 font-extrabold text-sm rounded-lg';
+        bannerText.textContent = `Good length ball, defended by ${deliv.batter}`;
+      }
+
+      // Next Ball Outcome Probabilities
+      if (probs) {
+        const container = document.getElementById('outcome-bars-container');
+        container.innerHTML = '';
+        for (const [label, p] of Object.entries(probs)) {
+          const pct = (p * 100).toFixed(1);
+          const row = document.createElement('div');
+          row.className = 'space-y-1';
+          row.innerHTML = `
+            <div class="flex justify-between">
+              <span class="text-gray-300">${label}</span>
+              <span class="font-bold text-gray-200">${pct}%</span>
+            </div>
+            <div class="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
+              <div class="bg-blue-500 h-full rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          `;
+          container.appendChild(row);
+        }
+      }
+
+      // Automatically synchronize 3D Tracking view
+      if (traj) {
+        currentTrajectory = traj;
+        renderLBWVerdict(traj.lbw);
+        if (activeTab === 'tracking') {
+          drawPitch3D();
+        }
+      }
+
+      // Automatically update field setting
+      if (packet.field_analysis) {
+        const gaps = packet.field_analysis.detected_gaps || [];
+        const gapsList = document.getElementById('detected-gaps-list');
+        if (gaps.length > 0) {
+          gapsList.innerHTML = gaps.slice(0, 2).map(g => `
+            <div class="flex justify-between items-center text-xs">
+              <span>${g.zone_name} (${g.start_angle}° - ${g.end_angle}°)</span>
+              <span class="${g.risk === 'High' ? 'text-red-400' : 'text-amber-400'} font-bold">${g.risk} Risk</span>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    // Stream Speed and Controls
+    function setStreamInterval(seconds) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ command: 'SET_INTERVAL', interval: seconds }));
+      }
+      ['speed-fast', 'speed-normal', 'speed-slow'].forEach(id => {
+        document.getElementById(id).className = 'px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white';
+      });
+      if (seconds <= 1.5) document.getElementById('speed-fast').className = 'px-2.5 py-1.5 rounded-md bg-emerald-600 text-white font-semibold';
+      else if (seconds >= 4.0) document.getElementById('speed-slow').className = 'px-2.5 py-1.5 rounded-md bg-emerald-600 text-white font-semibold';
+      else document.getElementById('speed-normal').className = 'px-2.5 py-1.5 rounded-md bg-emerald-600 text-white font-semibold';
+    }
+
+    function toggleStream() {
+      const btn = document.getElementById('stream-toggle-btn');
+      if (isStreamRunning) {
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ command: 'PAUSE' }));
+        isStreamRunning = false;
+        btn.innerHTML = '<i data-lucide="play" class="w-4 h-4"></i> Resume Live Stream';
+        btn.className = 'px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-medium transition flex items-center gap-1.5';
+      } else {
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ command: 'RESUME' }));
+        isStreamRunning = true;
+        btn.innerHTML = '<i data-lucide="pause" class="w-4 h-4"></i> Pause Live Stream';
+        btn.className = 'px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-sm font-medium transition flex items-center gap-1.5';
+      }
+      lucide.createIcons();
+    }
+
+    function stepSingleBall() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ command: 'STEP' }));
+      }
+    }
+
+    function changeLiveMatch() {
+      const matchId = document.getElementById('match-select').value;
+      if (matchId && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ command: 'LOAD_MATCH', match_id: matchId }));
+        winHistory = [50];
+      }
+    }
+
+    // Switch Tabs
+    function switchTab(tabId) {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.remove('bg-emerald-600', 'text-white');
+        btn.classList.add('text-gray-400');
+      });
+      document.getElementById('tab-' + tabId).classList.add('bg-emerald-600', 'text-white');
+      document.getElementById('tab-' + tabId).classList.remove('text-gray-400');
+
+      ['match-centre', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
+        document.getElementById('section-' + t).classList.add('hidden');
+      });
+      document.getElementById('section-' + tabId).classList.remove('hidden');
+      activeTab = tabId;
+
+      if (tabId === 'tracking') {
+        drawPitch3D();
+      } else if (tabId === 'field-optimizer') {
+        drawCricketField();
+      }
+    }
+
+    // Load available matches into dropdown
+    async function initPlatform() {
+      try {
+        const res = await fetch('/api/matches?limit=25');
+        const data = await res.json();
+        availableMatches = data.matches || [];
+        const select = document.getElementById('match-select');
+        select.innerHTML = '';
+        availableMatches.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.match_id;
+          opt.textContent = `${m.season} - ${m.team1} vs ${m.team2} (${m.venue.split(',')[0]})`;
+          select.appendChild(opt);
+        });
+      } catch (e) {
+        console.error('Error fetching matches:', e);
+      }
+      connectWebSocket();
+      drawPitch3D();
+      drawCricketField();
+      queryMatchup();
+      runNLQuery();
+    }
+
+    // Win probability canvas chart
+    function drawWinChart() {
+      const canvas = document.getElementById('win-chart-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.lineWidth = 1;
+      for (let y = 0; y <= h; y += h / 4) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+
+      // 50% equilibrium line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (winHistory.length < 2) return;
+
+      // Draw gradient fill under line
+      ctx.beginPath();
+      const step = w / Math.max(10, winHistory.length - 1);
+      for (let i = 0; i < winHistory.length; i++) {
+        const x = i * step;
+        const y = h - (winHistory[i] / 100) * h;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Current point highlight
+      const lastX = (winHistory.length - 1) * step;
+      const lastY = h - (winHistory[winHistory.length - 1] / 100) * h;
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(lastX, lastY, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 3D Pitch Canvas Trajectory Renderer
+    function drawPitch3D() {
+      const canvas = document.getElementById('pitch-3d-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const topW = 90, botW = 280;
+      const topY = 40, botY = h - 30;
+      const centerX = w / 2;
+
+      // Pitch surface (turf green)
+      ctx.fillStyle = '#2d6a4f';
+      ctx.beginPath();
+      ctx.moveTo(centerX - botW / 2, botY);
+      ctx.lineTo(centerX - topW / 2, topY);
+      ctx.lineTo(centerX + topW / 2, topY);
+      ctx.lineTo(centerX + botW / 2, botY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crease lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.lineWidth = 1.5;
+
+      ctx.beginPath();
+      ctx.moveTo(centerX - topW / 2 - 20, topY + 25);
+      ctx.lineTo(centerX + topW / 2 + 20, topY + 25);
+      ctx.stroke();
+
+      // Stumps
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2.5;
+      for (let s = -6; s <= 6; s += 6) {
+        ctx.beginPath();
+        ctx.moveTo(centerX + s, topY + 25);
+        ctx.lineTo(centerX + s, topY + 2);
+        ctx.stroke();
+      }
+      // Bails
+      ctx.beginPath();
+      ctx.moveTo(centerX - 8, topY + 2);
+      ctx.lineTo(centerX + 8, topY + 2);
+      ctx.stroke();
+
+      // Ball Trajectory
+      if (currentTrajectory && currentTrajectory.trajectory_3d) {
+        const pts = currentTrajectory.trajectory_3d;
+        ctx.beginPath();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 3.5;
+
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const progress = p.y / 20.12;
+          const curW = botW - progress * (botW - topW);
+          const py = botY - progress * (botY - topY);
+          const px = centerX + (p.x * 140) * (curW / botW);
+          const pz = p.z * 25 * (curW / botW);
+
+          const screenX = px;
+          const screenY = py - pz;
+
+          if (i === 0) ctx.moveTo(screenX, screenY);
+          else ctx.lineTo(screenX, screenY);
+        }
+        ctx.stroke();
+
+        // Pitch impact dot
+        const pitchPt = currentTrajectory.pitch_point;
+        if (pitchPt) {
+          const progP = pitchPt.y / 20.12;
+          const curWP = botW - progP * (botW - topW);
+          const pyP = botY - progP * (botY - topY);
+          const pxP = centerX + (pitchPt.x * 140) * (curWP / botW);
+          ctx.fillStyle = '#10b981';
+          ctx.beginPath();
+          ctx.arc(pxP, pyP, 6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Stumps impact
+        const stX = currentTrajectory.stumps_intersection.x;
+        const stZ = currentTrajectory.stumps_intersection.z;
+        const screenStumpX = centerX + stX * 120;
+        const screenStumpY = (topY + 25) - stZ * 30;
+
+        ctx.fillStyle = currentTrajectory.lbw.is_out ? '#ef4444' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(screenStumpX, screenStumpY, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function renderLBWVerdict(lbw) {
+      if (!lbw) return;
+      document.getElementById('lbw-pitching').textContent = lbw.pitching;
+      document.getElementById('lbw-pitching-badge').textContent = lbw.pitching === 'Outside Leg' ? 'FAIL' : 'PASS';
+      document.getElementById('lbw-pitching-badge').className = lbw.pitching === 'Outside Leg' ? 'px-2 py-0.5 rounded text-red-400 bg-red-500/20 font-bold' : 'px-2 py-0.5 rounded text-emerald-400 bg-emerald-500/20 font-bold';
+
+      document.getElementById('lbw-impact').textContent = lbw.impact;
+      document.getElementById('lbw-impact-badge').textContent = lbw.impact === 'Outside Off' ? 'NO SHOT' : 'PASS';
+
+      document.getElementById('lbw-wickets').textContent = `${lbw.wickets}`;
+      const isOut = lbw.is_out;
+      const vBox = document.getElementById('lbw-verdict-box');
+      const vText = document.getElementById('lbw-final-verdict');
+
+      if (isOut) {
+        if (lbw.is_umpires_call) {
+          vBox.className = 'rounded-xl p-4 text-center border-2 border-amber-500 bg-amber-950/40';
+          vText.className = 'text-3xl font-black text-amber-400 mt-1';
+          vText.textContent = "UMPIRE'S CALL";
+        } else {
+          vBox.className = 'rounded-xl p-4 text-center border-2 border-red-500 bg-red-950/40';
+          vText.className = 'text-3xl font-black text-red-400 mt-1';
+          vText.textContent = 'OUT (LBW)';
+        }
+      } else {
+        vBox.className = 'rounded-xl p-4 text-center border-2 border-emerald-500 bg-emerald-950/40';
+        vText.className = 'text-3xl font-black text-emerald-400 mt-1';
+        vText.textContent = 'NOT OUT';
+      }
+      document.getElementById('lbw-margin-note').textContent = `Projected Stumps X: ${lbw.stump_x_cm}cm, Height: ${lbw.stump_z_cm}cm`;
+    }
+
+    async function updateTrackingSimManual() {
+      const speed = parseFloat(document.getElementById('ctrl-speed').value);
+      const pitchY = parseFloat(document.getElementById('ctrl-pitch').value);
+      const swing = parseFloat(document.getElementById('ctrl-swing').value);
+      const turn = parseFloat(document.getElementById('ctrl-turn').value);
+
+      document.getElementById('ctrl-speed-val').textContent = speed;
+      document.getElementById('ctrl-pitch-val').textContent = pitchY;
+      document.getElementById('ctrl-swing-val').textContent = swing;
+      document.getElementById('ctrl-turn-val').textContent = turn;
+      document.getElementById('canvas-speed-label').textContent = `${speed} km/h`;
+
+      try {
+        const res = await fetch('/api/tracking/simulate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            speed_kmh: speed,
+            pitch_y: pitchY,
+            swing_accel: swing,
+            spin_turn_deg: turn
+          })
+        });
+        currentTrajectory = await res.json();
+        renderLBWVerdict(currentTrajectory.lbw);
+        drawPitch3D();
+      } catch (e) {
+        console.error('Tracking simulate error:', e);
+      }
+    }
+
+    // 2D Field Canvas
+    let currentFieldSetup = [
+      { name: "Keeper", angle: 180, distance: 12 },
+      { name: "Bowler", angle: 0, distance: 18 },
+      { name: "Slip 1", angle: 195, distance: 14 },
+      { name: "Gully", angle: 215, distance: 18 },
+      { name: "Cover", angle: 285, distance: 22 },
+      { name: "Extra Cover", angle: 310, distance: 24 },
+      { name: "Mid-off", angle: 345, distance: 25 },
+      { name: "Mid-on", angle: 15, distance: 25 },
+      { name: "Midwicket", angle: 60, distance: 22 },
+      { name: "Third Man", angle: 210, distance: 62 },
+      { name: "Deep Square", angle: 95, distance: 65 }
+    ];
+
+    function setFieldPreset(preset) {
+      if (preset === 'powerplay') {
+        currentFieldSetup = [
+          { name: "Keeper", angle: 180, distance: 12 },
+          { name: "Bowler", angle: 0, distance: 18 },
+          { name: "Slip 1", angle: 195, distance: 14 },
+          { name: "Gully", angle: 215, distance: 18 },
+          { name: "Cover", angle: 285, distance: 22 },
+          { name: "Extra Cover", angle: 310, distance: 24 },
+          { name: "Mid-off", angle: 345, distance: 25 },
+          { name: "Mid-on", angle: 15, distance: 25 },
+          { name: "Midwicket", angle: 60, distance: 22 },
+          { name: "Third Man", angle: 210, distance: 62 },
+          { name: "Deep Square", angle: 95, distance: 65 }
+        ];
+      } else if (preset === 'middle') {
+        currentFieldSetup = [
+          { name: "Keeper", angle: 180, distance: 10 },
+          { name: "Bowler", angle: 0, distance: 18 },
+          { name: "Short 3rd", angle: 210, distance: 22 },
+          { name: "Point", angle: 260, distance: 24 },
+          { name: "Cover", angle: 295, distance: 25 },
+          { name: "Long Off", angle: 350, distance: 68 },
+          { name: "Long On", angle: 10, distance: 68 },
+          { name: "Deep Midwkt", angle: 55, distance: 65 },
+          { name: "Deep Square", angle: 95, distance: 64 },
+          { name: "Deep Point", angle: 250, distance: 62 },
+          { name: "Square Leg", angle: 80, distance: 22 }
+        ];
+      } else {
+        currentFieldSetup = [
+          { name: "Keeper", angle: 180, distance: 10 },
+          { name: "Bowler", angle: 0, distance: 18 },
+          { name: "Deep 3rd", angle: 215, distance: 64 },
+          { name: "Deep Point", angle: 255, distance: 66 },
+          { name: "Deep Cover", angle: 305, distance: 68 },
+          { name: "Long Off", angle: 350, distance: 68 },
+          { name: "Long On", angle: 10, distance: 68 },
+          { name: "Point", angle: 270, distance: 22 },
+          { name: "Midwicket", angle: 50, distance: 24 },
+          { name: "Short Fine", angle: 140, distance: 20 },
+          { name: "Cover", angle: 290, distance: 23 }
+        ];
+      }
+      drawCricketField();
+    }
+
+    function drawCricketField() {
+      const canvas = document.getElementById('field-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+
+      // Boundary Rope
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 190, 190, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 30-yard Infield Circle
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 75, 75, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pitch strip
+      ctx.fillStyle = '#d4a373';
+      ctx.fillRect(cx - 5, cy - 20, 10, 40);
+
+      // Fielders
+      currentFieldSetup.forEach(f => {
+        const rad = (f.angle - 90) * (Math.PI / 180);
+        const distPx = (f.distance / 70.0) * 185;
+        const fx = cx + Math.cos(rad) * distPx;
+        const fy = cy + Math.sin(rad) * distPx;
+
+        ctx.fillStyle = f.distance > 27.4 ? '#38bdf8' : '#10b981';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '9px sans-serif';
+        ctx.fillText(f.name, fx + 8, fy + 3);
+      });
+    }
+
+    // Matchup Query
+    async function queryMatchup() {
+      const batter = document.getElementById('matchup-batter-input').value.trim();
+      const bowler = document.getElementById('matchup-bowler-input').value.trim();
+      if (!batter || !bowler) return;
+
+      try {
+        const res = await fetch('/api/matchup', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ batter: batter, bowler: bowler })
+        });
+        const data = await res.json();
+        if (data.found) {
+          const m = data.matchup;
+          document.getElementById('matchup-title').textContent = `${m.batter} vs ${m.bowler}`;
+          document.getElementById('matchup-meta').textContent = `${m.batter_hand} vs ${m.bowler_type}`;
+          document.getElementById('matchup-balls').textContent = `${m.balls} Balls Bowled`;
+          document.getElementById('matchup-raw-sr').textContent = m.raw_strike_rate;
+          document.getElementById('matchup-shrunk-sr').textContent = m.shrunk_strike_rate;
+          document.getElementById('matchup-raw-dr').textContent = `${m.wickets} Out`;
+          document.getElementById('matchup-dr-pct').textContent = `${m.raw_dismissal_rate}% dismissal rate`;
+          document.getElementById('matchup-shrunk-dr').textContent = `${m.shrunk_dismissal_rate}%`;
+        }
+      } catch (e) {
+        console.error('Matchup query error:', e);
+      }
+    }
+
+    // Natural Language Query
+    function setNLQuery(q) {
+      document.getElementById('nl-query-input').value = q;
+      runNLQuery();
+    }
+
+    async function runNLQuery() {
+      const q = document.getElementById('nl-query-input').value.trim();
+      if (!q) return;
+
+      try {
+        const res = await fetch('/api/query/nl', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ query: q })
+        });
+        const data = await res.json();
+        if (data.success) {
+          document.getElementById('sql-display-box').textContent = data.generated_sql || data.sql;
+          renderQueryTable(data.columns, data.data);
+        } else {
+          document.getElementById('sql-display-box').textContent = `Error: ${data.error}`;
+        }
+      } catch (e) {
+        console.error('Run query error:', e);
+      }
+    }
+
+    function renderQueryTable(cols, rows) {
+      const head = document.getElementById('query-table-head');
+      const body = document.getElementById('query-table-body');
+      head.innerHTML = '';
+      body.innerHTML = '';
+
+      if (!cols || cols.length === 0) return;
+
+      const trHead = document.createElement('tr');
+      cols.forEach(c => {
+        const th = document.createElement('th');
+        th.className = 'px-4 py-3 font-semibold';
+        th.textContent = c.replace(/_/g, ' ');
+        trHead.appendChild(th);
+      });
+      head.appendChild(trHead);
+
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-gray-800/40 transition';
+        cols.forEach(c => {
+          const td = document.createElement('td');
+          td.className = 'px-4 py-2.5';
+          td.textContent = r[c] !== undefined ? r[c] : '';
+          tr.appendChild(td);
+        });
+        body.appendChild(tr);
+      });
+    }
+
+    window.onload = () => {
+      initPlatform();
+    };
+  </script>
+</body>
+</html>

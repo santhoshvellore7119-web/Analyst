@@ -1,0 +1,5168 @@
+{
+  "A Ashish Reddy": {
+    "innings": 23,
+    "expected_runs": 12.2,
+    "p30": 0.087,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Badoni": {
+    "innings": 56,
+    "expected_runs": 21.0,
+    "p30": 0.286,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "A Chandila": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Chopra": {
+    "innings": 6,
+    "expected_runs": 8.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Choudhary": {
+    "innings": 3,
+    "expected_runs": 8.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Dananjaya": {
+    "innings": 1,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Flintoff": {
+    "innings": 3,
+    "expected_runs": 20.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Kamboj": {
+    "innings": 10,
+    "expected_runs": 7.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Kumble": {
+    "innings": 15,
+    "expected_runs": 2.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Manohar": {
+    "innings": 20,
+    "expected_runs": 14.6,
+    "p30": 0.2,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Mhatre": {
+    "innings": 13,
+    "expected_runs": 33.9,
+    "p30": 0.692,
+    "p50": 0.231,
+    "p100": 0.0
+  },
+  "A Mishra": {
+    "innings": 55,
+    "expected_runs": 6.9,
+    "p30": 0.036,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Mithun": {
+    "innings": 6,
+    "expected_runs": 5.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Mukund": {
+    "innings": 2,
+    "expected_runs": 9.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Nehra": {
+    "innings": 17,
+    "expected_runs": 2.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Nortje": {
+    "innings": 14,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Raghuvanshi": {
+    "innings": 30,
+    "expected_runs": 29.5,
+    "p30": 0.467,
+    "p50": 0.233,
+    "p100": 0.0
+  },
+  "A Singh": {
+    "innings": 5,
+    "expected_runs": 0.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Symonds": {
+    "innings": 36,
+    "expected_runs": 27.1,
+    "p30": 0.389,
+    "p50": 0.167,
+    "p100": 0.028
+  },
+  "A Tomar": {
+    "innings": 1,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Uniyal": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "A Zampa": {
+    "innings": 5,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AA Bilakhia": {
+    "innings": 7,
+    "expected_runs": 9.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AA Chavan": {
+    "innings": 3,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AA Jhunjhunwala": {
+    "innings": 15,
+    "expected_runs": 14.5,
+    "p30": 0.133,
+    "p50": 0.067,
+    "p100": 0.0
+  },
+  "AA Kulkarni": {
+    "innings": 4,
+    "expected_runs": 6.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AA Noffke": {
+    "innings": 1,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AB Agarkar": {
+    "innings": 18,
+    "expected_runs": 9.9,
+    "p30": 0.056,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AB Barath": {
+    "innings": 3,
+    "expected_runs": 14.0,
+    "p30": 0.333,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AB Dinda": {
+    "innings": 16,
+    "expected_runs": 1.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AB McDonald": {
+    "innings": 9,
+    "expected_runs": 13.7,
+    "p30": 0.222,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AB de Villiers": {
+    "innings": 170,
+    "expected_runs": 30.5,
+    "p30": 0.388,
+    "p50": 0.259,
+    "p100": 0.018
+  },
+  "AC Blizzard": {
+    "innings": 7,
+    "expected_runs": 17.1,
+    "p30": 0.286,
+    "p50": 0.143,
+    "p100": 0.0
+  },
+  "AC Gilchrist": {
+    "innings": 80,
+    "expected_runs": 25.9,
+    "p30": 0.325,
+    "p50": 0.163,
+    "p100": 0.025
+  },
+  "AC Thomas": {
+    "innings": 4,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AC Voges": {
+    "innings": 7,
+    "expected_runs": 25.9,
+    "p30": 0.286,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AD Hales": {
+    "innings": 6,
+    "expected_runs": 24.7,
+    "p30": 0.5,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AD Mascarenhas": {
+    "innings": 11,
+    "expected_runs": 7.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AD Mathews": {
+    "innings": 41,
+    "expected_runs": 17.7,
+    "p30": 0.195,
+    "p50": 0.024,
+    "p100": 0.0
+  },
+  "AD Nath": {
+    "innings": 10,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AD Russell": {
+    "innings": 114,
+    "expected_runs": 23.3,
+    "p30": 0.342,
+    "p50": 0.105,
+    "p100": 0.0
+  },
+  "AF Milne": {
+    "innings": 7,
+    "expected_runs": 3.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AG Murtaza": {
+    "innings": 3,
+    "expected_runs": 3.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AG Paunikar": {
+    "innings": 5,
+    "expected_runs": 9.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AJ Finch": {
+    "innings": 90,
+    "expected_runs": 23.2,
+    "p30": 0.3,
+    "p50": 0.167,
+    "p100": 0.0
+  },
+  "AJ Hosein": {
+    "innings": 3,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AJ Turner": {
+    "innings": 6,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AJ Tye": {
+    "innings": 13,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AK Markram": {
+    "innings": 66,
+    "expected_runs": 25.3,
+    "p30": 0.394,
+    "p50": 0.152,
+    "p100": 0.0
+  },
+  "AL Menaria": {
+    "innings": 23,
+    "expected_runs": 17.4,
+    "p30": 0.217,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AM Ghazanfar": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AM Nayar": {
+    "innings": 50,
+    "expected_runs": 13.4,
+    "p30": 0.12,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AM Rahane": {
+    "innings": 197,
+    "expected_runs": 27.2,
+    "p30": 0.381,
+    "p50": 0.188,
+    "p100": 0.01
+  },
+  "AN Ahmed": {
+    "innings": 6,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AN Ghosh": {
+    "innings": 2,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AP Dole": {
+    "innings": 2,
+    "expected_runs": 17.0,
+    "p30": 0.5,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AP Majumdar": {
+    "innings": 4,
+    "expected_runs": 21.8,
+    "p30": 0.5,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AP Tare": {
+    "innings": 27,
+    "expected_runs": 12.6,
+    "p30": 0.074,
+    "p50": 0.037,
+    "p100": 0.0
+  },
+  "AR Bawne": {
+    "innings": 1,
+    "expected_runs": 12.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AR Patel": {
+    "innings": 134,
+    "expected_runs": 15.6,
+    "p30": 0.164,
+    "p50": 0.03,
+    "p100": 0.0
+  },
+  "AS Joseph": {
+    "innings": 5,
+    "expected_runs": 5.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AS Rajpoot": {
+    "innings": 7,
+    "expected_runs": 3.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AS Raut": {
+    "innings": 16,
+    "expected_runs": 12.1,
+    "p30": 0.125,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AS Roy": {
+    "innings": 14,
+    "expected_runs": 5.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AS Yadav": {
+    "innings": 6,
+    "expected_runs": 8.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AT Carey": {
+    "innings": 3,
+    "expected_runs": 10.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AT Rayudu": {
+    "innings": 185,
+    "expected_runs": 23.5,
+    "p30": 0.324,
+    "p50": 0.124,
+    "p100": 0.005
+  },
+  "AU Rashid": {
+    "innings": 2,
+    "expected_runs": 11.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "AUK Pathan": {
+    "innings": 7,
+    "expected_runs": 5.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Abdul Basith": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Abdul Samad": {
+    "innings": 58,
+    "expected_runs": 14.8,
+    "p30": 0.138,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Abdur Razzak": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Abhishek Sharma": {
+    "innings": 89,
+    "expected_runs": 26.7,
+    "p30": 0.416,
+    "p50": 0.169,
+    "p100": 0.022
+  },
+  "Abishek Porel": {
+    "innings": 33,
+    "expected_runs": 23.3,
+    "p30": 0.424,
+    "p50": 0.121,
+    "p100": 0.0
+  },
+  "Akash Deep": {
+    "innings": 5,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Akash Madhwal": {
+    "innings": 2,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Akshat Raghuwanshi": {
+    "innings": 2,
+    "expected_runs": 14.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Aman Hakim Khan": {
+    "innings": 10,
+    "expected_runs": 11.5,
+    "p30": 0.1,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "Aniket Verma": {
+    "innings": 20,
+    "expected_runs": 15.8,
+    "p30": 0.15,
+    "p50": 0.05,
+    "p100": 0.0
+  },
+  "Anirudh Singh": {
+    "innings": 4,
+    "expected_runs": 15.8,
+    "p30": 0.25,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ankit Sharma": {
+    "innings": 10,
+    "expected_runs": 8.7,
+    "p30": 0.1,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ankit Soni": {
+    "innings": 3,
+    "expected_runs": 2.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Anmolpreet Singh": {
+    "innings": 9,
+    "expected_runs": 15.4,
+    "p30": 0.333,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Anuj Rawat": {
+    "innings": 21,
+    "expected_runs": 15.1,
+    "p30": 0.095,
+    "p50": 0.048,
+    "p100": 0.0
+  },
+  "Anureet Singh": {
+    "innings": 8,
+    "expected_runs": 4.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Arjun Tendulkar": {
+    "innings": 2,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Arshad Khan": {
+    "innings": 12,
+    "expected_runs": 11.8,
+    "p30": 0.083,
+    "p50": 0.083,
+    "p100": 0.0
+  },
+  "Arshad Khan (2)": {
+    "innings": 1,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Arshdeep Singh": {
+    "innings": 14,
+    "expected_runs": 2.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ashok Sharma": {
+    "innings": 2,
+    "expected_runs": 0.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ashutosh Sharma": {
+    "innings": 26,
+    "expected_runs": 21.7,
+    "p30": 0.308,
+    "p50": 0.077,
+    "p100": 0.0
+  },
+  "Ashwani Kumar": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Atharva Taide": {
+    "innings": 10,
+    "expected_runs": 26.0,
+    "p30": 0.3,
+    "p50": 0.2,
+    "p100": 0.0
+  },
+  "Auqib Nabi": {
+    "innings": 2,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Avesh Khan": {
+    "innings": 16,
+    "expected_runs": 4.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Azhar Mahmood": {
+    "innings": 21,
+    "expected_runs": 18.5,
+    "p30": 0.238,
+    "p50": 0.095,
+    "p100": 0.0
+  },
+  "Azmatullah Omarzai": {
+    "innings": 11,
+    "expected_runs": 13.7,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Akhil": {
+    "innings": 11,
+    "expected_runs": 6.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Chipli": {
+    "innings": 21,
+    "expected_runs": 13.3,
+    "p30": 0.095,
+    "p50": 0.048,
+    "p100": 0.0
+  },
+  "B Indrajith": {
+    "innings": 3,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Kumar": {
+    "innings": 75,
+    "expected_runs": 4.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Laughlin": {
+    "innings": 4,
+    "expected_runs": 1.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Lee": {
+    "innings": 19,
+    "expected_runs": 6.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Sai Sudharsan": {
+    "innings": 57,
+    "expected_runs": 44.1,
+    "p30": 0.667,
+    "p50": 0.404,
+    "p100": 0.053
+  },
+  "B Stanlake": {
+    "innings": 1,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "B Sumanth": {
+    "innings": 4,
+    "expected_runs": 8.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BA Bhatt": {
+    "innings": 2,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BA Stokes": {
+    "innings": 43,
+    "expected_runs": 21.7,
+    "p30": 0.256,
+    "p50": 0.093,
+    "p100": 0.047
+  },
+  "BAW Mendis": {
+    "innings": 3,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BB McCullum": {
+    "innings": 109,
+    "expected_runs": 26.4,
+    "p30": 0.404,
+    "p50": 0.138,
+    "p100": 0.018
+  },
+  "BB Samantray": {
+    "innings": 8,
+    "expected_runs": 15.6,
+    "p30": 0.25,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "BB Sran": {
+    "innings": 7,
+    "expected_runs": 1.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BCJ Cutting": {
+    "innings": 17,
+    "expected_runs": 14.0,
+    "p30": 0.118,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BE Hendricks": {
+    "innings": 2,
+    "expected_runs": 0.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BJ Haddin": {
+    "innings": 1,
+    "expected_runs": 18.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BJ Hodge": {
+    "innings": 63,
+    "expected_runs": 22.2,
+    "p30": 0.333,
+    "p50": 0.095,
+    "p100": 0.0
+  },
+  "BJ Rohrer": {
+    "innings": 8,
+    "expected_runs": 24.1,
+    "p30": 0.375,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "BKG Mendis": {
+    "innings": 1,
+    "expected_runs": 20.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BMAJ Mendis": {
+    "innings": 3,
+    "expected_runs": 7.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BR Dunk": {
+    "innings": 3,
+    "expected_runs": 13.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "BR Sharath": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Basil Thampi": {
+    "innings": 7,
+    "expected_runs": 4.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Bipul Sharma": {
+    "innings": 17,
+    "expected_runs": 11.0,
+    "p30": 0.059,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Brijesh Sharma": {
+    "innings": 2,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "C Bosch": {
+    "innings": 6,
+    "expected_runs": 16.2,
+    "p30": 0.167,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "C Connolly": {
+    "innings": 13,
+    "expected_runs": 37.8,
+    "p30": 0.538,
+    "p50": 0.231,
+    "p100": 0.077
+  },
+  "C Green": {
+    "innings": 42,
+    "expected_runs": 24.5,
+    "p30": 0.429,
+    "p50": 0.119,
+    "p100": 0.024
+  },
+  "C Madan": {
+    "innings": 1,
+    "expected_runs": 15.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "C Munro": {
+    "innings": 11,
+    "expected_runs": 16.1,
+    "p30": 0.182,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "C Nanda": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "C Sakariya": {
+    "innings": 7,
+    "expected_runs": 2.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "C de Grandhomme": {
+    "innings": 21,
+    "expected_runs": 14.4,
+    "p30": 0.238,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CA Ingram": {
+    "innings": 15,
+    "expected_runs": 13.7,
+    "p30": 0.133,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CA Lynn": {
+    "innings": 42,
+    "expected_runs": 31.6,
+    "p30": 0.476,
+    "p50": 0.238,
+    "p100": 0.0
+  },
+  "CA Pujara": {
+    "innings": 22,
+    "expected_runs": 17.7,
+    "p30": 0.182,
+    "p50": 0.045,
+    "p100": 0.0
+  },
+  "CH Gayle": {
+    "innings": 141,
+    "expected_runs": 35.4,
+    "p30": 0.44,
+    "p50": 0.27,
+    "p100": 0.043
+  },
+  "CH Morris": {
+    "innings": 49,
+    "expected_runs": 12.6,
+    "p30": 0.122,
+    "p50": 0.041,
+    "p100": 0.0
+  },
+  "CJ Anderson": {
+    "innings": 29,
+    "expected_runs": 18.6,
+    "p30": 0.241,
+    "p50": 0.103,
+    "p100": 0.0
+  },
+  "CJ Ferguson": {
+    "innings": 8,
+    "expected_runs": 12.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CJ Jordan": {
+    "innings": 12,
+    "expected_runs": 6.8,
+    "p30": 0.083,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CJ McKay": {
+    "innings": 1,
+    "expected_runs": 8.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CK Kapugedera": {
+    "innings": 3,
+    "expected_runs": 5.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CK Langeveldt": {
+    "innings": 2,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CL White": {
+    "innings": 45,
+    "expected_runs": 21.6,
+    "p30": 0.333,
+    "p50": 0.133,
+    "p100": 0.0
+  },
+  "CM Gautam": {
+    "innings": 13,
+    "expected_runs": 13.0,
+    "p30": 0.231,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CR Brathwaite": {
+    "innings": 14,
+    "expected_runs": 12.9,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CR Woakes": {
+    "innings": 12,
+    "expected_runs": 6.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CRD Fernando": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "CV Varun": {
+    "innings": 13,
+    "expected_runs": 2.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "D Brevis": {
+    "innings": 24,
+    "expected_runs": 25.2,
+    "p30": 0.458,
+    "p50": 0.083,
+    "p100": 0.0
+  },
+  "D Ferreira": {
+    "innings": 16,
+    "expected_runs": 20.4,
+    "p30": 0.312,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "D Kalyankrishna": {
+    "innings": 1,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "D Padikkal": {
+    "innings": 89,
+    "expected_runs": 25.5,
+    "p30": 0.393,
+    "p50": 0.169,
+    "p100": 0.011
+  },
+  "D Pretorius": {
+    "innings": 5,
+    "expected_runs": 8.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "D Salunkhe": {
+    "innings": 3,
+    "expected_runs": 11.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "D Wiese": {
+    "innings": 11,
+    "expected_runs": 13.5,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "D du Preez": {
+    "innings": 1,
+    "expected_runs": 10.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DA Miller": {
+    "innings": 143,
+    "expected_runs": 23.0,
+    "p30": 0.287,
+    "p50": 0.105,
+    "p100": 0.007
+  },
+  "DA Payne": {
+    "innings": 1,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DA Warner": {
+    "innings": 184,
+    "expected_runs": 35.7,
+    "p30": 0.522,
+    "p50": 0.359,
+    "p100": 0.022
+  },
+  "DAJ Bracewell": {
+    "innings": 1,
+    "expected_runs": 12.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DB Das": {
+    "innings": 22,
+    "expected_runs": 13.8,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DB Ravi Teja": {
+    "innings": 25,
+    "expected_runs": 15.0,
+    "p30": 0.2,
+    "p50": 0.04,
+    "p100": 0.0
+  },
+  "DE Bollinger": {
+    "innings": 4,
+    "expected_runs": 5.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DG Nalkande": {
+    "innings": 2,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DH Yagnik": {
+    "innings": 17,
+    "expected_runs": 10.0,
+    "p30": 0.118,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJ Bravo": {
+    "innings": 110,
+    "expected_runs": 14.2,
+    "p30": 0.136,
+    "p50": 0.045,
+    "p100": 0.0
+  },
+  "DJ Harris": {
+    "innings": 4,
+    "expected_runs": 27.8,
+    "p30": 0.5,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJ Hooda": {
+    "innings": 101,
+    "expected_runs": 14.8,
+    "p30": 0.139,
+    "p50": 0.079,
+    "p100": 0.0
+  },
+  "DJ Hussey": {
+    "innings": 61,
+    "expected_runs": 21.7,
+    "p30": 0.311,
+    "p50": 0.082,
+    "p100": 0.0
+  },
+  "DJ Jacobs": {
+    "innings": 7,
+    "expected_runs": 13.1,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJ Malan": {
+    "innings": 1,
+    "expected_runs": 26.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJ Mitchell": {
+    "innings": 15,
+    "expected_runs": 23.4,
+    "p30": 0.267,
+    "p50": 0.133,
+    "p100": 0.0
+  },
+  "DJ Muthuswami": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJ Thornely": {
+    "innings": 4,
+    "expected_runs": 9.8,
+    "p30": 0.25,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJ Willey": {
+    "innings": 5,
+    "expected_runs": 10.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DJG Sammy": {
+    "innings": 20,
+    "expected_runs": 14.8,
+    "p30": 0.05,
+    "p50": 0.05,
+    "p100": 0.0
+  },
+  "DJM Short": {
+    "innings": 7,
+    "expected_runs": 16.4,
+    "p30": 0.286,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DL Chahar": {
+    "innings": 20,
+    "expected_runs": 7.1,
+    "p30": 0.05,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DL Vettori": {
+    "innings": 16,
+    "expected_runs": 7.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DM Bravo": {
+    "innings": 1,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DNT Zoysa": {
+    "innings": 2,
+    "expected_runs": 5.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DP Conway": {
+    "innings": 28,
+    "expected_runs": 38.6,
+    "p30": 0.571,
+    "p50": 0.393,
+    "p100": 0.0
+  },
+  "DP Nannes": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DP Vijaykumar": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DPMD Jayawardene": {
+    "innings": 78,
+    "expected_runs": 23.2,
+    "p30": 0.295,
+    "p50": 0.141,
+    "p100": 0.013
+  },
+  "DR Martyn": {
+    "innings": 1,
+    "expected_runs": 19.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DR Sams": {
+    "innings": 13,
+    "expected_runs": 3.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DR Shorey": {
+    "innings": 2,
+    "expected_runs": 6.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DR Smith": {
+    "innings": 88,
+    "expected_runs": 27.1,
+    "p30": 0.398,
+    "p50": 0.193,
+    "p100": 0.0
+  },
+  "DS Kulkarni": {
+    "innings": 20,
+    "expected_runs": 5.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DS Lehmann": {
+    "innings": 2,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DS Rathi": {
+    "innings": 3,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DT Christian": {
+    "innings": 41,
+    "expected_runs": 11.2,
+    "p30": 0.049,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DT Patil": {
+    "innings": 2,
+    "expected_runs": 6.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DV Malewar": {
+    "innings": 2,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "DW Steyn": {
+    "innings": 33,
+    "expected_runs": 5.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Dhruv Jurel": {
+    "innings": 51,
+    "expected_runs": 23.4,
+    "p30": 0.373,
+    "p50": 0.196,
+    "p100": 0.0
+  },
+  "E Lewis": {
+    "innings": 26,
+    "expected_runs": 25.2,
+    "p30": 0.385,
+    "p50": 0.154,
+    "p100": 0.0
+  },
+  "E Malinga": {
+    "innings": 3,
+    "expected_runs": 2.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "EJG Morgan": {
+    "innings": 74,
+    "expected_runs": 19.0,
+    "p30": 0.257,
+    "p50": 0.068,
+    "p100": 0.0
+  },
+  "ER Dwivedi": {
+    "innings": 2,
+    "expected_runs": 12.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "F Behardien": {
+    "innings": 3,
+    "expected_runs": 4.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "F du Plessis": {
+    "innings": 147,
+    "expected_runs": 32.5,
+    "p30": 0.463,
+    "p50": 0.265,
+    "p100": 0.0
+  },
+  "FA Allen": {
+    "innings": 3,
+    "expected_runs": 4.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "FH Allen": {
+    "innings": 11,
+    "expected_runs": 31.7,
+    "p30": 0.273,
+    "p50": 0.182,
+    "p100": 0.091
+  },
+  "FH Edwards": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "FY Fazal": {
+    "innings": 11,
+    "expected_runs": 16.6,
+    "p30": 0.273,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Fazalhaq Farooqi": {
+    "innings": 3,
+    "expected_runs": 1.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "G Coetzee": {
+    "innings": 7,
+    "expected_runs": 4.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "G Gambhir": {
+    "innings": 151,
+    "expected_runs": 27.9,
+    "p30": 0.384,
+    "p50": 0.238,
+    "p100": 0.0
+  },
+  "GB Hogg": {
+    "innings": 4,
+    "expected_runs": 5.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GC Smith": {
+    "innings": 29,
+    "expected_runs": 25.5,
+    "p30": 0.31,
+    "p50": 0.138,
+    "p100": 0.0
+  },
+  "GC Viljoen": {
+    "innings": 3,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GD McGrath": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GD Phillips": {
+    "innings": 13,
+    "expected_runs": 10.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GF Linde": {
+    "innings": 3,
+    "expected_runs": 10.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GH Vihari": {
+    "innings": 23,
+    "expected_runs": 12.3,
+    "p30": 0.13,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GHS Garton": {
+    "innings": 2,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "GJ Bailey": {
+    "innings": 36,
+    "expected_runs": 18.4,
+    "p30": 0.222,
+    "p50": 0.056,
+    "p100": 0.0
+  },
+  "GJ Maxwell": {
+    "innings": 134,
+    "expected_runs": 21.0,
+    "p30": 0.284,
+    "p50": 0.134,
+    "p100": 0.0
+  },
+  "GR Napier": {
+    "innings": 1,
+    "expected_runs": 15.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Gulbadin Naib": {
+    "innings": 1,
+    "expected_runs": 19.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Gurkeerat Singh": {
+    "innings": 32,
+    "expected_runs": 16.0,
+    "p30": 0.094,
+    "p50": 0.062,
+    "p100": 0.0
+  },
+  "H Das": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "H Klaasen": {
+    "innings": 60,
+    "expected_runs": 35.1,
+    "p30": 0.55,
+    "p50": 0.25,
+    "p100": 0.033
+  },
+  "HC Brook": {
+    "innings": 11,
+    "expected_runs": 17.3,
+    "p30": 0.091,
+    "p50": 0.091,
+    "p100": 0.091
+  },
+  "HE van der Dussen": {
+    "innings": 3,
+    "expected_runs": 7.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "HF Gurney": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "HH Gibbs": {
+    "innings": 36,
+    "expected_runs": 24.6,
+    "p30": 0.306,
+    "p50": 0.167,
+    "p100": 0.0
+  },
+  "HH Pandya": {
+    "innings": 150,
+    "expected_runs": 19.8,
+    "p30": 0.233,
+    "p50": 0.067,
+    "p100": 0.0
+  },
+  "HM Amla": {
+    "innings": 16,
+    "expected_runs": 36.1,
+    "p30": 0.375,
+    "p50": 0.312,
+    "p100": 0.125
+  },
+  "HR Shokeen": {
+    "innings": 5,
+    "expected_runs": 13.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "HV Patel": {
+    "innings": 44,
+    "expected_runs": 6.4,
+    "p30": 0.045,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Harbhajan Singh": {
+    "innings": 88,
+    "expected_runs": 9.5,
+    "p30": 0.068,
+    "p50": 0.011,
+    "p100": 0.0
+  },
+  "Harmeet Singh": {
+    "innings": 4,
+    "expected_runs": 4.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Harpreet Brar": {
+    "innings": 27,
+    "expected_runs": 9.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Harpreet Singh": {
+    "innings": 8,
+    "expected_runs": 15.4,
+    "p30": 0.125,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Harsh Dubey": {
+    "innings": 4,
+    "expected_runs": 3.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Harshit Rana": {
+    "innings": 10,
+    "expected_runs": 5.9,
+    "p30": 0.1,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Himmat Singh": {
+    "innings": 5,
+    "expected_runs": 18.4,
+    "p30": 0.2,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "I Malhotra": {
+    "innings": 1,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "I Sharma": {
+    "innings": 21,
+    "expected_runs": 2.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "I Udana": {
+    "innings": 4,
+    "expected_runs": 3.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "IC Pandey": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "IK Pathan": {
+    "innings": 82,
+    "expected_runs": 14.0,
+    "p30": 0.122,
+    "p50": 0.012,
+    "p100": 0.0
+  },
+  "IR Jaggi": {
+    "innings": 7,
+    "expected_runs": 10.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "IS Sodhi": {
+    "innings": 2,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Imran Tahir": {
+    "innings": 8,
+    "expected_runs": 4.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Iqbal Abdulla": {
+    "innings": 13,
+    "expected_runs": 6.8,
+    "p30": 0.077,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ishan Kishan": {
+    "innings": 127,
+    "expected_runs": 28.3,
+    "p30": 0.394,
+    "p50": 0.189,
+    "p100": 0.008
+  },
+  "J Arunkumar": {
+    "innings": 3,
+    "expected_runs": 7.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "J Botha": {
+    "innings": 28,
+    "expected_runs": 14.6,
+    "p30": 0.143,
+    "p50": 0.036,
+    "p100": 0.0
+  },
+  "J Fraser-McGurk": {
+    "innings": 15,
+    "expected_runs": 25.7,
+    "p30": 0.333,
+    "p50": 0.267,
+    "p100": 0.0
+  },
+  "J Overton": {
+    "innings": 8,
+    "expected_runs": 18.9,
+    "p30": 0.25,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "J Suchith": {
+    "innings": 9,
+    "expected_runs": 7.8,
+    "p30": 0.111,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "J Syed Mohammad": {
+    "innings": 5,
+    "expected_runs": 5.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "J Theron": {
+    "innings": 4,
+    "expected_runs": 2.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "J Yadav": {
+    "innings": 4,
+    "expected_runs": 10.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JA Morkel": {
+    "innings": 67,
+    "expected_runs": 14.6,
+    "p30": 0.104,
+    "p50": 0.045,
+    "p100": 0.0
+  },
+  "JA Richardson": {
+    "innings": 3,
+    "expected_runs": 5.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JC Archer": {
+    "innings": 40,
+    "expected_runs": 8.2,
+    "p30": 0.05,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JC Buttler": {
+    "innings": 136,
+    "expected_runs": 34.2,
+    "p30": 0.426,
+    "p50": 0.257,
+    "p100": 0.051
+  },
+  "JD Ryder": {
+    "innings": 29,
+    "expected_runs": 20.8,
+    "p30": 0.276,
+    "p50": 0.138,
+    "p100": 0.0
+  },
+  "JD Unadkat": {
+    "innings": 28,
+    "expected_runs": 7.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JDP Oram": {
+    "innings": 11,
+    "expected_runs": 9.6,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JDS Neesham": {
+    "innings": 10,
+    "expected_runs": 9.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JE Root": {
+    "innings": 1,
+    "expected_runs": 10.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JE Taylor": {
+    "innings": 2,
+    "expected_runs": 1.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JEC Franklin": {
+    "innings": 16,
+    "expected_runs": 20.4,
+    "p30": 0.188,
+    "p50": 0.062,
+    "p100": 0.0
+  },
+  "JG Bethell": {
+    "innings": 9,
+    "expected_runs": 18.1,
+    "p30": 0.111,
+    "p50": 0.111,
+    "p100": 0.0
+  },
+  "JH Kallis": {
+    "innings": 95,
+    "expected_runs": 25.5,
+    "p30": 0.358,
+    "p50": 0.179,
+    "p100": 0.0
+  },
+  "JJ Bumrah": {
+    "innings": 29,
+    "expected_runs": 2.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JJ Roy": {
+    "innings": 21,
+    "expected_runs": 29.2,
+    "p30": 0.476,
+    "p50": 0.19,
+    "p100": 0.0
+  },
+  "JJ van der Wath": {
+    "innings": 3,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JL Denly": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JL Pattinson": {
+    "innings": 2,
+    "expected_runs": 7.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JM Bairstow": {
+    "innings": 52,
+    "expected_runs": 32.2,
+    "p30": 0.462,
+    "p50": 0.212,
+    "p100": 0.038
+  },
+  "JM Kemp": {
+    "innings": 2,
+    "expected_runs": 13.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JM Sharma": {
+    "innings": 59,
+    "expected_runs": 18.8,
+    "p30": 0.186,
+    "p50": 0.017,
+    "p100": 0.0
+  },
+  "JO Holder": {
+    "innings": 34,
+    "expected_runs": 9.5,
+    "p30": 0.029,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JP Behrendorff": {
+    "innings": 2,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JP Duminy": {
+    "innings": 75,
+    "expected_runs": 27.1,
+    "p30": 0.36,
+    "p50": 0.187,
+    "p100": 0.0
+  },
+  "JP Faulkner": {
+    "innings": 45,
+    "expected_runs": 11.7,
+    "p30": 0.133,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JP Inglis": {
+    "innings": 16,
+    "expected_runs": 34.0,
+    "p30": 0.562,
+    "p50": 0.25,
+    "p100": 0.0
+  },
+  "JPR Scantlebury-Searles": {
+    "innings": 2,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JR Hazlewood": {
+    "innings": 8,
+    "expected_runs": 2.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "JR Hopes": {
+    "innings": 19,
+    "expected_runs": 21.9,
+    "p30": 0.211,
+    "p50": 0.211,
+    "p100": 0.0
+  },
+  "JR Philippe": {
+    "innings": 5,
+    "expected_runs": 15.6,
+    "p30": 0.4,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Jaskaran Singh": {
+    "innings": 4,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Joginder Sharma": {
+    "innings": 5,
+    "expected_runs": 7.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "K Goel": {
+    "innings": 16,
+    "expected_runs": 13.6,
+    "p30": 0.062,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "K Gowtham": {
+    "innings": 27,
+    "expected_runs": 9.1,
+    "p30": 0.037,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "K Kartikeya": {
+    "innings": 4,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "K Rabada": {
+    "innings": 34,
+    "expected_runs": 7.7,
+    "p30": 0.029,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "K Upadhyay": {
+    "innings": 2,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "K Yadav": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KA Jamieson": {
+    "innings": 10,
+    "expected_runs": 7.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KA Maharaj": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KA Pollard": {
+    "innings": 168,
+    "expected_runs": 20.5,
+    "p30": 0.214,
+    "p50": 0.095,
+    "p100": 0.0
+  },
+  "KAJ Roach": {
+    "innings": 1,
+    "expected_runs": 10.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KB Arun Karthik": {
+    "innings": 8,
+    "expected_runs": 6.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KC Cariappa": {
+    "innings": 5,
+    "expected_runs": 4.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KC Sangakkara": {
+    "innings": 68,
+    "expected_runs": 24.8,
+    "p30": 0.338,
+    "p50": 0.147,
+    "p100": 0.0
+  },
+  "KD Karthik": {
+    "innings": 233,
+    "expected_runs": 20.8,
+    "p30": 0.275,
+    "p50": 0.094,
+    "p100": 0.0
+  },
+  "KH Pandya": {
+    "innings": 123,
+    "expected_runs": 16.1,
+    "p30": 0.195,
+    "p50": 0.024,
+    "p100": 0.0
+  },
+  "KJ Abbott": {
+    "innings": 3,
+    "expected_runs": 4.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KK Ahmed": {
+    "innings": 6,
+    "expected_runs": 0.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KK Cooper": {
+    "innings": 12,
+    "expected_runs": 9.7,
+    "p30": 0.083,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KK Nair": {
+    "innings": 78,
+    "expected_runs": 21.9,
+    "p30": 0.295,
+    "p50": 0.141,
+    "p100": 0.0
+  },
+  "KL Nagarkoti": {
+    "innings": 7,
+    "expected_runs": 3.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KL Rahul": {
+    "innings": 149,
+    "expected_runs": 39.1,
+    "p30": 0.497,
+    "p50": 0.342,
+    "p100": 0.04
+  },
+  "KM Asif": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KM Jadhav": {
+    "innings": 81,
+    "expected_runs": 14.9,
+    "p30": 0.136,
+    "p50": 0.049,
+    "p100": 0.0
+  },
+  "KMA Paul": {
+    "innings": 5,
+    "expected_runs": 3.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KMDN Kulasekara": {
+    "innings": 1,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KP Appanna": {
+    "innings": 3,
+    "expected_runs": 0.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KP Pietersen": {
+    "innings": 36,
+    "expected_runs": 27.8,
+    "p30": 0.417,
+    "p50": 0.139,
+    "p100": 0.028
+  },
+  "KR Mayers": {
+    "innings": 13,
+    "expected_runs": 29.2,
+    "p30": 0.385,
+    "p50": 0.308,
+    "p100": 0.0
+  },
+  "KR Sen": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KS Bharat": {
+    "innings": 8,
+    "expected_runs": 24.9,
+    "p30": 0.375,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "KS Rathore": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KS Sharma": {
+    "innings": 3,
+    "expected_runs": 5.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KS Williamson": {
+    "innings": 76,
+    "expected_runs": 28.1,
+    "p30": 0.368,
+    "p50": 0.237,
+    "p100": 0.0
+  },
+  "KT Maphaka": {
+    "innings": 1,
+    "expected_runs": 8.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KV Sharma": {
+    "innings": 40,
+    "expected_runs": 8.8,
+    "p30": 0.05,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "KW Richardson": {
+    "innings": 4,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Kamran Akmal": {
+    "innings": 6,
+    "expected_runs": 21.3,
+    "p30": 0.167,
+    "p50": 0.167,
+    "p100": 0.0
+  },
+  "Kamran Khan": {
+    "innings": 1,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Karanveer Singh": {
+    "innings": 4,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Kartik Sharma": {
+    "innings": 11,
+    "expected_runs": 26.8,
+    "p30": 0.364,
+    "p50": 0.182,
+    "p100": 0.0
+  },
+  "Kartik Tyagi": {
+    "innings": 9,
+    "expected_runs": 2.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Krish Bhagat": {
+    "innings": 2,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Kuldeep Yadav": {
+    "innings": 41,
+    "expected_runs": 5.1,
+    "p30": 0.024,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Kumar Kushagra": {
+    "innings": 4,
+    "expected_runs": 5.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "L Ablish": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "L Balaji": {
+    "innings": 13,
+    "expected_runs": 2.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "L Ngidi": {
+    "innings": 4,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "L Ronchi": {
+    "innings": 5,
+    "expected_runs": 6.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "L Wood": {
+    "innings": 1,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LA Carseldine": {
+    "innings": 5,
+    "expected_runs": 16.2,
+    "p30": 0.2,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LA Pomersbach": {
+    "innings": 16,
+    "expected_runs": 18.9,
+    "p30": 0.188,
+    "p50": 0.062,
+    "p100": 0.0
+  },
+  "LB Williams": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LE Plunkett": {
+    "innings": 2,
+    "expected_runs": 0.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LG Pretorius": {
+    "innings": 2,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LH Ferguson": {
+    "innings": 8,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LJ Wright": {
+    "innings": 5,
+    "expected_runs": 21.2,
+    "p30": 0.4,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LMP Simmons": {
+    "innings": 29,
+    "expected_runs": 37.2,
+    "p30": 0.586,
+    "p50": 0.414,
+    "p100": 0.034
+  },
+  "LPC Silva": {
+    "innings": 3,
+    "expected_runs": 13.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LR Shukla": {
+    "innings": 33,
+    "expected_runs": 12.3,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "LRPL Taylor": {
+    "innings": 54,
+    "expected_runs": 18.8,
+    "p30": 0.204,
+    "p50": 0.056,
+    "p100": 0.0
+  },
+  "LS Livingstone": {
+    "innings": 49,
+    "expected_runs": 21.8,
+    "p30": 0.245,
+    "p50": 0.143,
+    "p100": 0.0
+  },
+  "Lalit Yadav": {
+    "innings": 21,
+    "expected_runs": 14.5,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Liton Das": {
+    "innings": 1,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Ashwin": {
+    "innings": 12,
+    "expected_runs": 2.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Jansen": {
+    "innings": 25,
+    "expected_runs": 7.7,
+    "p30": 0.04,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Kaif": {
+    "innings": 22,
+    "expected_runs": 11.8,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Kartik": {
+    "innings": 14,
+    "expected_runs": 8.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Klinger": {
+    "innings": 4,
+    "expected_runs": 18.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Manhas": {
+    "innings": 38,
+    "expected_runs": 13.5,
+    "p30": 0.132,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Markande": {
+    "innings": 10,
+    "expected_runs": 4.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Morkel": {
+    "innings": 20,
+    "expected_runs": 6.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Muralitharan": {
+    "innings": 9,
+    "expected_runs": 2.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Ntini": {
+    "innings": 2,
+    "expected_runs": 5.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Prasidh Krishna": {
+    "innings": 8,
+    "expected_runs": 1.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Rawat": {
+    "innings": 11,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Shahrukh Khan": {
+    "innings": 53,
+    "expected_runs": 14.6,
+    "p30": 0.113,
+    "p50": 0.038,
+    "p100": 0.0
+  },
+  "M Theekshana": {
+    "innings": 6,
+    "expected_runs": 2.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Tiwari": {
+    "innings": 2,
+    "expected_runs": 10.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "M Vijay": {
+    "innings": 105,
+    "expected_runs": 24.9,
+    "p30": 0.343,
+    "p50": 0.143,
+    "p100": 0.019
+  },
+  "M Vohra": {
+    "innings": 51,
+    "expected_runs": 21.2,
+    "p30": 0.294,
+    "p50": 0.059,
+    "p100": 0.0
+  },
+  "M de Lange": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MA Agarwal": {
+    "innings": 125,
+    "expected_runs": 22.1,
+    "p30": 0.264,
+    "p50": 0.112,
+    "p100": 0.008
+  },
+  "MA Khote": {
+    "innings": 3,
+    "expected_runs": 8.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MA Starc": {
+    "innings": 22,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MA Wood": {
+    "innings": 3,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MC Henriques": {
+    "innings": 54,
+    "expected_runs": 18.5,
+    "p30": 0.222,
+    "p50": 0.093,
+    "p100": 0.0
+  },
+  "MC Juneja": {
+    "innings": 7,
+    "expected_runs": 17.9,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MD Choudhary": {
+    "innings": 10,
+    "expected_runs": 17.0,
+    "p30": 0.2,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "MD Mishra": {
+    "innings": 17,
+    "expected_runs": 13.9,
+    "p30": 0.118,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MD Shanaka": {
+    "innings": 8,
+    "expected_runs": 11.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MDKJ Perera": {
+    "innings": 2,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MEK Hussey": {
+    "innings": 58,
+    "expected_runs": 34.1,
+    "p30": 0.483,
+    "p50": 0.276,
+    "p100": 0.017
+  },
+  "MF Maharoof": {
+    "innings": 14,
+    "expected_runs": 12.6,
+    "p30": 0.071,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MG Bracewell": {
+    "innings": 4,
+    "expected_runs": 14.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MG Johnson": {
+    "innings": 28,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MJ Clarke": {
+    "innings": 6,
+    "expected_runs": 16.3,
+    "p30": 0.167,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MJ Guptill": {
+    "innings": 13,
+    "expected_runs": 20.8,
+    "p30": 0.385,
+    "p50": 0.077,
+    "p100": 0.0
+  },
+  "MJ Henry": {
+    "innings": 2,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MJ Lumb": {
+    "innings": 12,
+    "expected_runs": 23.2,
+    "p30": 0.417,
+    "p50": 0.083,
+    "p100": 0.0
+  },
+  "MJ McClenaghan": {
+    "innings": 20,
+    "expected_runs": 4.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MJ Owen": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MJ Santner": {
+    "innings": 21,
+    "expected_runs": 6.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MJ Suthar": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MK Lomror": {
+    "innings": 35,
+    "expected_runs": 15.1,
+    "p30": 0.2,
+    "p50": 0.029,
+    "p100": 0.0
+  },
+  "MK Pandey": {
+    "innings": 163,
+    "expected_runs": 24.7,
+    "p30": 0.337,
+    "p50": 0.141,
+    "p100": 0.006
+  },
+  "MK Tiwary": {
+    "innings": 83,
+    "expected_runs": 20.4,
+    "p30": 0.301,
+    "p50": 0.084,
+    "p100": 0.0
+  },
+  "ML Hayden": {
+    "innings": 32,
+    "expected_runs": 34.6,
+    "p30": 0.531,
+    "p50": 0.25,
+    "p100": 0.0
+  },
+  "MM Ali": {
+    "innings": 59,
+    "expected_runs": 19.8,
+    "p30": 0.254,
+    "p50": 0.102,
+    "p100": 0.0
+  },
+  "MM Patel": {
+    "innings": 12,
+    "expected_runs": 3.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MM Sharma": {
+    "innings": 30,
+    "expected_runs": 4.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MN Samuels": {
+    "innings": 14,
+    "expected_runs": 11.5,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MN van Wyk": {
+    "innings": 5,
+    "expected_runs": 33.4,
+    "p30": 0.6,
+    "p50": 0.2,
+    "p100": 0.0
+  },
+  "MP Breetzke": {
+    "innings": 1,
+    "expected_runs": 14.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MP Stoinis": {
+    "innings": 108,
+    "expected_runs": 20.8,
+    "p30": 0.241,
+    "p50": 0.102,
+    "p100": 0.009
+  },
+  "MP Yadav": {
+    "innings": 1,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MR Marsh": {
+    "innings": 62,
+    "expected_runs": 29.9,
+    "p30": 0.403,
+    "p50": 0.226,
+    "p100": 0.032
+  },
+  "MS Bhandage": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MS Bisla": {
+    "innings": 39,
+    "expected_runs": 20.5,
+    "p30": 0.154,
+    "p50": 0.103,
+    "p100": 0.0
+  },
+  "MS Dhoni": {
+    "innings": 241,
+    "expected_runs": 22.6,
+    "p30": 0.282,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "MS Gony": {
+    "innings": 15,
+    "expected_runs": 6.6,
+    "p30": 0.067,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MS Wade": {
+    "innings": 14,
+    "expected_runs": 13.1,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "MV Boucher": {
+    "innings": 23,
+    "expected_runs": 17.1,
+    "p30": 0.261,
+    "p50": 0.043,
+    "p100": 0.0
+  },
+  "MW Short": {
+    "innings": 9,
+    "expected_runs": 19.7,
+    "p30": 0.333,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mandeep Singh": {
+    "innings": 97,
+    "expected_runs": 17.6,
+    "p30": 0.186,
+    "p50": 0.062,
+    "p100": 0.0
+  },
+  "Mashrafe Mortaza": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mayank Dagar": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Misbah-ul-Haq": {
+    "innings": 8,
+    "expected_runs": 14.6,
+    "p30": 0.25,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohammad Ashraful": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohammad Asif": {
+    "innings": 2,
+    "expected_runs": 1.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohammad Hafeez": {
+    "innings": 8,
+    "expected_runs": 8.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohammad Nabi": {
+    "innings": 19,
+    "expected_runs": 11.6,
+    "p30": 0.053,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohammed Shami": {
+    "innings": 34,
+    "expected_runs": 3.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohammed Siraj": {
+    "innings": 23,
+    "expected_runs": 5.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohit Rathee": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mohsin Khan": {
+    "innings": 7,
+    "expected_runs": 3.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mujeeb Ur Rahman": {
+    "innings": 6,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mukesh Choudhary": {
+    "innings": 3,
+    "expected_runs": 2.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mukesh Kumar": {
+    "innings": 5,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Musheer Khan": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Mustafizur Rahman": {
+    "innings": 7,
+    "expected_runs": 1.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "N Burger": {
+    "innings": 3,
+    "expected_runs": 4.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "N Jagadeesan": {
+    "innings": 10,
+    "expected_runs": 16.2,
+    "p30": 0.3,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "N Pooran": {
+    "innings": 100,
+    "expected_runs": 25.3,
+    "p30": 0.4,
+    "p50": 0.15,
+    "p100": 0.0
+  },
+  "N Rana": {
+    "innings": 121,
+    "expected_runs": 25.4,
+    "p30": 0.331,
+    "p50": 0.182,
+    "p100": 0.0
+  },
+  "N Saini": {
+    "innings": 10,
+    "expected_runs": 14.0,
+    "p30": 0.2,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "N Sindhu": {
+    "innings": 5,
+    "expected_runs": 12.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "N Wadhera": {
+    "innings": 37,
+    "expected_runs": 21.2,
+    "p30": 0.27,
+    "p50": 0.108,
+    "p100": 0.0
+  },
+  "ND Doshi": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NJ Maddinson": {
+    "innings": 3,
+    "expected_runs": 6.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NJ Rimmington": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NK Patel": {
+    "innings": 6,
+    "expected_runs": 20.2,
+    "p30": 0.333,
+    "p50": 0.167,
+    "p100": 0.0
+  },
+  "NL McCullum": {
+    "innings": 2,
+    "expected_runs": 13.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NLTC Perera": {
+    "innings": 30,
+    "expected_runs": 14.1,
+    "p30": 0.167,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NM Coulter-Nile": {
+    "innings": 16,
+    "expected_runs": 5.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NS Naik": {
+    "innings": 4,
+    "expected_runs": 7.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NT Ellis": {
+    "innings": 5,
+    "expected_runs": 3.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "NV Ojha": {
+    "innings": 94,
+    "expected_runs": 16.5,
+    "p30": 0.117,
+    "p50": 0.064,
+    "p100": 0.0
+  },
+  "Naman Dhir": {
+    "innings": 33,
+    "expected_runs": 21.5,
+    "p30": 0.273,
+    "p50": 0.091,
+    "p100": 0.0
+  },
+  "Navdeep Saini": {
+    "innings": 7,
+    "expected_runs": 4.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Naveen-ul-Haq": {
+    "innings": 4,
+    "expected_runs": 4.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Nithish Kumar Reddy": {
+    "innings": 35,
+    "expected_runs": 22.5,
+    "p30": 0.314,
+    "p50": 0.086,
+    "p100": 0.0
+  },
+  "Noor Ahmad": {
+    "innings": 15,
+    "expected_runs": 2.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "OA Shah": {
+    "innings": 22,
+    "expected_runs": 23.0,
+    "p30": 0.273,
+    "p50": 0.182,
+    "p100": 0.0
+  },
+  "OC McCoy": {
+    "innings": 1,
+    "expected_runs": 8.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "OF Smith": {
+    "innings": 6,
+    "expected_runs": 8.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Awana": {
+    "innings": 5,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Chopra": {
+    "innings": 1,
+    "expected_runs": 8.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Dogra": {
+    "innings": 12,
+    "expected_runs": 10.6,
+    "p30": 0.083,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Dubey": {
+    "innings": 2,
+    "expected_runs": 11.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Kumar": {
+    "innings": 57,
+    "expected_runs": 6.0,
+    "p30": 0.018,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Negi": {
+    "innings": 35,
+    "expected_runs": 10.4,
+    "p30": 0.086,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Nissanka": {
+    "innings": 10,
+    "expected_runs": 27.8,
+    "p30": 0.5,
+    "p50": 0.2,
+    "p100": 0.0
+  },
+  "P Parameswaran": {
+    "innings": 2,
+    "expected_runs": 0.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Ray Barman": {
+    "innings": 1,
+    "expected_runs": 19.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Sahu": {
+    "innings": 2,
+    "expected_runs": 9.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "P Simran Singh": {
+    "innings": 65,
+    "expected_runs": 28.7,
+    "p30": 0.385,
+    "p50": 0.231,
+    "p100": 0.015
+  },
+  "PA Patel": {
+    "innings": 136,
+    "expected_runs": 20.9,
+    "p30": 0.272,
+    "p50": 0.096,
+    "p100": 0.0
+  },
+  "PA Reddy": {
+    "innings": 10,
+    "expected_runs": 16.4,
+    "p30": 0.1,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PBB Rajapaksa": {
+    "innings": 13,
+    "expected_runs": 21.3,
+    "p30": 0.385,
+    "p50": 0.077,
+    "p100": 0.0
+  },
+  "PC Valthaty": {
+    "innings": 23,
+    "expected_runs": 22.0,
+    "p30": 0.217,
+    "p50": 0.13,
+    "p100": 0.043
+  },
+  "PD Collingwood": {
+    "innings": 7,
+    "expected_runs": 29.0,
+    "p30": 0.429,
+    "p50": 0.429,
+    "p100": 0.0
+  },
+  "PD Salt": {
+    "innings": 40,
+    "expected_runs": 31.4,
+    "p30": 0.475,
+    "p50": 0.3,
+    "p100": 0.0
+  },
+  "PHKD Mendis": {
+    "innings": 5,
+    "expected_runs": 18.4,
+    "p30": 0.4,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PJ Cummins": {
+    "innings": 51,
+    "expected_runs": 12.6,
+    "p30": 0.137,
+    "p50": 0.059,
+    "p100": 0.0
+  },
+  "PJ Sangwan": {
+    "innings": 14,
+    "expected_runs": 1.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PK Garg": {
+    "innings": 19,
+    "expected_runs": 14.4,
+    "p30": 0.105,
+    "p50": 0.053,
+    "p100": 0.0
+  },
+  "PM Sarvesh Kumar": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PN Mankad": {
+    "innings": 5,
+    "expected_runs": 19.4,
+    "p30": 0.2,
+    "p50": 0.2,
+    "p100": 0.0
+  },
+  "PP Chawla": {
+    "innings": 86,
+    "expected_runs": 7.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PP Hinge": {
+    "innings": 2,
+    "expected_runs": 1.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PP Ojha": {
+    "innings": 19,
+    "expected_runs": 0.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PP Shaw": {
+    "innings": 79,
+    "expected_runs": 23.9,
+    "p30": 0.316,
+    "p50": 0.177,
+    "p100": 0.0
+  },
+  "PR Shah": {
+    "innings": 9,
+    "expected_runs": 10.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PR Veer": {
+    "innings": 5,
+    "expected_runs": 18.0,
+    "p30": 0.2,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PSP Handscomb": {
+    "innings": 1,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PV Tambe": {
+    "innings": 6,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PVD Chameera": {
+    "innings": 11,
+    "expected_runs": 4.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PVSN Raju": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PWA Mulder": {
+    "innings": 1,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "PWH de Silva": {
+    "innings": 19,
+    "expected_runs": 4.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Pankaj Singh": {
+    "innings": 5,
+    "expected_runs": 1.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Parvez Rasool": {
+    "innings": 4,
+    "expected_runs": 4.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Prince Yadav": {
+    "innings": 3,
+    "expected_runs": 1.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Priyansh Arya": {
+    "innings": 31,
+    "expected_runs": 29.3,
+    "p30": 0.355,
+    "p50": 0.226,
+    "p100": 0.032
+  },
+  "Q de Kock": {
+    "innings": 118,
+    "expected_runs": 29.2,
+    "p30": 0.364,
+    "p50": 0.229,
+    "p100": 0.025
+  },
+  "R Ashwin": {
+    "innings": 93,
+    "expected_runs": 9.0,
+    "p30": 0.054,
+    "p50": 0.011,
+    "p100": 0.0
+  },
+  "R Bhatia": {
+    "innings": 47,
+    "expected_runs": 7.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Bishnoi": {
+    "innings": 3,
+    "expected_runs": 6.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Dhawan": {
+    "innings": 22,
+    "expected_runs": 9.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Dravid": {
+    "innings": 82,
+    "expected_runs": 26.5,
+    "p30": 0.39,
+    "p50": 0.134,
+    "p100": 0.0
+  },
+  "R McLaren": {
+    "innings": 13,
+    "expected_runs": 12.2,
+    "p30": 0.154,
+    "p50": 0.077,
+    "p100": 0.0
+  },
+  "R Minz": {
+    "innings": 4,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Ninan": {
+    "innings": 1,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Parag": {
+    "innings": 86,
+    "expected_runs": 21.8,
+    "p30": 0.256,
+    "p50": 0.105,
+    "p100": 0.0
+  },
+  "R Powell": {
+    "innings": 30,
+    "expected_runs": 18.5,
+    "p30": 0.267,
+    "p50": 0.033,
+    "p100": 0.0
+  },
+  "R Rampaul": {
+    "innings": 7,
+    "expected_runs": 7.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Ravindra": {
+    "innings": 18,
+    "expected_runs": 22.9,
+    "p30": 0.389,
+    "p50": 0.111,
+    "p100": 0.0
+  },
+  "R Sai Kishore": {
+    "innings": 4,
+    "expected_runs": 4.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Sanjay Yadav": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Sathish": {
+    "innings": 24,
+    "expected_runs": 11.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Sharma": {
+    "innings": 19,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Shepherd": {
+    "innings": 19,
+    "expected_runs": 14.1,
+    "p30": 0.105,
+    "p50": 0.053,
+    "p100": 0.0
+  },
+  "R Shukla": {
+    "innings": 4,
+    "expected_runs": 4.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Smaran": {
+    "innings": 4,
+    "expected_runs": 4.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "R Tewatia": {
+    "innings": 91,
+    "expected_runs": 14.3,
+    "p30": 0.143,
+    "p50": 0.022,
+    "p100": 0.0
+  },
+  "R Vinay Kumar": {
+    "innings": 42,
+    "expected_runs": 7.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RA Bawa": {
+    "innings": 4,
+    "expected_runs": 8.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RA Jadeja": {
+    "innings": 205,
+    "expected_runs": 17.2,
+    "p30": 0.156,
+    "p50": 0.024,
+    "p100": 0.0
+  },
+  "RA Tripathi": {
+    "innings": 98,
+    "expected_runs": 23.4,
+    "p30": 0.327,
+    "p50": 0.122,
+    "p100": 0.0
+  },
+  "RD Chahar": {
+    "innings": 22,
+    "expected_runs": 5.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RD Gaikwad": {
+    "innings": 84,
+    "expected_runs": 33.8,
+    "p30": 0.488,
+    "p50": 0.286,
+    "p100": 0.024
+  },
+  "RD Rickelton": {
+    "innings": 26,
+    "expected_runs": 32.2,
+    "p30": 0.423,
+    "p50": 0.231,
+    "p100": 0.038
+  },
+  "RE Levi": {
+    "innings": 6,
+    "expected_runs": 13.8,
+    "p30": 0.167,
+    "p50": 0.167,
+    "p100": 0.0
+  },
+  "RE van der Merwe": {
+    "innings": 15,
+    "expected_runs": 10.6,
+    "p30": 0.133,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RG More": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RG Sharma": {
+    "innings": 275,
+    "expected_runs": 26.7,
+    "p30": 0.367,
+    "p50": 0.185,
+    "p100": 0.007
+  },
+  "RJ Gleeson": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RJ Harris": {
+    "innings": 21,
+    "expected_runs": 5.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RJ Peterson": {
+    "innings": 5,
+    "expected_runs": 6.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RJ Quiney": {
+    "innings": 7,
+    "expected_runs": 14.7,
+    "p30": 0.143,
+    "p50": 0.143,
+    "p100": 0.0
+  },
+  "RJW Topley": {
+    "innings": 1,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RK Bhui": {
+    "innings": 4,
+    "expected_runs": 2.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RK Singh": {
+    "innings": 62,
+    "expected_runs": 22.5,
+    "p30": 0.306,
+    "p50": 0.097,
+    "p100": 0.0
+  },
+  "RM Patidar": {
+    "innings": 52,
+    "expected_runs": 31.0,
+    "p30": 0.442,
+    "p50": 0.288,
+    "p100": 0.019
+  },
+  "RN ten Doeschate": {
+    "innings": 21,
+    "expected_runs": 15.5,
+    "p30": 0.19,
+    "p50": 0.048,
+    "p100": 0.0
+  },
+  "RP Meredith": {
+    "innings": 2,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RP Singh": {
+    "innings": 28,
+    "expected_runs": 1.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RR Bhatkal": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RR Pant": {
+    "innings": 136,
+    "expected_runs": 28.5,
+    "p30": 0.419,
+    "p50": 0.162,
+    "p100": 0.015
+  },
+  "RR Powar": {
+    "innings": 9,
+    "expected_runs": 7.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RR Raje": {
+    "innings": 5,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RR Rossouw": {
+    "innings": 22,
+    "expected_runs": 21.5,
+    "p30": 0.318,
+    "p50": 0.091,
+    "p100": 0.0
+  },
+  "RR Sarwan": {
+    "innings": 4,
+    "expected_runs": 18.2,
+    "p30": 0.25,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RS Bopara": {
+    "innings": 22,
+    "expected_runs": 24.1,
+    "p30": 0.273,
+    "p50": 0.136,
+    "p100": 0.0
+  },
+  "RS Gavaskar": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RS Sodhi": {
+    "innings": 1,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RT Ponting": {
+    "innings": 9,
+    "expected_runs": 10.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RV Gomez": {
+    "innings": 9,
+    "expected_runs": 5.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RV Patel": {
+    "innings": 7,
+    "expected_runs": 11.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "RV Uthappa": {
+    "innings": 197,
+    "expected_runs": 25.1,
+    "p30": 0.365,
+    "p50": 0.137,
+    "p100": 0.0
+  },
+  "Rahmanullah Gurbaz": {
+    "innings": 18,
+    "expected_runs": 20.2,
+    "p30": 0.222,
+    "p50": 0.111,
+    "p100": 0.0
+  },
+  "Ramandeep Singh": {
+    "innings": 26,
+    "expected_runs": 11.5,
+    "p30": 0.077,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Rashid Khan": {
+    "innings": 72,
+    "expected_runs": 8.8,
+    "p30": 0.083,
+    "p50": 0.014,
+    "p100": 0.0
+  },
+  "Rasikh Salam": {
+    "innings": 7,
+    "expected_runs": 6.1,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ravi Bishnoi": {
+    "innings": 18,
+    "expected_runs": 2.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Ravi Singh": {
+    "innings": 1,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Anirudha": {
+    "innings": 12,
+    "expected_runs": 11.3,
+    "p30": 0.083,
+    "p50": 0.083,
+    "p100": 0.0
+  },
+  "S Aravind": {
+    "innings": 10,
+    "expected_runs": 5.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Arora": {
+    "innings": 10,
+    "expected_runs": 12.1,
+    "p30": 0.1,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Badree": {
+    "innings": 5,
+    "expected_runs": 2.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Badrinath": {
+    "innings": 65,
+    "expected_runs": 22.2,
+    "p30": 0.354,
+    "p50": 0.169,
+    "p100": 0.0
+  },
+  "S Chanderpaul": {
+    "innings": 3,
+    "expected_runs": 8.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Dhawan": {
+    "innings": 221,
+    "expected_runs": 30.6,
+    "p30": 0.43,
+    "p50": 0.24,
+    "p100": 0.009
+  },
+  "S Dube": {
+    "innings": 87,
+    "expected_runs": 24.5,
+    "p30": 0.31,
+    "p50": 0.115,
+    "p100": 0.0
+  },
+  "S Gopal": {
+    "innings": 22,
+    "expected_runs": 8.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Kaul": {
+    "innings": 9,
+    "expected_runs": 2.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Kaushik": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Ladda": {
+    "innings": 2,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Lamichhane": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Nadeem": {
+    "innings": 20,
+    "expected_runs": 1.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Narwal": {
+    "innings": 4,
+    "expected_runs": 9.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Rana": {
+    "innings": 8,
+    "expected_runs": 11.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Randiv": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Sohal": {
+    "innings": 20,
+    "expected_runs": 18.4,
+    "p30": 0.3,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "S Sreesanth": {
+    "innings": 12,
+    "expected_runs": 2.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Sriram": {
+    "innings": 2,
+    "expected_runs": 15.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Tyagi": {
+    "innings": 1,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "S Vidyut": {
+    "innings": 8,
+    "expected_runs": 18.1,
+    "p30": 0.25,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "SA Abbott": {
+    "innings": 3,
+    "expected_runs": 7.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SA Asnodkar": {
+    "innings": 19,
+    "expected_runs": 22.3,
+    "p30": 0.368,
+    "p50": 0.105,
+    "p100": 0.0
+  },
+  "SA Yadav": {
+    "innings": 164,
+    "expected_runs": 27.9,
+    "p30": 0.402,
+    "p50": 0.201,
+    "p100": 0.012
+  },
+  "SB Bangar": {
+    "innings": 7,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SB Dubey": {
+    "innings": 17,
+    "expected_runs": 12.9,
+    "p30": 0.118,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SB Jakati": {
+    "innings": 5,
+    "expected_runs": 5.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SB Joshi": {
+    "innings": 2,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SB Styris": {
+    "innings": 10,
+    "expected_runs": 13.1,
+    "p30": 0.1,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SB Wagh": {
+    "innings": 2,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SC Ganguly": {
+    "innings": 56,
+    "expected_runs": 24.1,
+    "p30": 0.375,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "SD Chitnis": {
+    "innings": 8,
+    "expected_runs": 12.4,
+    "p30": 0.125,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SD Hope": {
+    "innings": 9,
+    "expected_runs": 20.3,
+    "p30": 0.333,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SD Lad": {
+    "innings": 1,
+    "expected_runs": 15.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SE Bond": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SE Marsh": {
+    "innings": 69,
+    "expected_runs": 36.1,
+    "p30": 0.536,
+    "p50": 0.304,
+    "p100": 0.014
+  },
+  "SE Rutherford": {
+    "innings": 27,
+    "expected_runs": 19.3,
+    "p30": 0.222,
+    "p50": 0.037,
+    "p100": 0.0
+  },
+  "SH Johnson": {
+    "innings": 6,
+    "expected_runs": 1.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SJ Srivastava": {
+    "innings": 4,
+    "expected_runs": 1.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SK Raina": {
+    "innings": 200,
+    "expected_runs": 27.7,
+    "p30": 0.385,
+    "p50": 0.2,
+    "p100": 0.005
+  },
+  "SK Rasheed": {
+    "innings": 5,
+    "expected_runs": 14.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SK Trivedi": {
+    "innings": 14,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SK Warne": {
+    "innings": 27,
+    "expected_runs": 7.3,
+    "p30": 0.037,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SL Malinga": {
+    "innings": 20,
+    "expected_runs": 4.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SM Curran": {
+    "innings": 53,
+    "expected_runs": 18.8,
+    "p30": 0.17,
+    "p50": 0.113,
+    "p100": 0.0
+  },
+  "SM Harwood": {
+    "innings": 2,
+    "expected_runs": 4.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SM Katich": {
+    "innings": 11,
+    "expected_runs": 21.9,
+    "p30": 0.273,
+    "p50": 0.182,
+    "p100": 0.0
+  },
+  "SM Pollock": {
+    "innings": 8,
+    "expected_runs": 18.4,
+    "p30": 0.25,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SMSM Senanayake": {
+    "innings": 4,
+    "expected_runs": 2.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SN Khan": {
+    "innings": 43,
+    "expected_runs": 17.3,
+    "p30": 0.256,
+    "p50": 0.047,
+    "p100": 0.0
+  },
+  "SN Thakur": {
+    "innings": 43,
+    "expected_runs": 8.1,
+    "p30": 0.023,
+    "p50": 0.023,
+    "p100": 0.0
+  },
+  "SO Hetmyer": {
+    "innings": 85,
+    "expected_runs": 18.4,
+    "p30": 0.212,
+    "p50": 0.059,
+    "p100": 0.0
+  },
+  "SP Fleming": {
+    "innings": 10,
+    "expected_runs": 19.6,
+    "p30": 0.3,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SP Goswami": {
+    "innings": 21,
+    "expected_runs": 14.0,
+    "p30": 0.143,
+    "p50": 0.048,
+    "p100": 0.0
+  },
+  "SP Jackson": {
+    "innings": 8,
+    "expected_runs": 7.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SP Narine": {
+    "innings": 122,
+    "expected_runs": 14.9,
+    "p30": 0.156,
+    "p50": 0.066,
+    "p100": 0.008
+  },
+  "SPD Smith": {
+    "innings": 93,
+    "expected_runs": 26.8,
+    "p30": 0.387,
+    "p50": 0.129,
+    "p100": 0.011
+  },
+  "SR Dubey": {
+    "innings": 1,
+    "expected_runs": 4.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SR Tendulkar": {
+    "innings": 78,
+    "expected_runs": 29.9,
+    "p30": 0.474,
+    "p50": 0.179,
+    "p100": 0.013
+  },
+  "SR Watson": {
+    "innings": 141,
+    "expected_runs": 27.5,
+    "p30": 0.369,
+    "p50": 0.177,
+    "p100": 0.028
+  },
+  "SS Cottrell": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SS Iyer": {
+    "innings": 144,
+    "expected_runs": 29.4,
+    "p30": 0.424,
+    "p50": 0.229,
+    "p100": 0.007
+  },
+  "SS Mishra": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SS Prabhudessai": {
+    "innings": 10,
+    "expected_runs": 12.6,
+    "p30": 0.1,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SS Shaikh": {
+    "innings": 1,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SS Tiwary": {
+    "innings": 73,
+    "expected_runs": 20.5,
+    "p30": 0.274,
+    "p50": 0.11,
+    "p100": 0.0
+  },
+  "ST Jayasuriya": {
+    "innings": 30,
+    "expected_runs": 25.6,
+    "p30": 0.333,
+    "p50": 0.167,
+    "p100": 0.033
+  },
+  "STR Binny": {
+    "innings": 66,
+    "expected_runs": 13.3,
+    "p30": 0.152,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SU Parakh": {
+    "innings": 4,
+    "expected_runs": 11.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SV Samson": {
+    "innings": 185,
+    "expected_runs": 28.0,
+    "p30": 0.373,
+    "p50": 0.173,
+    "p100": 0.027
+  },
+  "SW Billings": {
+    "innings": 27,
+    "expected_runs": 18.6,
+    "p30": 0.185,
+    "p50": 0.111,
+    "p100": 0.0
+  },
+  "SW Tait": {
+    "innings": 5,
+    "expected_runs": 4.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "SZ Mulani": {
+    "innings": 1,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sachin Baby": {
+    "innings": 11,
+    "expected_runs": 13.1,
+    "p30": 0.091,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sakib Hussain": {
+    "innings": 1,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Salil Arora": {
+    "innings": 1,
+    "expected_runs": 35.0,
+    "p30": 1.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Salman Butt": {
+    "innings": 7,
+    "expected_runs": 27.6,
+    "p30": 0.286,
+    "p50": 0.143,
+    "p100": 0.0
+  },
+  "Sameer Rizvi": {
+    "innings": 18,
+    "expected_runs": 23.6,
+    "p30": 0.333,
+    "p50": 0.167,
+    "p100": 0.0
+  },
+  "Sandeep Sharma": {
+    "innings": 26,
+    "expected_runs": 2.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sanvir Singh": {
+    "innings": 5,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Saurav Chauhan": {
+    "innings": 3,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sediqullah Atal": {
+    "innings": 1,
+    "expected_runs": 22.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shahbaz Ahmed": {
+    "innings": 40,
+    "expected_runs": 15.1,
+    "p30": 0.15,
+    "p50": 0.025,
+    "p100": 0.0
+  },
+  "Shahid Afridi": {
+    "innings": 9,
+    "expected_runs": 9.0,
+    "p30": 0.111,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shakib Al Hasan": {
+    "innings": 52,
+    "expected_runs": 15.3,
+    "p30": 0.135,
+    "p50": 0.038,
+    "p100": 0.0
+  },
+  "Shashank Singh": {
+    "innings": 42,
+    "expected_runs": 21.5,
+    "p30": 0.286,
+    "p50": 0.143,
+    "p100": 0.0
+  },
+  "Shivam Mavi": {
+    "innings": 11,
+    "expected_runs": 4.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shivam Sharma": {
+    "innings": 2,
+    "expected_runs": 2.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shivam Singh": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shivang Kumar": {
+    "innings": 6,
+    "expected_runs": 8.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shoaib Ahmed": {
+    "innings": 3,
+    "expected_runs": 0.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shoaib Akhtar": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shoaib Malik": {
+    "innings": 5,
+    "expected_runs": 10.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Shubman Gill": {
+    "innings": 130,
+    "expected_runs": 35.4,
+    "p30": 0.523,
+    "p50": 0.285,
+    "p100": 0.038
+  },
+  "Sikandar Raza": {
+    "innings": 9,
+    "expected_runs": 20.2,
+    "p30": 0.222,
+    "p50": 0.111,
+    "p100": 0.0
+  },
+  "Simarjeet Singh": {
+    "innings": 6,
+    "expected_runs": 1.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sohail Tanvir": {
+    "innings": 5,
+    "expected_runs": 7.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sumit Kumar": {
+    "innings": 3,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sunny Gupta": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Sunny Singh": {
+    "innings": 5,
+    "expected_runs": 8.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Suryansh Shedge": {
+    "innings": 10,
+    "expected_runs": 16.5,
+    "p30": 0.2,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "Swapnil Singh": {
+    "innings": 9,
+    "expected_runs": 5.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Banton": {
+    "innings": 2,
+    "expected_runs": 9.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Dahiya": {
+    "innings": 2,
+    "expected_runs": 6.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Henderson": {
+    "innings": 2,
+    "expected_runs": 5.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Kohler-Cadmore": {
+    "innings": 3,
+    "expected_runs": 16.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Kohli": {
+    "innings": 3,
+    "expected_runs": 3.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Natarajan": {
+    "innings": 3,
+    "expected_runs": 1.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Shamsi": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Stubbs": {
+    "innings": 43,
+    "expected_runs": 22.9,
+    "p30": 0.372,
+    "p50": 0.116,
+    "p100": 0.0
+  },
+  "T Taibu": {
+    "innings": 3,
+    "expected_runs": 10.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "T Thushara": {
+    "innings": 4,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TA Boult": {
+    "innings": 26,
+    "expected_runs": 3.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TD Paine": {
+    "innings": 2,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TG Southee": {
+    "innings": 19,
+    "expected_runs": 6.3,
+    "p30": 0.053,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TH David": {
+    "innings": 59,
+    "expected_runs": 19.5,
+    "p30": 0.271,
+    "p50": 0.034,
+    "p100": 0.0
+  },
+  "TK Curran": {
+    "innings": 10,
+    "expected_runs": 12.7,
+    "p30": 0.1,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "TL Seifert": {
+    "innings": 6,
+    "expected_runs": 7.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TL Suman": {
+    "innings": 39,
+    "expected_runs": 17.3,
+    "p30": 0.154,
+    "p50": 0.051,
+    "p100": 0.0
+  },
+  "TM Dilshan": {
+    "innings": 50,
+    "expected_runs": 23.1,
+    "p30": 0.34,
+    "p50": 0.18,
+    "p100": 0.0
+  },
+  "TM Head": {
+    "innings": 52,
+    "expected_runs": 29.9,
+    "p30": 0.423,
+    "p50": 0.212,
+    "p100": 0.019
+  },
+  "TM Srivastava": {
+    "innings": 3,
+    "expected_runs": 2.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TR Birt": {
+    "innings": 5,
+    "expected_runs": 15.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TS Mills": {
+    "innings": 5,
+    "expected_runs": 1.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "TU Deshpande": {
+    "innings": 10,
+    "expected_runs": 5.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Tanush Kotian": {
+    "innings": 1,
+    "expected_runs": 24.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Tilak Varma": {
+    "innings": 65,
+    "expected_runs": 28.6,
+    "p30": 0.446,
+    "p50": 0.169,
+    "p100": 0.015
+  },
+  "U Kaul": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "UA Birla": {
+    "innings": 1,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "UBT Chand": {
+    "innings": 20,
+    "expected_runs": 15.0,
+    "p30": 0.15,
+    "p50": 0.05,
+    "p100": 0.0
+  },
+  "UT Khawaja": {
+    "innings": 6,
+    "expected_runs": 21.2,
+    "p30": 0.333,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "UT Yadav": {
+    "innings": 48,
+    "expected_runs": 4.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Umar Gul": {
+    "innings": 4,
+    "expected_runs": 9.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Umran Malik": {
+    "innings": 5,
+    "expected_runs": 4.6,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Urvil Patel": {
+    "innings": 10,
+    "expected_runs": 19.7,
+    "p30": 0.3,
+    "p50": 0.1,
+    "p100": 0.0
+  },
+  "V Kohli": {
+    "innings": 275,
+    "expected_runs": 34.0,
+    "p30": 0.491,
+    "p50": 0.284,
+    "p100": 0.033
+  },
+  "V Nigam": {
+    "innings": 10,
+    "expected_runs": 15.7,
+    "p30": 0.2,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "V Pratap Singh": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "V Sehwag": {
+    "innings": 104,
+    "expected_runs": 26.2,
+    "p30": 0.337,
+    "p50": 0.173,
+    "p100": 0.019
+  },
+  "V Shankar": {
+    "innings": 63,
+    "expected_runs": 19.6,
+    "p30": 0.175,
+    "p50": 0.111,
+    "p100": 0.0
+  },
+  "V Suryavanshi": {
+    "innings": 23,
+    "expected_runs": 44.7,
+    "p30": 0.696,
+    "p50": 0.348,
+    "p100": 0.087
+  },
+  "V Viyaskanth": {
+    "innings": 1,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VG Arora": {
+    "innings": 11,
+    "expected_runs": 0.9,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VH Zol": {
+    "innings": 2,
+    "expected_runs": 14.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VR Aaron": {
+    "innings": 12,
+    "expected_runs": 4.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VR Iyer": {
+    "innings": 62,
+    "expected_runs": 27.0,
+    "p30": 0.387,
+    "p50": 0.226,
+    "p100": 0.016
+  },
+  "VRV Singh": {
+    "innings": 2,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VS Malik": {
+    "innings": 2,
+    "expected_runs": 3.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VS Yeligati": {
+    "innings": 1,
+    "expected_runs": 2.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "VVS Laxman": {
+    "innings": 20,
+    "expected_runs": 14.1,
+    "p30": 0.2,
+    "p50": 0.05,
+    "p100": 0.0
+  },
+  "VY Mahesh": {
+    "innings": 5,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Vijaykumar Vyshak": {
+    "innings": 6,
+    "expected_runs": 2.7,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Virat Singh": {
+    "innings": 2,
+    "expected_runs": 7.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Vishnu Vinod": {
+    "innings": 7,
+    "expected_runs": 10.1,
+    "p30": 0.143,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Vivrant Sharma": {
+    "innings": 1,
+    "expected_runs": 69.0,
+    "p30": 1.0,
+    "p50": 1.0,
+    "p100": 0.0
+  },
+  "W Jaffer": {
+    "innings": 8,
+    "expected_runs": 16.2,
+    "p30": 0.25,
+    "p50": 0.125,
+    "p100": 0.0
+  },
+  "WA Mota": {
+    "innings": 8,
+    "expected_runs": 7.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "WD Parnell": {
+    "innings": 13,
+    "expected_runs": 5.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "WG Jacks": {
+    "innings": 26,
+    "expected_runs": 23.2,
+    "p30": 0.269,
+    "p50": 0.115,
+    "p100": 0.038
+  },
+  "WP Saha": {
+    "innings": 143,
+    "expected_runs": 20.5,
+    "p30": 0.231,
+    "p50": 0.098,
+    "p100": 0.007
+  },
+  "WPUJC Vaas": {
+    "innings": 11,
+    "expected_runs": 7.4,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Washington Sundar": {
+    "innings": 59,
+    "expected_runs": 15.1,
+    "p30": 0.169,
+    "p50": 0.051,
+    "p100": 0.0
+  },
+  "X Thalaivan Sargunam": {
+    "innings": 1,
+    "expected_runs": 10.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "XC Bartlett": {
+    "innings": 4,
+    "expected_runs": 10.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Y Gnaneswara Rao": {
+    "innings": 1,
+    "expected_runs": 19.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Y Nagar": {
+    "innings": 20,
+    "expected_runs": 14.2,
+    "p30": 0.05,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Y Prithvi Raj": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Y Venugopal Rao": {
+    "innings": 52,
+    "expected_runs": 18.9,
+    "p30": 0.212,
+    "p50": 0.058,
+    "p100": 0.0
+  },
+  "YA Abdulla": {
+    "innings": 1,
+    "expected_runs": 0.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "YBK Jaiswal": {
+    "innings": 82,
+    "expected_runs": 31.6,
+    "p30": 0.463,
+    "p50": 0.244,
+    "p100": 0.024
+  },
+  "YK Pathan": {
+    "innings": 153,
+    "expected_runs": 21.1,
+    "p30": 0.248,
+    "p50": 0.098,
+    "p100": 0.007
+  },
+  "YS Chahal": {
+    "innings": 17,
+    "expected_runs": 2.2,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "YV Dhull": {
+    "innings": 3,
+    "expected_runs": 5.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "YV Takawale": {
+    "innings": 10,
+    "expected_runs": 19.2,
+    "p30": 0.2,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Yash Dayal": {
+    "innings": 4,
+    "expected_runs": 1.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Yashpal Singh": {
+    "innings": 4,
+    "expected_runs": 11.8,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Younis Khan": {
+    "innings": 1,
+    "expected_runs": 3.0,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Yudhvir Singh": {
+    "innings": 4,
+    "expected_runs": 5.5,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  },
+  "Yuvraj Singh": {
+    "innings": 126,
+    "expected_runs": 21.9,
+    "p30": 0.286,
+    "p50": 0.103,
+    "p100": 0.0
+  },
+  "Z Khan": {
+    "innings": 27,
+    "expected_runs": 4.3,
+    "p30": 0.0,
+    "p50": 0.0,
+    "p100": 0.0
+  }
+}
