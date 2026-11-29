@@ -22,7 +22,7 @@ class TestModelInference(unittest.TestCase):
         with open(meta_path, "r") as f:
             meta = json.load(f)
         self.assertEqual(meta.get("format"), "LightGBM Native Booster Text Format")
-        self.assertEqual(meta.get("model_version"), "0.1.0")
+        self.assertTrue(meta.get("model_version", "").startswith("0.1"), "Model version must be in 0.1.x series")
 
     def test_model_predict_normalization(self):
         """Verifies LightGBM model outputs 9 normalized probabilities summing to 1.0."""

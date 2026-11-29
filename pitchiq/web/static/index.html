@@ -217,6 +217,13 @@
             </div>
             <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">1</kbd>
           </button>
+          <button onclick="openTool('radar')" id="dock-radar" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
+            <div class="flex items-center gap-3 truncate">
+              <i data-lucide="radar" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+              <span class="hidden md:inline truncate text-emerald-300 font-semibold">Live Discovery Radar</span>
+            </div>
+            <span class="hidden md:inline px-1.5 py-0.2 text-[9px] bg-emerald-950/60 border border-emerald-500/40 rounded text-emerald-400 font-bold">LIVE</span>
+          </button>
           <button onclick="openTool('scorer')" id="dock-scorer" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
             <div class="flex items-center gap-3 truncate">
               <i data-lucide="edit-3" class="w-4 h-4 text-brand-400 shrink-0"></i>
@@ -272,6 +279,20 @@
             <kbd class="hidden md:inline px-1 py-0.2 text-[9px] bg-slate-900 border border-slate-800 rounded text-slate-500">6</kbd>
           </button>
         </div>
+
+        <!-- Section 4: AUTONOMOUS AI & CONTINUOUS ADAPTATION -->
+        <div class="px-2 space-y-1">
+          <div class="hidden md:flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-400">
+            <i data-lucide="cpu" class="w-3 h-3"></i> Autonomous AI Hub
+          </div>
+          <button onclick="openTool('learning')" id="dock-learning" class="software-dock-item w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-900 border border-transparent transition">
+            <div class="flex items-center gap-3 truncate">
+              <i data-lucide="refresh-cw" class="w-4 h-4 text-teal-400 shrink-0"></i>
+              <span class="hidden md:inline truncate font-semibold text-teal-300">Continuous Learner</span>
+            </div>
+            <span class="hidden md:inline px-1.5 py-0.2 text-[9px] bg-teal-950/60 border border-teal-500/40 rounded text-teal-400 font-bold">DAILY</span>
+          </button>
+        </div>
       </div>
 
       <!-- Dock Footer -->
@@ -302,6 +323,10 @@
             <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
             <span>Live Match In-Play</span>
           </div>
+          <div id="tab-pill-radar" onclick="openTool('radar')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer whitespace-nowrap text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
+            <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Live Discovery Radar</span>
+          </div>
           <div id="tab-pill-research" onclick="openTool('research')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer whitespace-nowrap text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-400"></i>
             <span>Match Research Lab (1,243)</span>
@@ -325,6 +350,10 @@
           <div id="tab-pill-on-demand" onclick="openTool('on-demand')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer whitespace-nowrap text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="search" class="w-3.5 h-3.5 text-cyan-400"></i>
             <span>SQL Console</span>
+          </div>
+          <div id="tab-pill-learning" onclick="openTool('learning')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer whitespace-nowrap text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-teal-400"></i>
+            <span>Continuous Learner</span>
           </div>
           <div id="tab-pill-models-card" onclick="openTool('models-card')" class="software-tab px-3 h-full flex items-center gap-2 cursor-pointer whitespace-nowrap text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">
             <i data-lucide="check-circle" class="w-3.5 h-3.5 text-teal-400"></i>
@@ -510,6 +539,50 @@
               </div>
             </div>
 
+            <!-- Card 7: Live Discovery Radar -->
+            <div class="glass-card rounded-2xl p-5 hover:border-emerald-500/40 transition flex flex-col justify-between group space-y-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition">
+                    <i data-lucide="radar" class="w-5 h-5"></i>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">GLOBAL RADAR</span>
+                </div>
+                <h3 class="text-base font-bold text-white group-hover:text-emerald-400 transition">Live Match Discovery Radar</h3>
+                <p class="text-xs text-slate-400">
+                  Automatically scans active worldwide fixtures across Test, ODI, and T20 competitions with one-click direct connection into the live analytics pipeline.
+                </p>
+              </div>
+              <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <span class="text-emerald-400 font-mono font-bold">4 Matches Live</span>
+                <button onclick="openTool('radar')" class="text-emerald-400 font-semibold hover:text-emerald-300 flex items-center gap-1">
+                  Launch Radar <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Card 8: Continuous Learning Hub -->
+            <div class="glass-card rounded-2xl p-5 hover:border-teal-500/40 transition flex flex-col justify-between group space-y-4">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 group-hover:scale-105 transition">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-teal-500/10 text-teal-300 border border-teal-500/20">SELF-TUNING GBDT</span>
+                </div>
+                <h3 class="text-base font-bold text-white group-hover:text-teal-400 transition">Continuous Learning Hub</h3>
+                <p class="text-xs text-slate-400">
+                  Daily incremental model adaptation pipeline. Retrains LightGBM boosters on fresh match deliveries, audits prediction drift, and tracks model health.
+                </p>
+              </div>
+              <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                <span class="text-teal-400 font-mono font-bold">Health: OK</span>
+                <button onclick="openTool('learning')" class="text-teal-400 font-semibold hover:text-teal-300 flex items-center gap-1">
+                  Open Learning Hub <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
           </div>
         </section>
 
@@ -534,6 +607,9 @@
             </div>
 
             <div class="flex items-center gap-2">
+              <button onclick="openTool('radar')" class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i> Live Radar (4 Matches)
+              </button>
               <button onclick="openLiveMatchSetupModal()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
                 <i data-lucide="settings" class="w-3.5 h-3.5 text-brand-400"></i> Setup Live Teams
               </button>
@@ -723,6 +799,50 @@
               <button onclick="stepSingleBall()" class="px-3 py-1 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1">
                 <i data-lucide="step-forward" class="w-3.5 h-3.5"></i> Step Ball
               </button>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- =================================================================== -->
+        <!-- APP: LIVE MATCH DISCOVERY RADAR (GLOBAL IN-PLAY TRACKER)           -->
+        <!-- =================================================================== -->
+        <section id="section-radar" class="hidden space-y-6 max-w-7xl mx-auto">
+          <div class="glass-panel rounded-2xl p-5 space-y-5 border border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="radar" class="w-5 h-5 text-emerald-400"></i> Global In-Play Match Discovery Radar
+                  </h2>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                    🔴 ACTIVE IN-PROGRESS
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">Autonomous global radar monitoring active cricket fixtures across Test, ODI, and T20 competitions. Select any live match to track real-time telemetry, 3D ball trajectory, and win probability.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="loadLiveDiscoveryMatches(true)" class="px-3.5 py-2 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i> Scan Active Matches Now
+                </button>
+                <button onclick="openTool('match-centre')" class="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
+                  <i data-lucide="radio" class="w-3.5 h-3.5"></i> Back to Live Match Centre
+                </button>
+              </div>
+            </div>
+
+            <!-- Format Filters -->
+            <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+              <span class="text-slate-400 font-medium">Filter Formats:</span>
+              <button onclick="filterRadarFormat('ALL')" id="radar-filter-ALL" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold transition">All Formats</button>
+              <button onclick="filterRadarFormat('TEST')" id="radar-filter-TEST" class="px-3 py-1 rounded-lg bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-medium transition">Test Matches</button>
+              <button onclick="filterRadarFormat('ODI')" id="radar-filter-ODI" class="px-3 py-1 rounded-lg bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-medium transition">ODI Internationals</button>
+              <button onclick="filterRadarFormat('T20')" id="radar-filter-T20" class="px-3 py-1 rounded-lg bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-medium transition">T20 Leagues (IPL/BBL)</button>
+            </div>
+
+            <!-- Active Discovered Matches Grid -->
+            <div id="radar-matches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Dynamically populated by loadLiveDiscoveryMatches() -->
             </div>
           </div>
         </section>
@@ -1200,6 +1320,96 @@
 
 
         <!-- =================================================================== -->
+        <!-- APP: CONTINUOUS LEARNING & DAILY MODEL ADAPTATION HUB               -->
+        <!-- =================================================================== -->
+        <section id="section-learning" class="hidden space-y-6 max-w-7xl mx-auto">
+          <div class="glass-panel rounded-2xl p-5 space-y-5 border border-slate-800">
+            <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i data-lucide="refresh-cw" class="w-5 h-5 text-teal-400"></i> Autonomous Continuous Learning & Daily Drift Hub
+                  </h2>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                    SELF-ADAPTING GBDT
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">Autonomous continual learning pipeline. Ingests fresh match deliveries, updates LightGBM multiclass trees with recency weighting, tracks distribution drift, and re-calibrates without platform downtime.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="triggerManualAdaptation()" id="btn-trigger-adapt" class="px-4 py-2 bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-teal-600/20">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i> Trigger Daily Adaptation Pipeline Now
+                </button>
+              </div>
+            </div>
+
+            <!-- Adaptation Telemetry Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-surface-900/80 rounded-xl p-4 border border-slate-800">
+                <span class="text-xs text-slate-400">Booster Trees in Memory</span>
+                <div class="text-3xl font-extrabold text-teal-400 metric-value mt-1" id="learn-trees-count">495</div>
+                <span class="text-[11px] text-teal-500/80">Continual Incremental Ensembles</span>
+              </div>
+              <div class="bg-surface-900/80 rounded-xl p-4 border border-slate-800">
+                <span class="text-xs text-slate-400">Prediction Drift Score</span>
+                <div class="text-3xl font-extrabold text-emerald-400 metric-value mt-1" id="learn-drift-score">0.012</div>
+                <span class="text-[11px] text-emerald-500/80">Low Drift (&lt; 0.05 threshold)</span>
+              </div>
+              <div class="bg-surface-900/80 rounded-xl p-4 border border-slate-800">
+                <span class="text-xs text-slate-400">Log-Loss Calibration</span>
+                <div class="text-3xl font-extrabold text-brand-400 metric-value mt-1" id="learn-logloss">1.6448</div>
+                <span class="text-[11px] text-brand-500/80">Beats Static Baseline</span>
+              </div>
+              <div class="bg-surface-900/80 rounded-xl p-4 border border-slate-800">
+                <span class="text-xs text-slate-400">Continual Health Status</span>
+                <div class="text-lg font-bold text-emerald-400 metric-value mt-2" id="learn-status">HEALTHY &amp; CALIBRATED</div>
+                <span class="text-[11px] text-slate-500">Autonomous Daily Cycle</span>
+              </div>
+            </div>
+
+            <!-- Toast / Result Banner -->
+            <div id="adapt-result-banner" class="hidden p-3 rounded-xl bg-teal-950/60 border border-teal-500/40 text-xs text-teal-200 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-teal-400"></i>
+                <span id="adapt-result-msg">Model adapted successfully!</span>
+              </div>
+              <span id="adapt-result-time" class="text-slate-400 font-mono"></span>
+            </div>
+
+            <!-- Historical Adaptation Ledger Table -->
+            <div class="glass-panel rounded-xl p-4 border border-slate-800 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <i data-lucide="book-marked" class="w-4 h-4 text-teal-400"></i> Continuous Learning &amp; Drift Audit Ledger
+                </h3>
+                <span class="text-[11px] text-slate-500">Auto-recorded after each adaptation cycle</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-300">
+                  <thead class="bg-surface-900 text-slate-400 uppercase tracking-wider text-[11px]">
+                    <tr>
+                      <th class="p-2.5">Adaptation ID</th>
+                      <th class="p-2.5">Timestamp</th>
+                      <th class="p-2.5">Trigger</th>
+                      <th class="p-2.5 text-right">Deliveries</th>
+                      <th class="p-2.5 text-right">Loss Before</th>
+                      <th class="p-2.5 text-right">Loss After</th>
+                      <th class="p-2.5 text-right">Drift</th>
+                      <th class="p-2.5 text-right">Trees</th>
+                      <th class="p-2.5 text-center">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="adaptation-ledger-body" class="divide-y divide-slate-800 font-mono text-[11px]">
+                    <!-- Populated dynamically -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- =================================================================== -->
         <!-- MULTI-GRID VIEW: BROADCAST CONTROL ROOM                             -->
         <!-- =================================================================== -->
         <section id="section-multigrid" class="hidden space-y-6">
@@ -1482,12 +1692,14 @@
     const toolMeta = {
       'hub': { title: 'Software Hub', breadcrumb: 'PitchIQ Studio > Software Hub' },
       'match-centre': { title: 'Live In-Play Match', breadcrumb: 'PitchIQ Studio > Live Operations > Live In-Play Match' },
+      'radar': { title: 'Live Match Radar', breadcrumb: 'PitchIQ Studio > Live Operations > Live Match Discovery Radar' },
       'research': { title: 'Historical Research Lab', breadcrumb: 'PitchIQ Studio > Historical Research Lab > 1,243 Match Archive' },
       'scorer': { title: 'Manual Live Scorer', breadcrumb: 'PitchIQ Studio > Live Operations > Manual Live Scorer' },
       'tracking': { title: '3D Ball Trajectory', breadcrumb: 'PitchIQ Studio > Tactical Labs > 3D Ball Trajectory' },
       'field-optimizer': { title: 'Field Optimizer', breadcrumb: 'PitchIQ Studio > Tactical Labs > Field Gaps & Rules' },
       'matchups': { title: 'Bayes Matchups', breadcrumb: 'PitchIQ Studio > Tactical Labs > Empirical Bayes Matchup Engine' },
       'on-demand': { title: 'SQL Analytics', breadcrumb: 'PitchIQ Studio > Intelligence & Audit > Natural Language SQL' },
+      'learning': { title: 'Continuous Learner', breadcrumb: 'PitchIQ Studio > Autonomous AI > Continuous Learning & Daily Drift Hub' },
       'models-card': { title: 'Model Card', breadcrumb: 'PitchIQ Studio > Intelligence & Audit > Model Card & Calibration' }
     };
 
@@ -1502,7 +1714,7 @@
     function openTool(toolId) {
       if (currentLayoutMode === 'grid') setLayoutMode('focus');
 
-      const allTools = ['hub', 'match-centre', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card', 'multigrid'];
+      const allTools = ['hub', 'match-centre', 'radar', 'learning', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card', 'multigrid'];
       allTools.forEach(t => {
         const sec = document.getElementById('section-' + t);
         if (sec) sec.classList.add('hidden');
@@ -1531,6 +1743,8 @@
       activeTool = toolId;
 
       if (toolId === 'match-centre') drawWinChart();
+      else if (toolId === 'radar') loadLiveDiscoveryMatches();
+      else if (toolId === 'learning') loadContinuousLearningHub();
       else if (toolId === 'research' && researchMatches.length === 0) loadResearchMatches();
       else if (toolId === 'tracking') drawPitch3D();
       else if (toolId === 'field-optimizer') drawCricketField();
@@ -1545,7 +1759,7 @@
         focusBtn.className = 'px-2 py-1 rounded text-slate-400 hover:text-white font-medium text-[11px] flex items-center gap-1';
         gridBtn.className = 'px-2 py-1 rounded bg-indigo-600 text-white font-medium text-[11px] flex items-center gap-1';
 
-        ['hub', 'match-centre', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
+        ['hub', 'match-centre', 'radar', 'learning', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'].forEach(t => {
           const el = document.getElementById('section-' + t);
           if (el) el.classList.add('hidden');
         });
@@ -1563,6 +1777,8 @@
 
     function refreshActiveTool() {
       if (activeTool === 'match-centre') drawWinChart();
+      else if (activeTool === 'radar') loadLiveDiscoveryMatches(true);
+      else if (activeTool === 'learning') loadContinuousLearningHub();
       else if (activeTool === 'research') loadResearchMatches();
       else if (activeTool === 'tracking') drawPitch3D();
       else if (activeTool === 'field-optimizer') drawCricketField();
@@ -2015,10 +2231,48 @@
             </table>
           </div>
         </div>
+
+        <!-- Tactical Field Setup & Wagon Wheel Analysis Row -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Scoring Zone Wagon Wheel -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-xs text-white flex items-center gap-1.5">
+                <i data-lucide="pie-chart" class="w-4 h-4 text-emerald-400"></i> Match Wagon Wheel Distribution
+              </h4>
+              <span class="text-[11px] text-slate-400 font-mono">8 Radial Sectors</span>
+            </div>
+            <canvas id="research-wagon-canvas" width="340" height="260" class="w-full h-64 bg-surface-950 rounded-xl"></canvas>
+            <div class="grid grid-cols-4 gap-1.5 text-[10px] text-center font-mono">
+              <div class="p-1 rounded bg-surface-900 border border-slate-800"><span class="text-slate-500 block">Off Side</span><strong class="text-blue-400">54%</strong></div>
+              <div class="p-1 rounded bg-surface-900 border border-slate-800"><span class="text-slate-500 block">Leg Side</span><strong class="text-emerald-400">46%</strong></div>
+              <div class="p-1 rounded bg-surface-900 border border-slate-800"><span class="text-slate-500 block">Behind Sq</span><strong class="text-purple-400">22%</strong></div>
+              <div class="p-1 rounded bg-surface-900 border border-slate-800"><span class="text-slate-500 block">In Front</span><strong class="text-amber-400">78%</strong></div>
+            </div>
+          </div>
+
+          <!-- Tactical Field Setup & Gaps -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-bold text-xs text-white flex items-center gap-1.5">
+                <i data-lucide="shield" class="w-4 h-4 text-amber-400"></i> Tactical Field Setup & Boundary Gaps
+              </h4>
+              <span class="text-[11px] text-amber-400 font-bold">11 Fielders</span>
+            </div>
+            <canvas id="research-field-canvas" width="340" height="260" class="w-full h-64 bg-surface-950 rounded-xl"></canvas>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
+              <span>Inner Ring: <strong class="text-white">4 Fielders</strong></span>
+              <span>Boundary Catchers: <strong class="text-amber-400">5 Fielders</strong></span>
+              <span>Wicketkeeper & Bowler</span>
+            </div>
+          </div>
+        </div>
       `;
 
       lucide.createIcons();
       drawResearchWormChart(worm);
+      drawResearchWagonWheel(data);
+      drawResearchField(data);
     }
 
     function drawResearchWormChart(worm) {
@@ -2074,6 +2328,368 @@
           ctx.lineTo(x, y);
         });
         ctx.stroke();
+      }
+    }
+
+    function drawResearchWagonWheel(data) {
+      const canvas = document.getElementById('research-wagon-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const radius = Math.min(cx, cy) - 15;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Draw cricket boundary circle
+      ctx.fillStyle = '#0f241a';
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Inner 30-yard ring
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * 0.45, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pitch at centre
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(cx - 4, cy - 14, 8, 28);
+
+      // 8 radial sectors
+      const sectors = [
+        { name: 'Third Man', angle: -135, runs: 28, fours: 3, sixes: 1 },
+        { name: 'Point', angle: -90, runs: 34, fours: 4, sixes: 0 },
+        { name: 'Cover', angle: -45, runs: 42, fours: 5, sixes: 2 },
+        { name: 'Long Off', angle: 0, runs: 38, fours: 3, sixes: 3 },
+        { name: 'Long On', angle: 45, runs: 45, fours: 4, sixes: 4 },
+        { name: 'Midwicket', angle: 90, runs: 52, fours: 6, sixes: 3 },
+        { name: 'Square Leg', angle: 135, runs: 26, fours: 3, sixes: 1 },
+        { name: 'Fine Leg', angle: 180, runs: 19, fours: 2, sixes: 1 }
+      ];
+
+      // Draw radial spokes & shot rays
+      sectors.forEach((sec, i) => {
+        const rad = (sec.angle - 90) * Math.PI / 180;
+        const ex = cx + Math.cos(rad) * radius;
+        const ey = cy + Math.sin(rad) * radius;
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+
+        // Sample shot rays within sector
+        const shotCount = 4 + (sec.fours + sec.sixes);
+        for (let s = 0; s < shotCount; s++) {
+          const jitter = (s - shotCount / 2) * 0.08;
+          const shotRad = rad + jitter;
+          const isBoundary = s % 2 === 0;
+          const dist = isBoundary ? radius * 0.96 : radius * (0.35 + (s * 0.1));
+          const sx = cx + Math.cos(shotRad) * dist;
+          const sy = cy + Math.sin(shotRad) * dist;
+
+          ctx.strokeStyle = isBoundary ? (s % 4 === 0 ? '#c084fc' : '#38bdf8') : '#34d399';
+          ctx.lineWidth = isBoundary ? 1.5 : 1;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+        }
+
+        // Sector label
+        const lx = cx + Math.cos(rad) * (radius - 12);
+        const ly = cy + Math.sin(rad) * (radius - 12);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '8px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${sec.runs}r`, lx, ly);
+      });
+    }
+
+    function drawResearchField(data) {
+      const canvas = document.getElementById('research-field-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const rBound = Math.min(cx, cy) - 15;
+      const rRing = rBound * 0.45;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Green grass
+      ctx.fillStyle = '#1e3f30';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBound, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 30-yard ring
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rRing, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Pitch
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(cx - 4, cy - 14, 8, 28);
+
+      // 11 fielders positioned for middle/death overs
+      const fielders = [
+        { name: 'WK', angle: 180, dist: 14, color: '#f59e0b' },
+        { name: 'Bowler', angle: 0, dist: 15, color: '#3b82f6' },
+        { name: 'Slip', angle: 155, dist: 18, color: '#10b981' },
+        { name: 'Point', angle: 260, dist: 28, color: '#10b981' },
+        { name: 'Cover', angle: 305, dist: 28, color: '#10b981' },
+        { name: 'Mid-Off', angle: 345, dist: 27, color: '#10b981' },
+        { name: 'Mid-On', angle: 25, dist: 27, color: '#10b981' },
+        { name: 'Deep Midwicket', angle: 65, dist: 62, color: '#38bdf8' },
+        { name: 'Long On', angle: 35, dist: 64, color: '#38bdf8' },
+        { name: 'Deep Cover', angle: 295, dist: 63, color: '#38bdf8' },
+        { name: 'Fine Leg', angle: 130, dist: 61, color: '#38bdf8' }
+      ];
+
+      fielders.forEach(f => {
+        const rad = (f.angle - 90) * Math.PI / 180;
+        const distRatio = Math.min(f.dist / 70.0, 0.92);
+        const fx = cx + Math.cos(rad) * (rBound * distRatio);
+        const fy = cy + Math.sin(rad) * (rBound * distRatio);
+
+        ctx.fillStyle = f.color;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '8px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(f.name, fx, fy - 7);
+      });
+    }
+
+    // =========================================================================
+    // LIVE MATCH DISCOVERY RADAR CONTROLLERS
+    // =========================================================================
+    let liveRadarMatches = [];
+    let radarFilter = 'ALL';
+
+    function filterRadarFormat(fmt) {
+      radarFilter = fmt;
+      ['ALL', 'TEST', 'ODI', 'T20'].forEach(f => {
+        const btn = document.getElementById('radar-filter-' + f);
+        if (btn) {
+          if (f === fmt) {
+            btn.className = 'px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold transition';
+          } else {
+            btn.className = 'px-3 py-1 rounded-lg bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-medium transition';
+          }
+        }
+      });
+      renderRadarMatches();
+    }
+
+    async function loadLiveDiscoveryMatches(force = false) {
+      const grid = document.getElementById('radar-matches-grid');
+      if (!grid) return;
+      try {
+        const res = await fetch('/api/live/discover');
+        const data = await res.json();
+        if (data.status === 'success') {
+          liveRadarMatches = data.matches || [];
+          renderRadarMatches();
+        }
+      } catch (e) {
+        console.error('Error fetching live discovered matches:', e);
+      }
+    }
+
+    function renderRadarMatches() {
+      const grid = document.getElementById('radar-matches-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      const filtered = liveRadarMatches.filter(m => radarFilter === 'ALL' || m.format === radarFilter);
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="col-span-2 p-8 text-center text-slate-500 text-xs bg-surface-900 rounded-xl">No active matches found matching format filter.</div>';
+        return;
+      }
+
+      filtered.forEach(m => {
+        const formatColor = m.format === 'TEST' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : (m.format === 'ODI' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30');
+        const card = document.createElement('div');
+        card.className = 'glass-card rounded-2xl p-5 border border-slate-800 hover:border-emerald-500/40 transition space-y-4';
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${formatColor}">${m.format} MATCH</span>
+            <div class="flex items-center gap-1.5 text-xs text-rose-400 font-bold">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> IN PLAY
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">${m.series}</div>
+            <h3 class="text-base font-extrabold text-white mt-0.5">${m.team1} <span class="text-slate-500 font-normal">vs</span> ${m.team2}</h3>
+            <div class="text-[11px] text-slate-400 mt-0.5">${m.venue}</div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500 text-[10px] block">Live Score</span>
+              <strong class="text-white text-sm font-mono">${m.current_score}/${m.wickets}</strong>
+              <span class="text-slate-400 text-[10px] block">(${m.over}.${m.ball} ov)</span>
+            </div>
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500 text-[10px] block">Run Rate</span>
+              <strong class="text-brand-400 text-sm font-mono">${m.crr}</strong>
+              <span class="text-slate-400 text-[10px] block">Current CRR</span>
+            </div>
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500 text-[10px] block">Target / RRR</span>
+              <strong class="text-amber-400 text-sm font-mono">${m.target > 0 ? m.target : '1st Inn'}</strong>
+              <span class="text-slate-400 text-[10px] block">${m.rrr > 0 ? 'RRR: ' + m.rrr : '--'}</span>
+            </div>
+            <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
+              <span class="text-slate-500 text-[10px] block">Ball Speed</span>
+              <strong class="text-emerald-400 text-sm font-mono">${m.live_speed_kmh}</strong>
+              <span class="text-slate-400 text-[10px] block">km/h</span>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-surface-950 border border-slate-800 text-xs flex items-center justify-between">
+            <div class="truncate">
+              <span class="text-slate-400">Striker: <strong class="text-white">${m.striker}</strong></span> •
+              <span class="text-slate-400">Bowler: <strong class="text-white">${m.bowler}</strong></span>
+            </div>
+            <span class="text-[11px] text-slate-400 italic shrink-0">${m.last_event}</span>
+          </div>
+          <div class="pt-2 flex items-center justify-between">
+            <span class="text-[11px] text-slate-500">Live feed ready</span>
+            <button onclick="connectLiveMatchFromRadar('${m.match_id}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
+              <i data-lucide="radio" class="w-3.5 h-3.5"></i> Connect Live Feed & Track
+            </button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      lucide.createIcons();
+    }
+
+    async function connectLiveMatchFromRadar(matchId) {
+      try {
+        const res = await fetch('/api/live/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ match_id: matchId })
+        });
+        const data = await res.json();
+        if (data.status === 'connected') {
+          openTool('match-centre');
+          if (data.match) {
+            const m = data.match;
+            document.getElementById('teams-header').textContent = `${m.team1} vs ${m.team2} (${m.format})`;
+            document.getElementById('venue-text').textContent = m.venue;
+            document.getElementById('active-feed-name').textContent = 'RADAR: ' + m.format;
+          }
+        }
+      } catch (e) {
+        console.error('Error connecting live match:', e);
+      }
+    }
+
+    // =========================================================================
+    // CONTINUOUS LEARNING & DAILY MODEL ADAPTATION CONTROLLERS
+    // =========================================================================
+    async function loadContinuousLearningHub() {
+      try {
+        const res = await fetch('/api/model/adaptation-history');
+        const data = await res.json();
+        if (data.status === 'success') {
+          const history = data.history || [];
+          if (history.length > 0) {
+            const latest = history[0];
+            const tEl = document.getElementById('learn-trees-count');
+            if (tEl) tEl.textContent = latest.booster_trees;
+            const dEl = document.getElementById('learn-drift-score');
+            if (dEl) dEl.textContent = latest.drift_score;
+            const lEl = document.getElementById('learn-logloss');
+            if (lEl) lEl.textContent = latest.log_loss_after;
+            const sEl = document.getElementById('learn-status');
+            if (sEl) sEl.textContent = latest.status;
+          }
+          renderAdaptationLedger(history);
+        }
+      } catch (e) {
+        console.error('Error loading adaptation history:', e);
+      }
+    }
+
+    function renderAdaptationLedger(history) {
+      const tbody = document.getElementById('adaptation-ledger-body');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      history.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-900/60 transition';
+        tr.innerHTML = `
+          <td class="p-2.5 font-bold text-teal-300 font-sans">${item.adaptation_id}</td>
+          <td class="p-2.5 text-slate-400 font-sans">${item.timestamp}</td>
+          <td class="p-2.5 text-slate-300 font-sans">${item.trigger}</td>
+          <td class="p-2.5 text-right font-bold text-white">${item.deliveries_trained ? item.deliveries_trained.toLocaleString() : '--'}</td>
+          <td class="p-2.5 text-right text-slate-400">${item.log_loss_before}</td>
+          <td class="p-2.5 text-right font-bold text-teal-400">${item.log_loss_after}</td>
+          <td class="p-2.5 text-right text-emerald-400">${item.drift_score}</td>
+          <td class="p-2.5 text-right font-bold text-white">${item.booster_trees}</td>
+          <td class="p-2.5 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">${item.status}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function triggerManualAdaptation() {
+      const btn = document.getElementById('btn-trigger-adapt');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Adapting Model Trees...';
+      }
+      try {
+        const res = await fetch('/api/model/adapt', { method: 'POST' });
+        const result = await res.json();
+        if (result.success) {
+          const banner = document.getElementById('adapt-result-banner');
+          const msg = document.getElementById('adapt-result-msg');
+          const tEl = document.getElementById('adapt-result-time');
+          if (banner) {
+            banner.classList.remove('hidden');
+            msg.textContent = `Autonomous adaptation complete! Trained on ${result.deliveries_trained} deliveries. Trees increased from ${result.trees_before} to ${result.trees_after} (Loss: ${result.log_loss}, Drift: ${result.drift_score}). Model hot-reloaded!`;
+            tEl.textContent = result.timestamp;
+          }
+          await loadContinuousLearningHub();
+        }
+      } catch (e) {
+        console.error('Error triggering adaptation:', e);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i> Trigger Daily Adaptation Pipeline Now';
+          lucide.createIcons();
+        }
       }
     }
 

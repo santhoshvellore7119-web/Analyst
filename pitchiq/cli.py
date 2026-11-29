@@ -70,6 +70,22 @@ def cmd_test(args):
     result = runner.run(suite)
     sys.exit(0 if result.wasSuccessful() else 1)
 
+def cmd_adapt(args):
+    """Executes autonomous incremental daily adaptation pipeline."""
+    print("Starting PitchIQ autonomous daily model adaptation pipeline...")
+    from pitchiq.models.continuous_learner import continuous_learner
+    res = continuous_learner.run_daily_adaptation()
+    if res.get("success"):
+        print(f"  [OK] Model successfully adapted in {res['elapsed_seconds']}s")
+        print(f"  [OK] Deliveries Ingested: {res['deliveries_trained']:,}")
+        print(f"  [OK] Booster Trees:       {res['trees_before']} -> {res['trees_after']}")
+        print(f"  [OK] Multi-Log-Loss:      {res['log_loss']}")
+        print(f"  [OK] Prediction Drift:    {res['drift_score']}")
+        print(f"  [OK] Health Status:       {res['status']}")
+    else:
+        print(f"  [FAILED] Adaptation failed: {res.get('message')}")
+        sys.exit(1)
+
 def main():
     parser = argparse.ArgumentParser(
         prog="pitchiq",
@@ -98,6 +114,9 @@ def main():
     # test command
     test_parser = subparsers.add_parser("test", help="Run automated test suite")
 
+    # adapt command
+    adapt_parser = subparsers.add_parser("adapt", help="Run autonomous daily incremental model adaptation")
+
     args = parser.parse_args()
 
     if args.command is None or args.command == "run":
@@ -115,6 +134,8 @@ def main():
         cmd_score(args)
     elif args.command == "test":
         cmd_test(args)
+    elif args.command == "adapt":
+        cmd_adapt(args)
 
 if __name__ == "__main__":
     main()

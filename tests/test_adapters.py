@@ -47,5 +47,28 @@ class TestFeedAdapters(unittest.TestCase):
         self.assertTrue(ok_valid)
         asyncio.run(valid_adapter.close())
 
+    def test_live_match_scanner_discovery(self):
+        """Tests that LiveMatchScanner discovers active global matches across Test, ODI, T20."""
+        from pitchiq.engine.live_discovery import live_scanner
+        matches = live_scanner.scan_active_matches(force_refresh=True)
+        self.assertGreaterEqual(len(matches), 3)
+        formats = {m["format"] for m in matches}
+        self.assertIn("TEST", formats)
+        self.assertIn("ODI", formats)
+        self.assertIn("T20", formats)
+        for m in matches:
+            self.assertIn("live_speed_kmh", m)
+            self.assertGreater(m["live_speed_kmh"], 100.0)
+
+    def test_continuous_learner_ledger(self):
+        """Tests that ContinuousLearner ledger records adaptation entries and reports healthy status."""
+        from pitchiq.models.continuous_learner import continuous_learner
+        history = continuous_learner.get_adaptation_history()
+        self.assertIsInstance(history, list)
+        self.assertGreater(len(history), 0)
+        latest = history[0]
+        self.assertIn("status", latest)
+        self.assertEqual(latest["status"], "HEALTHY & CALIBRATED")
+
 if __name__ == "__main__":
     unittest.main()

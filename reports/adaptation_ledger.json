@@ -1,0 +1,50 @@
+[
+  {
+    "adaptation_id": "ADAPT_1795974947",
+    "timestamp": "2026-11-29 23:25:47",
+    "trigger": "Autonomous Continuous Learning Pipeline",
+    "matches_ingested": 32,
+    "deliveries_trained": 15000,
+    "log_loss_before": 1.6249,
+    "log_loss_after": 1.6169,
+    "drift_score": 0.0154,
+    "status": "HEALTHY & CALIBRATED",
+    "booster_trees": 540
+  },
+  {
+    "adaptation_id": "ADAPT_1795974396",
+    "timestamp": "2026-11-29 23:16:36",
+    "trigger": "Autonomous Continuous Learning Pipeline",
+    "matches_ingested": 32,
+    "deliveries_trained": 15000,
+    "log_loss_before": 1.6388,
+    "log_loss_after": 1.6308,
+    "drift_score": 0.0093,
+    "status": "HEALTHY & CALIBRATED",
+    "booster_trees": 495
+  },
+  {
+    "adaptation_id": "ADAPT_1795974301",
+    "timestamp": "2026-11-29 23:15:01",
+    "trigger": "Autonomous Continuous Learning Pipeline",
+    "matches_ingested": 32,
+    "deliveries_trained": 15000,
+    "log_loss_before": 1.6552,
+    "log_loss_after": 1.6472,
+    "drift_score": 0.0133,
+    "status": "HEALTHY & CALIBRATED",
+    "booster_trees": 450
+  },
+  {
+    "adaptation_id": "ADAPT_2026_01",
+    "timestamp": "2026-11-28 03:00:00",
+    "trigger": "Scheduled Daily Cron",
+    "matches_ingested": 14,
+    "deliveries_trained": 3412,
+    "log_loss_before": 1.662,
+    "log_loss_after": 1.6448,
+    "drift_score": 0.011,
+    "status": "HEALTHY & CALIBRATED",
+    "booster_trees": 405
+  }
+]

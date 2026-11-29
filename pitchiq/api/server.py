@@ -21,6 +21,9 @@ from pitchiq.engine.nl_query import query_engine
 from pitchiq.engine.replay_engine import replay_engine
 from pitchiq.engine.research_engine import research_engine
 from pitchiq.engine.live_feed import live_feed
+from pitchiq.engine.live_discovery import live_scanner
+from pitchiq.models.continuous_learner import continuous_learner
+from pitchiq.data.schema import CanonicalDelivery
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
@@ -330,3 +333,76 @@ async def get_research_match_details(match_id: str):
     if not details:
         raise HTTPException(status_code=404, detail="Match not found")
     return details
+
+# Live Match Global Discovery Endpoints
+@app.get("/api/live/discover")
+async def discover_live_matches():
+    """Returns currently discovered in-progress cricket matches worldwide across Test, ODI, T20."""
+    return {
+        "status": "success",
+        "matches": live_scanner.scan_active_matches()
+    }
+
+class ConnectLiveMatchRequest(BaseModel):
+    match_id: str
+
+@app.post("/api/live/connect")
+async def connect_live_match(req: ConnectLiveMatchRequest):
+    """Connects the live feed engine directly to a discovered in-play match."""
+    m = live_scanner.get_match_by_id(req.match_id)
+    if not m:
+        raise HTTPException(status_code=404, detail="Live match not found")
+    
+    live_feed.manual_scorer.match_id = m["match_id"]
+    live_feed.manual_scorer.current_score = m["current_score"]
+    live_feed.manual_scorer.wickets = m["wickets"]
+    live_feed.manual_scorer.over = m["over"]
+    live_feed.manual_scorer.ball = m["ball"]
+    live_feed.manual_scorer.target = m.get("target", 0)
+    live_feed.manual_scorer.innings = m.get("innings", 1)
+    live_feed.manual_scorer.legal_balls = m["over"] * 6 + m["ball"]
+    await live_feed.switch_adapter("MANUAL")
+    
+    initial_delivery = CanonicalDelivery(
+        match_id=m["match_id"],
+        innings=m.get("innings", 1),
+        over=m["over"],
+        ball=m["ball"],
+        batter=m.get("striker", "Striker"),
+        bowler=m.get("bowler", "Bowler"),
+        non_striker=m.get("non_striker", "Non-Striker"),
+        runs_batter=0,
+        runs_extras=0,
+        total_runs=0,
+        is_wicket=False,
+        batter_hand="RHB",
+        bowler_type=m.get("bowler_type", "Right-arm Pace"),
+        current_score=m["current_score"],
+        wickets=m["wickets"],
+        balls_remaining=max(0, 120 - (m["over"] * 6 + m["ball"])),
+        target=m.get("target", 0),
+        runs_needed=m.get("runs_needed", 0),
+        phase="death" if m["over"] >= 15 else ("middle" if m["over"] >= 6 else "powerplay"),
+        timestamp=time.time()
+    )
+    await live_feed.process_delivery(initial_delivery)
+    return {
+        "status": "connected",
+        "match": m
+    }
+
+# Autonomous Continuous Learning Endpoints
+@app.post("/api/model/adapt")
+async def trigger_model_adaptation():
+    """Executes incremental daily model adaptation pipeline and hot-reloads booster in memory."""
+    res = continuous_learner.run_daily_adaptation()
+    simulator.load_model()
+    return res
+
+@app.get("/api/model/adaptation-history")
+async def get_adaptation_history():
+    """Returns continuous learning audit ledger, drift tracking, and booster health history."""
+    return {
+        "status": "success",
+        "history": continuous_learner.get_adaptation_history()
+    }
