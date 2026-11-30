@@ -11,6 +11,7 @@ from typing import Dict, Any, List, Optional, Set
 from fastapi import WebSocket
 
 from pitchiq.data.schema import CanonicalDelivery
+from pitchiq.data.database import db_manager
 from pitchiq.engine.adapters import FeedAdapter, ReplayAdapter, ManualScorerAdapter, HttpPollAdapter
 from pitchiq.engine.simulator import simulator
 from pitchiq.engine.ball_tracking import ball_tracker
@@ -148,6 +149,12 @@ class LiveFeedManager:
 
         self.event_counter += 1
         self.last_delivery = deliv_dict
+
+        # Persist delivery into DuckDB repository with deduplication
+        try:
+            db_manager.insert_delivery(delivery)
+        except Exception as e:
+            print(f"Warning: DuckDB delivery insert failed: {e}")
 
         ai_commentary = ai_copilot.generate_ball_commentary(deliv_dict, sim_res)
         ai_advice = ai_copilot.get_tactical_copilot_advice(deliv_dict)

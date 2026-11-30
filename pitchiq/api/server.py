@@ -22,6 +22,7 @@ from pitchiq.engine.replay_engine import replay_engine
 from pitchiq.engine.research_engine import research_engine
 from pitchiq.engine.live_feed import live_feed
 from pitchiq.engine.live_discovery import live_scanner
+from pitchiq.engine.adapters import adapter_registry, ReplayAdapter, ManualScorerAdapter
 from pitchiq.models.continuous_learner import continuous_learner
 from pitchiq.data.schema import CanonicalDelivery
 from pitchiq.engine.ai_copilot import ai_copilot
@@ -196,6 +197,28 @@ async def switch_adapter_endpoint(req: AdapterSwitchRequest):
         url=req.url
     )
     return {"success": True, "active_adapter": live_feed.adapter_type}
+
+@app.get("/api/providers/status")
+async def get_providers_status():
+    """Returns connectivity and health status for all registered feed providers."""
+    return {
+        "providers": adapter_registry.get_status_report(),
+        "active_adapter": live_feed.adapter_type
+    }
+
+@app.get("/api/live/matches")
+async def get_live_matches(force_refresh: bool = False):
+    """Discovers in-progress live cricket matches across T20, ODI, and Test."""
+    fixtures = live_scanner.scan_active_matches(force_refresh=force_refresh)
+    return {
+        "active_count": len(fixtures),
+        "matches": fixtures
+    }
+
+@app.get("/api/live/state")
+async def get_live_state():
+    """Returns current live match state snapshot."""
+    return live_feed.get_current_snapshot()
 
 @app.get("/api/matches")
 async def list_matches(limit: int = 25):

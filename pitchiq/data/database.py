@@ -329,5 +329,130 @@ class DatabaseManager:
         finally:
             con.close()
 
+    def insert_delivery(self, delivery: Any) -> bool:
+        """Persists a canonical delivery into DuckDB idempotently."""
+        con = self.get_write_connection()
+        try:
+            # Map outcome_class (0=dot, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=wicket, 8=extra)
+            is_wicket = getattr(delivery, "is_wicket", False)
+            extra_type = getattr(delivery, "extra_type", "") or ""
+            runs_batter = getattr(delivery, "runs_batter", 0)
+
+            if is_wicket:
+                outcome_class = 7
+            elif "wide" in extra_type.lower() or "noball" in extra_type.lower():
+                outcome_class = 8
+            elif runs_batter in [0, 1, 2, 3, 4, 5, 6]:
+                outcome_class = runs_batter
+            else:
+                outcome_class = 0
+
+            con.execute("""
+                INSERT OR REPLACE INTO deliveries (
+                    event_id, match_id, provider, provider_event_id, format,
+                    innings, over, ball, ball_seq, phase,
+                    batting_team, bowling_team, batter, bowler, non_striker,
+                    batter_hand, bowler_type, current_score, wickets,
+                    balls_remaining, crr, target, runs_needed, rrr,
+                    batter_runs, extra_runs, total_runs, extra_type,
+                    is_wicket, wicket_kind, dismissed_player,
+                    speed_kmh, shot_type, shot_zone, pitch_line, pitch_length,
+                    commentary, outcome_class, timestamp
+                ) VALUES (
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?,
+                    ?, ?, ?,
+                    ?, ?, ?, ?, ?,
+                    ?, ?, ?
+                );
+            """, [
+                getattr(delivery, "event_id", None) or f"{delivery.match_id}_{delivery.innings}_{delivery.over}_{delivery.ball}",
+                delivery.match_id,
+                getattr(delivery, "provider", "MANUAL"),
+                getattr(delivery, "provider_event_id", None),
+                getattr(delivery, "format", "T20"),
+                delivery.innings,
+                delivery.over,
+                delivery.ball,
+                getattr(delivery, "ball_seq", 0),
+                getattr(delivery, "phase", "middle") or "middle",
+                "Team 1",
+                "Team 2",
+                delivery.batter,
+                delivery.bowler,
+                getattr(delivery, "non_striker", "Non-Striker"),
+                getattr(delivery, "batter_hand", "RHB"),
+                getattr(delivery, "bowler_type", "Right-arm Pace"),
+                getattr(delivery, "current_score", 0),
+                getattr(delivery, "wickets", 0),
+                getattr(delivery, "balls_remaining", 120),
+                getattr(delivery, "crr", 0.0),
+                getattr(delivery, "target", 0),
+                getattr(delivery, "runs_needed", 0),
+                getattr(delivery, "rrr", 0.0),
+                runs_batter,
+                getattr(delivery, "runs_extras", 0),
+                getattr(delivery, "total_runs", runs_batter),
+                extra_type,
+                1 if is_wicket else 0,
+                getattr(delivery, "wicket_kind", "") or "",
+                getattr(delivery, "dismissed_player", "") or "",
+                getattr(delivery, "speed_kmh", None),
+                getattr(delivery, "shot_type", None),
+                getattr(delivery, "shot_zone", None),
+                getattr(delivery, "pitch_line", None),
+                getattr(delivery, "pitch_length", None),
+                getattr(delivery, "commentary", None),
+                outcome_class,
+                getattr(delivery, "timestamp", 0.0)
+            ])
+            return True
+        except Exception as e:
+            print(f"DuckDB insert_delivery error: {e}")
+            return False
+        finally:
+            con.close()
+
+    def upsert_match(self, match: Any) -> bool:
+        """Inserts or updates match metadata in DuckDB."""
+        con = self.get_write_connection()
+        try:
+            con.execute("""
+                INSERT OR REPLACE INTO matches (
+                    match_id, provider, provider_match_id, format,
+                    competition, series_name, season, date,
+                    venue, city, team1, team2, toss_winner, toss_decision,
+                    winner, match_status, target_score
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """, [
+                match.match_id,
+                getattr(match, "provider", "MANUAL"),
+                getattr(match, "provider_match_id", None),
+                getattr(match, "format", "T20"),
+                getattr(match, "competition", "Cricket Match"),
+                getattr(match, "series_name", None),
+                getattr(match, "season", 2024),
+                getattr(match, "date", "2024-05-01"),
+                getattr(match, "venue", "Stadium"),
+                getattr(match, "city", None),
+                getattr(match, "team1", "Team 1"),
+                getattr(match, "team2", "Team 2"),
+                getattr(match, "toss_winner", ""),
+                getattr(match, "toss_decision", "bat"),
+                getattr(match, "winner", ""),
+                getattr(match, "match_status", "LIVE"),
+                getattr(match, "target_score", 0) or 0
+            ])
+            return True
+        except Exception as e:
+            print(f"DuckDB upsert_match error: {e}")
+            return False
+        finally:
+            con.close()
+
 
 db_manager = DatabaseManager()

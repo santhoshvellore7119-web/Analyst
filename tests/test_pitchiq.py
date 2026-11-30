@@ -147,5 +147,20 @@ class TestPitchIQPlatform(unittest.TestCase):
         self.assertEqual(r_matchup.status_code, 200)
         self.assertTrue(r_matchup.json().get("found"))
 
+        # Live discovery endpoint
+        r_live = self.client.get("/api/live/matches")
+        self.assertEqual(r_live.status_code, 200)
+        self.assertIn("active_count", r_live.json())
+
+        # Providers status endpoint
+        r_prov = self.client.get("/api/providers/status")
+        self.assertEqual(r_prov.status_code, 200)
+        self.assertIn("providers", r_prov.json())
+
+        # Live match state snapshot
+        r_state = self.client.get("/api/live/state")
+        self.assertEqual(r_state.status_code, 200)
+        self.assertIn("adapter_type", r_state.json())
+
 if __name__ == "__main__":
     unittest.main()
