@@ -94,6 +94,20 @@ class MatchupRequest(BaseModel):
     batter: str
     bowler: str
 
+class TopScorerRequest(BaseModel):
+    batters: List[Dict[str, Any]]
+    format: str = "T20"
+    venue: str = "Wankhede Stadium"
+    n_sims: int = 5000
+
+class TestPredictRequest(BaseModel):
+    day: int = 1
+    session: int = 1
+    innings: int = 1
+    current_score: int = 100
+    wickets: int = 2
+    target: int = 0
+
 class PredictBallRequest(BaseModel):
     innings: int = 1
     over: int = 0
@@ -234,6 +248,36 @@ async def predict_ball(req: PredictBallRequest):
         "probabilities": {label: round(float(p), 4) for label, p in zip(labels, probs)},
         "simulation": sim_res
     }
+
+@app.post("/api/predict/top-scorer")
+async def predict_top_scorer(req: TopScorerRequest):
+    """Predicts batter run distributions, P(top scorer), P(50+), and expected runs."""
+    predictions = simulator.predict_top_scorer(
+        batters=req.batters,
+        format=req.format,
+        venue=req.venue,
+        n_sims=req.n_sims
+    )
+    return {
+        "format": req.format,
+        "venue": req.venue,
+        "simulations": req.n_sims,
+        "predictions": predictions
+    }
+
+@app.post("/api/predict/test-match")
+async def predict_test_match(req: TestPredictRequest):
+    """Simulates Test match session dynamics and estimates Win/Draw/Loss probabilities."""
+    return simulator.simulate_test_match(req.model_dump())
+
+@app.get("/api/models/card")
+async def get_model_card():
+    """Returns official model card with calibration metrics and architecture specs."""
+    card_path = os.path.join(SAVED_DIR, "model_card.json")
+    if os.path.exists(card_path):
+        with open(card_path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return {"message": "Model card not found."}
 
 # Standard Analytical Query Endpoints
 @app.post("/api/query/nl")

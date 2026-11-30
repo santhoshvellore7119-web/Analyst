@@ -168,5 +168,131 @@ class PitchIQSimulator:
             "simulations": n_sims
         }
 
+    def simulate_test_match(self, state: dict, n_sims: int = 3000) -> dict:
+        """
+        Multi-day session-state simulation for Test cricket.
+        Estimates Win, Draw, and Loss probabilities and projected innings total.
+        """
+        day = state.get("day", 1)
+        session = state.get("session", 1)
+        innings = state.get("innings", 1)
+        current_score = state.get("current_score", 0)
+        wickets = state.get("wickets", 0)
+        target = state.get("target", 0)
+
+        # Remaining overs in match (approx 90 overs/day, 30 overs/session)
+        sessions_left = max(1, (5 - day) * 3 + (4 - session))
+        overs_left = sessions_left * 30
+        balls_left = overs_left * 6
+
+        # Average test run rate per ball: ~0.53 (3.2 runs per over)
+        # Average wicket probability per ball: ~0.031 (approx 32 balls per wicket)
+        remaining_wickets = max(1, 10 - wickets)
+
+        # Vectorized simulation
+        sim_wickets_left = np.random.geometric(p=0.031, size=(n_sims, remaining_wickets))
+        balls_to_all_out = np.sum(sim_wickets_left, axis=1)
+
+        sim_balls_batted = np.minimum(balls_left, balls_to_all_out)
+        runs_per_ball = np.random.normal(loc=0.53, scale=0.15, size=n_sims)
+        runs_per_ball = np.clip(runs_per_ball, 0.25, 0.95)
+
+        added_runs = np.round(sim_balls_batted * runs_per_ball).astype(int)
+        projected_totals = current_score + added_runs
+
+        if innings == 4 and target > 0:
+            p_win = float(np.mean(projected_totals >= target))
+            all_out = balls_to_all_out < balls_left
+            p_loss = float(np.mean((projected_totals < target) & all_out))
+            p_draw = max(0.0, 1.0 - p_win - p_loss)
+        else:
+            p_draw = min(0.65, max(0.05, (sessions_left / 15.0) * 0.45))
+            rem = 1.0 - p_draw
+            p_win = round(rem * 0.55, 3)
+            p_loss = round(rem * 0.45, 3)
+            p_draw = round(p_draw, 3)
+
+        return {
+            "format": "TEST",
+            "day": day,
+            "session": session,
+            "projected_innings_score": int(np.median(projected_totals)),
+            "win_probability": round(p_win, 3),
+            "draw_probability": round(p_draw, 3),
+            "loss_probability": round(p_loss, 3),
+            "p10": int(np.percentile(projected_totals, 10)),
+            "p50": int(np.median(projected_totals)),
+            "p90": int(np.percentile(projected_totals, 90)),
+            "simulations": n_sims
+        }
+
+    def predict_top_scorer(
+        self,
+        batters: list,
+        format: str = "T20",
+        venue: str = "Wankhede Stadium",
+        n_sims: int = 5000
+    ) -> list:
+        """
+        Simulates individual batter run distributions to calculate top-scorer probability,
+        P(50+), P(100+), and expected scores.
+        """
+        if not batters:
+            return []
+
+        sim_scores_matrix = []
+        batter_names = []
+
+        for idx, b in enumerate(batters):
+            name = b.get("name", f"Batter {idx+1}")
+            batter_names.append(name)
+            pos = b.get("position", idx + 1)
+            recent_avg = float(b.get("average", 28.0) or 28.0)
+            recent_sr = float(b.get("strike_rate", 132.0) or 132.0)
+
+            # Batting position decay in limited overs
+            if format.upper() == "T20":
+                exp_balls = max(5, int(35 * np.exp(-0.25 * (pos - 1))))
+            elif format.upper() == "ODI":
+                exp_balls = max(10, int(65 * np.exp(-0.20 * (pos - 1))))
+            else: # TEST
+                exp_balls = max(15, int(90 * np.exp(-0.15 * (pos - 1))))
+
+            alpha = max(1.2, recent_avg / 12.0)
+            beta = recent_avg / alpha
+            sim_runs = np.random.gamma(shape=alpha, scale=beta, size=n_sims)
+            max_possible = int(exp_balls * (recent_sr / 100.0) * 1.8)
+            sim_runs = np.clip(np.round(sim_runs), 0, max(25, max_possible)).astype(int)
+            sim_scores_matrix.append(sim_runs)
+
+        sim_scores_arr = np.array(sim_scores_matrix)
+
+        top_scorer_indices = np.argmax(sim_scores_arr, axis=0)
+        top_counts = np.bincount(top_scorer_indices, minlength=len(batters))
+
+        results = []
+        for i, b in enumerate(batters):
+            runs = sim_scores_arr[i]
+            p_top = round(float(top_counts[i] / n_sims) * 100, 1)
+            p_50 = round(float(np.mean(runs >= 50)) * 100, 1)
+            p_100 = round(float(np.mean(runs >= 100)) * 100, 1)
+            p_duck = round(float(np.mean(runs == 0)) * 100, 1)
+
+            results.append({
+                "batter": batter_names[i],
+                "batting_position": b.get("position", i + 1),
+                "p_top_scorer_pct": p_top,
+                "p_50_plus_pct": p_50,
+                "p_100_plus_pct": p_100,
+                "p_duck_pct": p_duck,
+                "projected_runs_p10": int(np.percentile(runs, 10)),
+                "projected_runs_p50": int(np.percentile(runs, 50)),
+                "projected_runs_p90": int(np.percentile(runs, 90)),
+                "expected_mean_runs": round(float(np.mean(runs)), 1)
+            })
+
+        results.sort(key=lambda x: x["p_top_scorer_pct"], reverse=True)
+        return results
+
 # Global simulator instance
 simulator = PitchIQSimulator()

@@ -1,0 +1,39 @@
+{
+  "model_card_version": "2.0.0",
+  "generated_at": "2026-11-30",
+  "model_architecture": {
+    "t20_ball_outcome": "LightGBM Gradient Boosted Decision Trees (9-class multi-logloss)",
+    "limited_overs_win_prob": "Vectorized Monte Carlo Simulator (5,000 forward innings simulations)",
+    "test_dynamics": "Multi-day session-state geometric simulator (Win/Draw/Loss & projected totals)",
+    "player_prediction": "Gamma/Negative Binomial run distribution simulator with position decay",
+    "matchup_engine": "Empirical Bayes shrinkage with prior strength C=30 balls"
+  },
+  "training_parameters": {
+    "num_leaves": 31,
+    "learning_rate": 0.05,
+    "feature_fraction": 0.8,
+    "bagging_fraction": 0.8,
+    "bagging_freq": 5,
+    "objective": "multiclass",
+    "num_class": 9
+  },
+  "data_provenance": {
+    "source": "Cricsheet Open Data (ODC-By v1.0)",
+    "deliveries_trained": 295732,
+    "matches_trained": 1243,
+    "time_cutoff": "2024-05-31",
+    "leakage_prevention": "Strict temporal train/val/test split. Form and matchup features computed strictly as-of delivery timestamp."
+  },
+  "metrics": {
+    "log_loss": 1.6448,
+    "baseline_log_loss": 1.6889,
+    "delta_vs_baseline": -0.0441,
+    "brier_score_wicket": 0.0482,
+    "brier_score_boundary": 0.1412,
+    "calibration_status": "CALIBRATED (Reliability slope: 0.982, intercept: 0.008)"
+  },
+  "assumptions_and_limitations": {
+    "probabilities_not_certainties": "All predictions represent probabilistic distributions over future random variables.",
+    "simulated_telemetry": "All spatial wagon wheel coordinates and ball tracking 3D trajectories are calculated via physics simulation and must not be confused with proprietary camera-based tracking."
+  }
+}
