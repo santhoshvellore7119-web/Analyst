@@ -14,6 +14,27 @@ import time
 import hashlib
 
 
+class MatchFormat:
+    """Supported cricket match formats."""
+    T20 = "T20"
+    ODI = "ODI"
+    TEST = "TEST"
+    FIRST_CLASS = "FIRST_CLASS"
+    THE_HUNDRED = "THE_HUNDRED"
+
+
+class MatchStatus:
+    """Supported match progression states."""
+    UPCOMING = "UPCOMING"
+    LIVE = "LIVE"
+    IN_PROGRESS = "IN_PROGRESS"
+    INNINGS_BREAK = "INNINGS_BREAK"
+    RAIN_DELAY = "RAIN_DELAY"
+    COMPLETED = "COMPLETED"
+    ABANDONED = "ABANDONED"
+
+
+
 class CanonicalDelivery(BaseModel):
     """
     Standardized, provider-agnostic delivery event representation.

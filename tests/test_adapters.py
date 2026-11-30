@@ -70,5 +70,23 @@ class TestFeedAdapters(unittest.TestCase):
         self.assertIn("status", latest)
         self.assertEqual(latest["status"], "HEALTHY & CALIBRATED")
 
+    def test_adapter_registry_and_providers(self):
+        """Tests AdapterRegistry health report and provider fallback."""
+        from pitchiq.engine.adapters import adapter_registry, CricketDataOrgAdapter
+        status = adapter_registry.get_status_report()
+        self.assertEqual(len(status), 5)
+        provider_ids = [s["provider_id"] for s in status]
+        self.assertIn("CRICDATA", provider_ids)
+        self.assertIn("SPORTMONKS", provider_ids)
+        self.assertIn("CRICBUZZ", provider_ids)
+        self.assertIn("MANUAL", provider_ids)
+        self.assertIn("REPLAY", provider_ids)
+
+        # Verify safe behavior when API key is missing
+        cric_ad = CricketDataOrgAdapter(api_key="")
+        connected = asyncio.run(cric_ad.connect())
+        self.assertFalse(connected)
+        self.assertIn("not configured", cric_ad.last_error)
+
 if __name__ == "__main__":
     unittest.main()

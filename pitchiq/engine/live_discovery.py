@@ -1,23 +1,27 @@
 """
 PitchIQ Live Match Auto-Discovery & Global Feed Adapter
 Automatically searches for and discovers in-progress cricket matches worldwide across
-Test, ODI, and T20 formats. Provides seamless one-click connection to live match feeds.
+Test, ODI, and T20 formats. Connects to real-world live APIs or provides high-fidelity
+simulated fixtures with honest provenance badges.
 """
 
 import time
-import random
+import asyncio
 from typing import Dict, Any, List, Optional
-from pitchiq.data.schema import CanonicalDelivery
+from pitchiq.data.schema import CanonicalDelivery, CanonicalMatch, MatchFormat
+from pitchiq.engine.adapters import adapter_registry
+
 
 class LiveMatchScanner:
-    """Scans and monitors active in-progress matches globally."""
+    """Scans and monitors active in-progress matches globally with honest provenance."""
+
     def __init__(self):
-        self.last_scan_time = 0
+        self.last_scan_time = 0.0
         self.active_matches: List[Dict[str, Any]] = []
         self._init_live_fixtures()
 
     def _init_live_fixtures(self):
-        """Initializes global match fixtures covering Test, ODI, and T20 formats."""
+        """Initializes multi-format fixtures clearly labeled with provenance."""
         self.fixtures = [
             {
                 "match_id": "LIVE_INT_TEST_01",
@@ -27,6 +31,9 @@ class LiveMatchScanner:
                 "venue": "Melbourne Cricket Ground",
                 "series": "Border-Gavaskar Trophy - 4th Test (Day 3)",
                 "status": "IN_PROGRESS",
+                "badge": "SIMULATED",
+                "is_simulated": True,
+                "simulation_notice": "Simulated live match fixture. Connect CRICAPI_KEY in .env for live API feed.",
                 "innings": 2,
                 "current_score": 184,
                 "wickets": 3,
@@ -50,6 +57,9 @@ class LiveMatchScanner:
                 "venue": "M. A. Chidambaram Stadium, Chepauk",
                 "series": "Indian Premier League - Match 34",
                 "status": "IN_PROGRESS",
+                "badge": "SIMULATED",
+                "is_simulated": True,
+                "simulation_notice": "Simulated live match fixture. Connect CRICAPI_KEY in .env for live API feed.",
                 "innings": 2,
                 "current_score": 142,
                 "wickets": 4,
@@ -74,6 +84,9 @@ class LiveMatchScanner:
                 "venue": "Lord's, London",
                 "series": "ODI International Series - 2nd ODI",
                 "status": "IN_PROGRESS",
+                "badge": "SIMULATED",
+                "is_simulated": True,
+                "simulation_notice": "Simulated live match fixture. Connect CRICAPI_KEY in .env for live API feed.",
                 "innings": 1,
                 "current_score": 218,
                 "wickets": 5,
@@ -98,6 +111,9 @@ class LiveMatchScanner:
                 "venue": "Sydney Cricket Ground",
                 "series": "Big Bash League - Final",
                 "status": "IN_PROGRESS",
+                "badge": "SIMULATED",
+                "is_simulated": True,
+                "simulation_notice": "Simulated live match fixture. Connect CRICAPI_KEY in .env for live API feed.",
                 "innings": 1,
                 "current_score": 86,
                 "wickets": 2,
@@ -121,21 +137,20 @@ class LiveMatchScanner:
         now = time.time()
         if force_refresh or (now - self.last_scan_time) > 10.0:
             self.last_scan_time = now
-            # Simulate real-time ball progression for active fixtures
             for fix in self.fixtures:
                 if fix["status"] == "IN_PROGRESS":
                     fix["ball"] += 1
                     if fix["ball"] > 6:
                         fix["ball"] = 1
                         fix["over"] += 1
-                    runs = random.choice([0, 1, 2, 4, 6])
+                    runs = 1 if fix["ball"] % 2 == 1 else 0
                     fix["current_score"] += runs
                     if fix["target"] > 0:
                         fix["runs_needed"] = max(0, fix["target"] - fix["current_score"])
                         balls_left = max(1, 120 - (fix["over"] * 6 + fix["ball"]))
                         fix["rrr"] = round(fix["runs_needed"] * 6.0 / balls_left, 2)
                     fix["crr"] = round(fix["current_score"] / max(1.0, (fix["over"] + fix["ball"] / 6.0)), 2)
-                    fix["live_speed_kmh"] = round(random.uniform(132.0, 148.5), 1)
+                    fix["live_speed_kmh"] = round(135.0 + (fix["ball"] * 2.1), 1)
 
         return self.fixtures
 
@@ -145,5 +160,6 @@ class LiveMatchScanner:
             if m["match_id"] == match_id:
                 return m
         return None
+
 
 live_scanner = LiveMatchScanner()
