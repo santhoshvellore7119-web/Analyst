@@ -456,3 +456,21 @@ async def chat_with_copilot(req: AIChatRequest):
     state = req.match_state or live_feed.last_delivery or {}
     advice = ai_copilot.get_tactical_copilot_advice(state, user_query=req.message)
     return advice
+
+@app.get("/api/ai/status")
+async def get_ai_status():
+    """Returns local Ollama service status, active model, and available models."""
+    return {
+        "is_ollama_available": ai_copilot.is_ollama_available,
+        "active_model": ai_copilot.active_model,
+        "available_models": ai_copilot.available_models,
+        "base_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+    }
+
+class MatchBriefRequest(BaseModel):
+    match_details: Dict[str, Any]
+
+@app.post("/api/ai/brief")
+async def generate_match_brief(req: MatchBriefRequest):
+    """Synthesizes executive tactical summary and match dossier for analysts."""
+    return ai_copilot.synthesize_match_brief(req.match_details)

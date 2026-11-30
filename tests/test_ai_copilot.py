@@ -43,6 +43,34 @@ class TestAICricketCopilot(unittest.TestCase):
         self.assertIn("engine", advice)
         self.assertTrue(len(advice["tactical_advice"]) > 15)
 
+    def test_match_brief_synthesis(self):
+        match_details = {
+            "match_info": {
+                "match_id": "TEST_101",
+                "team1": "India",
+                "team2": "South Africa",
+                "winner": "India",
+                "venue": "Kensington Oval",
+                "player_of_match": "Virat Kohli"
+            }
+        }
+        brief = ai_copilot.synthesize_match_brief(match_details)
+        self.assertIn("executive_brief", brief)
+        self.assertIn("key_performer", brief)
+        self.assertEqual(brief["key_performer"], "Virat Kohli")
+
+    def test_ai_copilot_api_endpoints(self):
+        from fastapi.testclient import TestClient
+        from pitchiq.api.server import app
+        client = TestClient(app)
+
+        r_status = client.get("/api/ai/status")
+        self.assertEqual(r_status.status_code, 200)
+        self.assertIn("active_model", r_status.json())
+
+        r_chat = client.post("/api/ai/chat", json={"message": "Suggest death bowling field"})
+        self.assertEqual(r_chat.status_code, 200)
+        self.assertIn("tactical_advice", r_chat.json())
 
 if __name__ == "__main__":
     unittest.main()
