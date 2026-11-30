@@ -17,23 +17,34 @@ RAW_ZIP_PATH = os.path.join(os.path.dirname(__file__), "raw", "ipl_json.zip")
 PLAYERS_CSV_PATH = os.path.join(os.path.dirname(__file__), "raw", "2024_players_details.csv")
 PROCESSED_DIR = os.path.join(os.path.dirname(__file__), "processed")
 DUCKDB_PATH = os.path.join(os.path.dirname(__file__), "pitchiq.duckdb")
-CRICSHEET_IPL_URL = "https://cricsheet.org/downloads/ipl_json.zip"
 
-def download_cricsheet_data(force: bool = False) -> str:
-    """Downloads Cricsheet IPL JSON zip archive if not present on disk."""
-    raw_dir = os.path.dirname(RAW_ZIP_PATH)
+CRICSHEET_URLS = {
+    "ipl": "https://cricsheet.org/downloads/ipl_json.zip",
+    "t20": "https://cricsheet.org/downloads/t20s_json.zip",
+    "odi": "https://cricsheet.org/downloads/odis_json.zip",
+    "test": "https://cricsheet.org/downloads/tests_json.zip"
+}
+
+def download_cricsheet_data(format_key: str = "ipl", force: bool = False) -> str:
+    """Downloads Cricsheet multi-format JSON zip archive if not present on disk."""
+    fmt = format_key.lower().strip()
+    url = CRICSHEET_URLS.get(fmt, CRICSHEET_URLS["ipl"])
+    filename = f"{fmt}_json.zip" if fmt != "ipl" else "ipl_json.zip"
+    raw_dir = os.path.join(os.path.dirname(__file__), "raw")
     os.makedirs(raw_dir, exist_ok=True)
-    if os.path.exists(RAW_ZIP_PATH) and not force:
-        print(f"Cricsheet archive already present at: {RAW_ZIP_PATH}")
-        return RAW_ZIP_PATH
+    target_path = os.path.join(raw_dir, filename)
 
-    print(f"Downloading Cricsheet IPL dataset from {CRICSHEET_IPL_URL}...")
+    if os.path.exists(target_path) and not force:
+        print(f"Cricsheet archive ({fmt.upper()}) already present at: {target_path}")
+        return target_path
+
+    print(f"Downloading Cricsheet {fmt.upper()} dataset from {url}...")
     import urllib.request
-    req = urllib.request.Request(CRICSHEET_IPL_URL, headers={"User-Agent": "PitchIQ/0.1.0"})
-    with urllib.request.urlopen(req) as resp, open(RAW_ZIP_PATH, "wb") as out_f:
+    req = urllib.request.Request(url, headers={"User-Agent": "PitchIQ-CricketPlatform/2.0"})
+    with urllib.request.urlopen(req) as resp, open(target_path, "wb") as out_f:
         out_f.write(resp.read())
-    print(f"Downloaded Cricsheet archive ({os.path.getsize(RAW_ZIP_PATH):,} bytes) to {RAW_ZIP_PATH}")
-    return RAW_ZIP_PATH
+    print(f"Downloaded Cricsheet archive ({os.path.getsize(target_path):,} bytes) to {target_path}")
+    return target_path
 
 def normalize_name(name: str) -> str:
     """Normalize player names for entity resolution."""
@@ -128,31 +139,58 @@ def classify_batter_hand_fallback(batter_name: str, lookup: dict) -> str:
         return "LHB"
     return "RHB"
 
-def extract_cricsheet_data(max_matches: int = None):
+def extract_cricsheet_data(zip_path: str = None, format_override: str = None, max_matches: int = None, incremental: bool = True):
     """
     Parses Cricsheet JSON matches from ZIP.
-    Extracts matches table, deliveries table, and point-in-time features.
+    Extracts matches table, deliveries table, and point-in-time features with multi-format support.
+    Supports incremental ingestion: ignores already ingested matches to eliminate duplicates.
     """
-    if not os.path.exists(RAW_ZIP_PATH):
-        print(f"Archive not found at {RAW_ZIP_PATH}, initiating automated download...")
-        download_cricsheet_data()
+    target_zip = zip_path or RAW_ZIP_PATH
+    if not os.path.exists(target_zip):
+        fmt = format_override or "ipl"
+        print(f"Archive not found at {target_zip}, initiating automated download for {fmt.upper()}...")
+        target_zip = download_cricsheet_data(format_key=fmt)
 
-    print(f"Opening Cricsheet archive: {RAW_ZIP_PATH}")
+    print(f"Opening Cricsheet archive: {target_zip}")
     player_lookup = build_player_metadata_lookup()
+
+    # Check existing match IDs for incremental deduplication
+    existing_match_ids = set()
+    if incremental and os.path.exists(DUCKDB_PATH):
+        try:
+            con_check = duckdb.connect(DUCKDB_PATH, read_only=True)
+            tbls = [r[0] for r in con_check.execute("SHOW TABLES").fetchall()]
+            if "matches" in tbls:
+                rows = con_check.execute("SELECT DISTINCT match_id FROM matches").fetchall()
+                existing_match_ids = {str(r[0]) for r in rows}
+            con_check.close()
+            print(f"  [Incremental Check] Found {len(existing_match_ids):,} previously ingested matches in DuckDB.")
+        except Exception as e:
+            print(f"  [Incremental Check Warning] {e}")
 
     matches = []
     deliveries = []
 
-    with zipfile.ZipFile(RAW_ZIP_PATH, 'r') as z:
+    with zipfile.ZipFile(target_zip, 'r') as z:
         file_list = [f for f in z.namelist() if f.endswith('.json')]
-        if max_matches:
-            file_list = file_list[:max_matches]
         total_files = len(file_list)
-        print(f"Parsing {total_files} matches...")
+        print(f"Archive contains {total_files} match files.")
+
+        processed_count = 0
+        skipped_count = 0
 
         for idx, fname in enumerate(file_list):
-            if idx > 0 and idx % 200 == 0:
-                print(f"  Processed {idx}/{total_files} matches ({len(deliveries)} deliveries)...")
+            match_id = os.path.splitext(os.path.basename(fname))[0]
+            if incremental and match_id in existing_match_ids:
+                skipped_count += 1
+                continue
+
+            if max_matches and processed_count >= max_matches:
+                break
+
+            processed_count += 1
+            if processed_count > 0 and processed_count % 200 == 0:
+                print(f"  Parsed {processed_count} new matches ({len(deliveries):,} deliveries)...")
             try:
                 raw = z.read(fname)
                 data = json.loads(raw)
@@ -160,10 +198,19 @@ def extract_cricsheet_data(max_matches: int = None):
                 continue
 
             info = data.get("info", {})
-            match_id = os.path.splitext(os.path.basename(fname))[0]
             season_str = str(info.get("season", "Unknown"))
-            # clean season e.g. "2020/21" -> "2020", "2024" -> "2024"
             season_year = int(season_str[:4]) if season_str[:4].isdigit() else 2020
+
+            # Determine format
+            match_type_raw = str(info.get("match_type", "")).upper()
+            if format_override:
+                fmt = format_override.upper()
+            elif "TEST" in match_type_raw or "MD" in match_type_raw:
+                fmt = "TEST"
+            elif "ODI" in match_type_raw:
+                fmt = "ODI"
+            else:
+                fmt = "T20"
 
             dates = info.get("dates", ["2020-01-01"])
             match_date = dates[0] if dates else "2020-01-01"
@@ -198,6 +245,7 @@ def extract_cricsheet_data(max_matches: int = None):
 
             matches.append({
                 "match_id": match_id,
+                "format": fmt,
                 "season": season_year,
                 "date": match_date,
                 "venue": venue,
@@ -212,6 +260,8 @@ def extract_cricsheet_data(max_matches: int = None):
             })
 
             # Process deliveries
+            max_balls = 300 if fmt == "ODI" else (600 if fmt == "TEST" else 120)
+
             for inn_idx, inn_data in enumerate(innings_list):
                 inn_num = inn_idx + 1
                 batting_team = inn_data.get("team", "")
@@ -224,7 +274,12 @@ def extract_cricsheet_data(max_matches: int = None):
                 overs = inn_data.get("overs", [])
                 for over_obj in overs:
                     over_num = over_obj.get("over", 0)
-                    phase = "powerplay" if over_num < 6 else ("middle" if over_num < 15 else "death")
+                    if fmt == "ODI":
+                        phase = "powerplay_1" if over_num < 10 else ("powerplay_2" if over_num < 40 else "powerplay_3")
+                    elif fmt == "TEST":
+                        phase = f"session_{(over_num // 30) % 3 + 1}"
+                    else:
+                        phase = "powerplay" if over_num < 6 else ("middle" if over_num < 15 else "death")
 
                     delivs = over_obj.get("deliveries", [])
                     for ball_in_over, d in enumerate(delivs, 1):
@@ -246,42 +301,29 @@ def extract_cricsheet_data(max_matches: int = None):
                         wicket_kind = d.get("wickets", [{}])[0].get("kind", "") if is_wicket else ""
                         dismissed_player = d.get("wickets", [{}])[0].get("player_out", "") if is_wicket else ""
 
-                        # Game situation BEFORE this ball
-                        balls_remaining = max(0, 120 - legal_balls)
+                        balls_remaining = max(0, max_balls - legal_balls)
                         crr = (current_score / (legal_balls / 6.0)) if legal_balls > 0 else 0.0
                         
                         target = target_runs if inn_num == 2 else 0
                         runs_needed = max(0, target - current_score) if inn_num == 2 else 0
                         rrr = (runs_needed / (balls_remaining / 6.0)) if (inn_num == 2 and balls_remaining > 0) else 0.0
 
-                        # Batter & Bowler canonical characteristics
                         b_hand = classify_batter_hand_fallback(batter, player_lookup)
                         bw_type = classify_bowler_type_fallback(bowler, player_lookup)
 
-                        # Outcome class for ML model:
-                        # 0: dot, 1: 1 run, 2: 2 runs, 3: 3 runs, 4: 4 runs, 6: 6 runs, 7: wicket, 8: extra/other
                         outcome_class = 0
                         if is_wicket:
                             outcome_class = 7
                         elif is_wide or is_noball or extra_runs > 0:
                             outcome_class = 8
-                        elif batter_runs == 0:
-                            outcome_class = 0
-                        elif batter_runs == 1:
-                            outcome_class = 1
-                        elif batter_runs == 2:
-                            outcome_class = 2
-                        elif batter_runs == 3:
-                            outcome_class = 3
-                        elif batter_runs == 4:
-                            outcome_class = 4
-                        elif batter_runs >= 6:
-                            outcome_class = 6
+                        elif batter_runs in [0, 1, 2, 3, 4, 6]:
+                            outcome_class = batter_runs
                         else:
                             outcome_class = 1
 
                         deliveries.append({
                             "match_id": match_id,
+                            "format": fmt,
                             "season": season_year,
                             "date": match_date,
                             "venue": venue,
@@ -313,7 +355,6 @@ def extract_cricsheet_data(max_matches: int = None):
                             "outcome_class": outcome_class
                         })
 
-                        # State update AFTER this ball
                         current_score += total_runs
                         if is_wicket:
                             wickets_fallen += 1
@@ -323,21 +364,35 @@ def extract_cricsheet_data(max_matches: int = None):
     matches_df = pd.DataFrame(matches)
     deliveries_df = pd.DataFrame(deliveries)
 
-    print(f"Extraction complete! Matches: {len(matches_df)}, Deliveries: {len(deliveries_df)}")
+    print(f"Extraction summary: {len(matches_df):,} new matches parsed ({skipped_count:,} skipped via deduplication), {len(deliveries_df):,} deliveries.")
 
-    os.makedirs(PROCESSED_DIR, exist_ok=True)
-    matches_parquet = os.path.join(PROCESSED_DIR, "matches.parquet")
-    deliveries_parquet = os.path.join(PROCESSED_DIR, "deliveries.parquet")
+    if not matches_df.empty:
+        os.makedirs(PROCESSED_DIR, exist_ok=True)
+        fmt_tag = (format_override or "all").lower()
+        matches_parquet = os.path.join(PROCESSED_DIR, f"matches_{fmt_tag}.parquet")
+        deliveries_parquet = os.path.join(PROCESSED_DIR, f"deliveries_{fmt_tag}.parquet")
 
-    matches_df.to_parquet(matches_parquet, index=False)
-    deliveries_df.to_parquet(deliveries_parquet, index=False)
-    print(f"Saved Parquet files to {PROCESSED_DIR}")
+        matches_df.to_parquet(matches_parquet, index=False)
+        deliveries_df.to_parquet(deliveries_parquet, index=False)
 
-    # Build DuckDB database
-    print(f"Creating DuckDB database at {DUCKDB_PATH}...")
-    con = duckdb.connect(DUCKDB_PATH)
-    con.execute("CREATE OR REPLACE TABLE matches AS SELECT * FROM read_parquet(?)", [matches_parquet])
-    con.execute("CREATE OR REPLACE TABLE deliveries AS SELECT * FROM read_parquet(?)", [deliveries_parquet])
+        # Append or merge into DuckDB database
+        print(f"Syncing records into DuckDB ({DUCKDB_PATH})...")
+        con = duckdb.connect(DUCKDB_PATH)
+        tbls = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
+        if "matches" not in tbls:
+            con.execute("CREATE TABLE matches AS SELECT * FROM matches_df")
+        else:
+            con.execute("INSERT OR REPLACE INTO matches SELECT * FROM matches_df")
+
+        if "deliveries" not in tbls:
+            con.execute("CREATE TABLE deliveries AS SELECT * FROM deliveries_df")
+        else:
+            con.execute("INSERT OR REPLACE INTO deliveries SELECT * FROM deliveries_df")
+
+        con.close()
+        print("DuckDB multi-format sync complete!")
+
+    return matches_df, deliveries_df
     
     # Pre-create indexes and aggregates for high-speed query engine
     con.execute("""
