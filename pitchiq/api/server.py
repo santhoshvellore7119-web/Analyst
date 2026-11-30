@@ -264,61 +264,13 @@ async def simulate_tracking(req: TrackingRequest):
 
 @app.post("/api/matchup")
 async def get_matchup(req: MatchupRequest):
-    matchups_file = os.path.join(SAVED_DIR, "matchups.json")
-    if not os.path.exists(matchups_file):
-        raise HTTPException(status_code=404, detail="Matchup records not found")
-    with open(matchups_file, "r") as f:
-        data = json.load(f)
-    key = f"{req.batter}__vs__{req.bowler}"
-    if key in data:
-        return {"found": True, "matchup": data[key]}
-
-    b_sub = req.batter.lower()
-    bw_sub = req.bowler.lower()
-    for k, v in data.items():
-        if b_sub in v["batter"].lower() and bw_sub in v["bowler"].lower():
-            return {"found": True, "matchup": v}
-
-    # Fallback to dynamic DuckDB query if available
-    try:
-        sql = """
-            SELECT batter, bowler, COUNT(*) as balls,
-                   SUM(batter_runs) as runs,
-                   SUM(is_wicket) as wickets,
-                   SUM(CASE WHEN batter_runs = 0 AND is_wicket = 0 THEN 1 ELSE 0 END) as dots,
-                   SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
-                   SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
-            FROM deliveries
-            WHERE LOWER(batter) LIKE ? AND LOWER(bowler) LIKE ?
-            GROUP BY batter, bowler
-        """
-        res = query_engine.execute_safe_sql(sql, params=[f"%{b_sub}%", f"%{bw_sub}%"])
-        if res.get("success") and res.get("data"):
-            row = res["data"][0]
-            balls = int(row["balls"])
-            runs = int(row["runs"])
-            sr = round(runs * 100.0 / balls, 2) if balls > 0 else 0.0
-            return {
-                "found": True,
-                "matchup": {
-                    "batter": row["batter"],
-                    "bowler": row["bowler"],
-                    "balls": balls,
-                    "runs": runs,
-                    "wickets": int(row["wickets"]),
-                    "dots": int(row["dots"]),
-                    "fours": int(row["fours"]),
-                    "sixes": int(row["sixes"]),
-                    "raw_strike_rate": sr,
-                    "shrunk_strike_rate": sr
-                }
-            }
-    except Exception:
-        pass
-
+    """Returns Batter vs Bowler head-to-head records with Empirical Bayes shrinkage."""
+    res = research_engine.get_empirical_bayes_matchup(req.batter, req.bowler)
+    if res.get("found"):
+        return {"found": True, "matchup": res}
     return {
         "found": False,
-        "message": f"No direct head-to-head recorded between {req.batter} and {req.bowler}."
+        "message": res.get("message", f"No direct head-to-head recorded between {req.batter} and {req.bowler}.")
     }
 
 @app.get("/api/evaluation")
@@ -357,6 +309,24 @@ async def get_research_match_details(match_id: str):
     if not details:
         raise HTTPException(status_code=404, detail="Match not found")
     return details
+
+@app.get("/api/research/match/{match_id}/wagon-wheel")
+async def get_research_wagon_wheel(match_id: str, innings: Optional[int] = None):
+    """Returns 360-degree wagon wheel shot distribution for a historical match."""
+    return research_engine.get_wagon_wheel_data(match_id=match_id, innings=innings)
+
+@app.get("/api/research/match/{match_id}/pitch-map")
+async def get_research_pitch_map(match_id: str, innings: Optional[int] = None):
+    """Returns delivery landing lengths and lines for a historical match."""
+    return research_engine.get_pitch_map_data(match_id=match_id, innings=innings)
+
+@app.get("/api/research/match/{match_id}/worm")
+async def get_research_worm(match_id: str):
+    """Returns over-by-over cumulative worm timeline for a historical match."""
+    details = research_engine.get_match_details(match_id)
+    if not details:
+        raise HTTPException(status_code=404, detail="Match not found")
+    return {"match_id": match_id, "worm": details.get("worm", []), "phases": details.get("phases", [])}
 
 # Live Match Global Discovery Endpoints
 @app.get("/api/live/discover")
