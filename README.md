@@ -59,7 +59,12 @@ Full model card and reproducible training parameters are available in [`reports/
 
 ## 4. Platform Modules
 
-- **Live Match Centre**: Ball-by-ball live scores, 10,000-run Monte Carlo win probability curve, projected score ranges ($p10 - p90$), pressure meter ($0-100$), and next-ball outcome distribution.
+- **Broadcast Telemetry Studio & Match Centre**: Real-time broadcast ribbon with in-play scores, CRR/RRR, target metrics, live dual-team gradient win probability bar, 500-run Monte Carlo simulation, pressure meters ($0-100$), recent ball chips, and next-ball outcome distributions.
+- **Center Visual Analytics Hub**: Multi-mode visual telemetry switcher toggling instantly between **Over-by-Over Worm Chart**, **Top-Down Pitch Map & Landing Zones**, **8-Sector Radial Wagon Wheel**, and **11-Fielder Tactical Field Gaps**.
+- **AI Cricket Analyst Copilot**: Powered by local Ollama (`qwen3.5:4b` / Claude Code companion) with analytical fallback, generating automated live TV ball-by-ball commentary, real-time tactical advice, death overs strategy, and conversational cricket Q&A with zero API token costs.
+- **Live Match Discovery Radar**: Real-time scanner identifying active fixtures worldwide across Test, ODI, and T20 formats with live speeds ($132-148\text{ km/h}$) and 1-click live pipeline streaming (`POST /api/live/connect`).
+- **Multi-Format Historical Match Research Lab**: Archive of 1,243 matches searchable across all formats, seasons, teams, and venues, complete with full ball-by-ball scorecards, wagon wheels, and phase comparison analytics.
+- **Autonomous Continuous Learning Pipeline**: Continuous model retraining engine (`pitchiq adapt`) incrementally expanding trees, evaluating log-loss drift, and maintaining an immutable adaptation ledger.
 - **PitchIQ Ball Trajectory Simulator**: 3D aerodynamic physics model (gravity, drag, Magnus swing, pitch bounce, and spin turn) with official LBW adjudication protocol and *Umpire's Call* margins.
 - **Field Setting Analyzer & Optimizer**: 2D ground model with ICC 30-yard circle rule validation, anti-bodyline leg-side checks, and boundary gap detection.
 - **Natural Language to DuckDB SQL**: Converts English cricket queries into safe, parameterized, read-only SQL queries over $295,000+$ deliveries.
@@ -71,9 +76,10 @@ Full model card and reproducible training parameters are available in [`reports/
 ```bash
 pitchiq              # Start server and open dashboard
 pitchiq score        # Open Manual Live Scorer
+pitchiq adapt        # Run autonomous continuous model adaptation
 pitchiq build-data   # Download and rebuild Cricsheet DuckDB database
 pitchiq train        # Train LightGBM model and update model card
-pitchiq test         # Run unit and integration tests
+pitchiq test         # Run unit, integration, and AI copilot tests
 ```
 
 ---

@@ -24,6 +24,7 @@ from pitchiq.engine.live_feed import live_feed
 from pitchiq.engine.live_discovery import live_scanner
 from pitchiq.models.continuous_learner import continuous_learner
 from pitchiq.data.schema import CanonicalDelivery
+from pitchiq.engine.ai_copilot import ai_copilot
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
@@ -406,3 +407,15 @@ async def get_adaptation_history():
         "status": "success",
         "history": continuous_learner.get_adaptation_history()
     }
+
+# AI Cricket Analyst Copilot Endpoints
+class AIChatRequest(BaseModel):
+    message: str
+    match_state: Optional[Dict[str, Any]] = None
+
+@app.post("/api/ai/chat")
+async def chat_with_copilot(req: AIChatRequest):
+    """Answers user tactical prompts with local Ollama Claude Code / Qwen model and analytical engine."""
+    state = req.match_state or live_feed.last_delivery or {}
+    advice = ai_copilot.get_tactical_copilot_advice(state, user_query=req.message)
+    return advice

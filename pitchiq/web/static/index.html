@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PitchIQ Studio - Professional Cricket Analytics & Intelligence Platform</title>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
@@ -13,6 +17,10 @@
       darkMode: 'class',
       theme: {
         extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
           colors: {
             brand: {
               50: '#ecfdf5',
@@ -37,10 +45,10 @@
     }
   </script>
   <style>
-    body { background-color: #080c14; color: #f1f5f9; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; overflow-x: hidden; }
-    .glass-panel { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.07); }
-    .glass-card { background: rgba(30, 41, 59, 0.45); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.06); }
-    .metric-value { font-variant-numeric: tabular-nums; }
+    body { background-color: #080c14; color: #f1f5f9; font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; }
+    .glass-panel { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .glass-card { background: rgba(30, 41, 59, 0.45); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.07); }
+    .metric-value { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
     canvas { display: block; border-radius: 0.5rem; }
     ::-webkit-scrollbar { width: 5px; height: 5px; }
     ::-webkit-scrollbar-track { background: #0b1120; }
@@ -588,217 +596,353 @@
 
 
         <!-- =================================================================== -->
-        <!-- APP 1: LIVE IN-PLAY MATCH CENTRE (REAL-TIME OPERATIONS)             -->
+        <!-- APP 1: LIVE IN-PLAY MATCH CENTRE (BROADCAST COMMAND ROOM)           -->
         <!-- =================================================================== -->
-        <section id="section-match-centre" class="space-y-6 max-w-7xl mx-auto">
-          <!-- Real-Time Operations Banner -->
-          <div class="glass-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 border border-rose-500/30 bg-gradient-to-r from-rose-950/20 via-surface-900 to-surface-900">
-            <div class="flex items-center gap-3">
-              <div class="w-8 h-8 rounded-lg bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-              </div>
-              <div>
-                <div class="flex items-center gap-2">
-                  <h2 class="text-sm font-bold text-white">Real-Time In-Play Match Operations</h2>
-                  <span class="px-2 py-0.5 text-[10px] font-bold rounded bg-rose-500/20 text-rose-400 border border-rose-500/30">🔴 LIVE MATCH</span>
+        <section id="section-match-centre" class="space-y-4 max-w-7xl mx-auto">
+          <!-- 1. Sleek Broadcast Match Ribbon & Lower-Third Scoreboard -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 shadow-2xl relative overflow-hidden bg-gradient-to-r from-surface-950 via-surface-900 to-surface-950">
+            <!-- Header Row: Live Badge, Fixture & Action Pills -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+              <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-[11px]">
+                  <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                  <span id="innings-badge">LIVE IN-PLAY</span>
                 </div>
-                <p class="text-xs text-slate-400">Real-time ball ingestion, live calibrated win probability, and instant Monte Carlo projections.</p>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <button onclick="openTool('radar')" class="px-3 py-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
-                <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i> Live Radar (4 Matches)
-              </button>
-              <button onclick="openLiveMatchSetupModal()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
-                <i data-lucide="settings" class="w-3.5 h-3.5 text-brand-400"></i> Setup Live Teams
-              </button>
-              <button onclick="activateManualAdapter()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition shadow-md shadow-brand-600/20">
-                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Live Ball Entry
-              </button>
-              <button onclick="openTool('research')" class="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
-                <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Open Historical Research Lab →
-              </button>
-            </div>
-          </div>
-
-          <!-- Quick Live Ball Scoring Strip (Embedded right into the Live Centre) -->
-          <div class="glass-card rounded-2xl p-4 border border-slate-800 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span class="font-bold text-slate-300 flex items-center gap-1.5">
-                <i data-lucide="zap" class="w-3.5 h-3.5 text-brand-400"></i> Quick Live Delivery Input (Click to score immediately into live feed):
-              </span>
-              <span class="text-slate-500">Striker: <strong id="quick-striker-label" class="text-white">V Kohli</strong> | Bowler: <strong id="quick-bowler-label" class="text-white">JJ Bumrah</strong></span>
-            </div>
-            <div class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-9 gap-2">
-              <button onclick="submitBallAction(0, 0, null, false)" class="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-center font-extrabold text-xs transition">0 (DOT)</button>
-              <button onclick="submitBallAction(1, 0, null, false)" class="p-2.5 bg-brand-950/60 hover:bg-brand-900 border border-brand-500/30 text-brand-400 rounded-xl text-center font-extrabold text-xs transition">1 RUN</button>
-              <button onclick="submitBallAction(2, 0, null, false)" class="p-2.5 bg-brand-950/60 hover:bg-brand-900 border border-brand-500/30 text-brand-400 rounded-xl text-center font-extrabold text-xs transition">2 RUNS</button>
-              <button onclick="submitBallAction(3, 0, null, false)" class="p-2.5 bg-brand-950/60 hover:bg-brand-900 border border-brand-500/30 text-brand-400 rounded-xl text-center font-extrabold text-xs transition">3 RUNS</button>
-              <button onclick="submitBallAction(4, 0, null, false)" class="p-2.5 bg-blue-950/60 hover:bg-blue-900 border border-blue-500/40 text-blue-400 rounded-xl text-center font-extrabold text-xs transition">FOUR (4)</button>
-              <button onclick="submitBallAction(6, 0, null, false)" class="p-2.5 bg-purple-950/60 hover:bg-purple-900 border border-purple-500/40 text-purple-400 rounded-xl text-center font-extrabold text-xs transition">SIX (6)</button>
-              <button onclick="submitBallAction(0, 0, null, true, 'bowled')" class="p-2.5 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-400 rounded-xl text-center font-extrabold text-xs transition">WICKET</button>
-              <button onclick="submitBallAction(0, 1, 'wide', false)" class="p-2.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-xs transition">WIDE (+1)</button>
-              <button onclick="submitBallAction(0, 1, 'noball', false)" class="p-2.5 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-xs transition">NO BALL</button>
-            </div>
-          </div>
-
-          <!-- Scoreboard & Situation Grid -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Current Match State Card -->
-            <div class="glass-panel rounded-2xl p-5 lg:col-span-2 space-y-4 border border-slate-800">
-              <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                 <div>
-                  <span id="venue-text" class="text-xs text-slate-400">Wankhede Stadium, Mumbai</span>
-                  <h2 id="teams-header" class="text-lg font-bold text-white">Live Match In Play</h2>
-                </div>
-                <div id="innings-badge" class="px-3 py-1 bg-rose-500/20 text-rose-400 border border-rose-500/30 rounded-full text-xs font-semibold">
-                  🔴 LIVE IN PROGRESS
+                  <h2 id="teams-header" class="text-base sm:text-lg font-extrabold text-white tracking-tight">Live Match In Play</h2>
+                  <span id="venue-text" class="text-[11px] text-slate-400">Wankhede Stadium, Mumbai</span>
                 </div>
               </div>
 
-              <!-- Score & Ball Details -->
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div class="bg-surface-900/80 rounded-xl p-3 border border-slate-800">
-                  <span class="text-xs text-slate-400">Live Score</span>
-                  <div class="text-3xl font-extrabold text-white metric-value" id="score-display">0/0</div>
-                  <span class="text-xs text-slate-400" id="overs-display">Over: 0.0</span>
-                </div>
-                <div class="bg-surface-900/80 rounded-xl p-3 border border-slate-800">
-                  <span class="text-xs text-slate-400">Current Run Rate</span>
-                  <div class="text-2xl font-bold text-brand-400 metric-value" id="crr-display">0.00</div>
-                  <span class="text-xs text-slate-400" id="phase-display">Powerplay (Overs 0-6)</span>
-                </div>
-                <div class="bg-surface-900/80 rounded-xl p-3 border border-slate-800">
-                  <span class="text-xs text-slate-400">Target / RRR</span>
-                  <div class="text-2xl font-bold text-amber-400 metric-value" id="target-display">--</div>
-                  <span class="text-xs text-slate-400" id="rrr-display">Req Rate: --</span>
-                </div>
-                <div class="bg-surface-900/80 rounded-xl p-3 border border-slate-800">
-                  <span class="text-xs text-slate-400">Projected Score (p50)</span>
-                  <div class="text-2xl font-bold text-blue-400 metric-value" id="projected-display">165</div>
-                  <span class="text-xs text-slate-400" id="band-display">80% Band: 148 - 182</span>
-                </div>
-              </div>
-
-              <!-- Active Batter & Bowler -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                <div class="bg-surface-900/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                  <div>
-                    <span class="text-xs text-slate-400">Striker (On Strike)</span>
-                    <div class="font-bold text-sm text-slate-200" id="batter-display">V Kohli</div>
-                    <span class="text-xs text-brand-400 font-semibold" id="batter-hand-badge">RHB</span>
-                  </div>
-                  <div class="text-right">
-                    <span class="text-xs text-slate-400">Milestone P(50+)</span>
-                    <div class="text-sm font-bold text-brand-400" id="milestone-p50">28.4%</div>
-                  </div>
-                </div>
-                <div class="bg-surface-900/50 border border-slate-800 rounded-xl p-3 flex items-center justify-between">
-                  <div>
-                    <span class="text-xs text-slate-400">Bowler (Current Spell)</span>
-                    <div class="font-bold text-sm text-slate-200" id="bowler-display">JJ Bumrah</div>
-                    <span class="text-xs text-blue-400 font-semibold" id="bowler-type-badge">Right-arm Pace</span>
-                  </div>
-                  <div class="text-right">
-                    <span class="text-xs text-slate-400">Projected Economy</span>
-                    <div class="text-sm font-bold text-blue-400" id="bowler-econ">7.8</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Last Ball Commentary Event Banner -->
-              <div id="last-ball-banner" class="bg-brand-950/40 border border-brand-500/30 rounded-xl p-3 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                  <span id="last-ball-pill" class="px-2.5 py-0.5 bg-brand-500 text-slate-950 font-extrabold text-xs rounded-md">LIVE</span>
-                  <span id="last-ball-text" class="text-xs text-slate-200">Ready for live delivery input or live feed connection...</span>
-                </div>
-                <span id="ball-speed-badge" class="text-xs font-semibold text-slate-400">Speed: 138.2 km/h</span>
+              <!-- Quick Action Pills -->
+              <div class="flex items-center gap-2">
+                <button onclick="openTool('radar')" class="px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i> Radar: 4 Live Matches
+                </button>
+                <button onclick="openLiveMatchSetupModal()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="settings" class="w-3.5 h-3.5 text-brand-400"></i> Setup Teams
+                </button>
+                <button onclick="activateManualAdapter()" class="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition shadow-md shadow-brand-600/20">
+                  <i data-lucide="zap" class="w-3.5 h-3.5"></i> Scorer Active
+                </button>
+                <button onclick="openTool('research')" class="px-3 py-1.5 bg-blue-950/60 hover:bg-blue-900/60 text-blue-300 border border-blue-500/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="book-open" class="w-3.5 h-3.5 text-blue-400"></i> 1.2k Match Archive
+                </button>
               </div>
             </div>
 
-            <!-- Win Probability & Pressure Gauge -->
-            <div class="glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-4 border border-slate-800">
-              <div class="border-b border-slate-800 pb-3 flex items-center justify-between">
-                <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
-                  <i data-lucide="gauge" class="w-4 h-4 text-brand-400"></i> Live Win Probability
-                </h3>
-                <span class="text-xs text-slate-500">10k Monte Carlo Sims</span>
+            <!-- Lower-Third Score & Live Telemetry Metrics -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3">
+              <!-- Score -->
+              <div class="bg-surface-950/90 rounded-xl p-3 border border-slate-800/80">
+                <span class="text-[11px] text-slate-400 font-medium block">In-Play Score</span>
+                <div class="text-3xl font-black text-white font-mono metric-value mt-0.5" id="score-display">0/0</div>
+                <span class="text-[11px] text-slate-400 font-mono" id="overs-display">Over: 0.0</span>
               </div>
 
-              <div class="text-center py-2">
-                <div class="text-5xl font-black text-brand-400 metric-value" id="win-prob-display">50.0%</div>
-                <span class="text-xs text-slate-400 font-medium" id="win-team-label">Live Calibrated Win Probability</span>
+              <!-- Current Run Rate -->
+              <div class="bg-surface-950/90 rounded-xl p-3 border border-slate-800/80">
+                <span class="text-[11px] text-slate-400 font-medium block">Current Run Rate</span>
+                <div class="text-2xl font-extrabold text-brand-400 font-mono metric-value mt-1" id="crr-display">0.00</div>
+                <span class="text-[11px] text-slate-500 font-medium" id="phase-display">Powerplay (Overs 0-6)</span>
               </div>
 
-              <!-- Win Probability Bar -->
-              <div class="w-full bg-slate-800 rounded-full h-3 overflow-hidden flex">
-                <div id="win-bar-bat" class="bg-brand-500 h-full transition-all duration-300" style="width: 50%;"></div>
-                <div id="win-bar-bowl" class="bg-blue-600 h-full transition-all duration-300" style="width: 50%;"></div>
-              </div>
-              <div class="flex justify-between text-xs text-slate-400">
-                <span id="team-bat-name">Batting Team</span>
-                <span id="team-bowl-name">Bowling Team</span>
+              <!-- Target / RRR -->
+              <div class="bg-surface-950/90 rounded-xl p-3 border border-slate-800/80">
+                <span class="text-[11px] text-slate-400 font-medium block">Target / Needed</span>
+                <div class="text-2xl font-extrabold text-amber-400 font-mono metric-value mt-1" id="target-display">--</div>
+                <span class="text-[11px] text-amber-300 font-mono truncate block" id="rrr-display">Req Rate: --</span>
               </div>
 
-              <!-- Pressure Meter -->
-              <div class="bg-surface-900/60 rounded-xl p-3 border border-slate-800 space-y-1.5">
-                <div class="flex justify-between text-xs">
-                  <span class="text-slate-400">Match Pressure Index</span>
-                  <span class="font-bold text-amber-400" id="pressure-index-display">50 / 100</span>
+              <!-- Projected Score -->
+              <div class="bg-surface-950/90 rounded-xl p-3 border border-slate-800/80">
+                <span class="text-[11px] text-slate-400 font-medium block">Projected (p50)</span>
+                <div class="text-2xl font-extrabold text-blue-400 font-mono metric-value mt-1" id="projected-display">165</div>
+                <span class="text-[11px] text-slate-400 block truncate" id="band-display">80% Band: 148 - 182</span>
+              </div>
+
+              <!-- Live Win Probability Gauge & Bar -->
+              <div class="bg-surface-950/90 rounded-xl p-3 border border-slate-800/80 sm:col-span-2 lg:col-span-2 flex flex-col justify-between">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="text-slate-400 font-medium" id="win-team-label">Calibrated Win Probability</span>
+                  <span class="text-emerald-400 font-mono font-black text-sm" id="win-prob-display">50.0%</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden flex my-1.5 border border-slate-700/60">
+                  <div id="win-bar-bat" class="bg-gradient-to-r from-emerald-500 to-emerald-400 h-full transition-all duration-300" style="width: 50%;"></div>
+                  <div id="win-bar-bowl" class="bg-gradient-to-r from-blue-500 to-indigo-500 h-full transition-all duration-300" style="width: 50%;"></div>
+                </div>
+                <div class="flex justify-between text-[10px] font-semibold text-slate-400">
+                  <span id="team-bat-name" class="text-emerald-400 truncate">Batting: 50%</span>
+                  <span id="team-bowl-name" class="text-blue-400 truncate">Bowling: 50%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Integrated 3-Column Broadcast Studio Grid -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            
+            <!-- COLUMN 1: LEFT MATCHUP & ODDS (3 cols) -->
+            <div class="lg:col-span-3 space-y-4">
+              <!-- Active Batter Card -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-xs border-b border-slate-800 pb-2">
+                  <span class="text-slate-400 font-semibold flex items-center gap-1.5">
+                    <i data-lucide="user" class="w-3.5 h-3.5 text-brand-400"></i> Striker On Strike
+                  </span>
+                  <span id="batter-hand-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/10 text-brand-400 border border-brand-500/20">RHB</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold text-base text-white" id="batter-display">V Kohli</div>
+                  <div class="text-right">
+                    <span class="text-[10px] text-slate-500 block">Milestone P(50+)</span>
+                    <strong class="text-xs font-bold text-brand-400 font-mono" id="milestone-p50">28.4%</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Active Bowler Card -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-xs border-b border-slate-800 pb-2">
+                  <span class="text-slate-400 font-semibold flex items-center gap-1.5">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 text-blue-400"></i> Bowler Spell
+                  </span>
+                  <span id="bowler-type-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">Pace</span>
+                </div>
+                <div class="flex items-center justify-between">
+                  <div class="font-extrabold text-base text-white" id="bowler-display">JJ Bumrah</div>
+                  <div class="text-right">
+                    <span class="text-[10px] text-slate-500 block">Exp Economy</span>
+                    <strong class="text-xs font-bold text-blue-400 font-mono" id="bowler-econ">7.8</strong>
+                  </div>
+                </div>
+                <div class="pt-1 flex items-center justify-between text-[11px] text-slate-400">
+                  <span id="ball-speed-badge">Speed: 142.4 km/h</span>
+                  <span class="text-slate-500">Spell: 3.2-0-24-1</span>
+                </div>
+              </div>
+
+              <!-- Next Ball LightGBM Probability Model -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <h3 class="font-bold text-white text-xs flex items-center gap-1.5">
+                    <i data-lucide="pie-chart" class="w-3.5 h-3.5 text-purple-400"></i> Next Ball Outcome Model
+                  </h3>
+                  <span class="text-[10px] font-bold text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded border border-purple-500/20">LightGBM</span>
+                </div>
+                <div class="space-y-1.5 text-xs" id="outcome-bars-container">
+                  <!-- Outcome bars populated dynamically -->
+                </div>
+              </div>
+
+              <!-- Match Pressure Gauge -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="text-slate-400 font-medium flex items-center gap-1.5">
+                    <i data-lucide="gauge" class="w-3.5 h-3.5 text-rose-400"></i> Match Pressure Index
+                  </span>
+                  <strong class="font-mono text-rose-400" id="pressure-index-display">48 / 100</strong>
                 </div>
                 <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
-                  <div id="pressure-bar" class="bg-amber-500 h-full transition-all duration-300" style="width: 50%;"></div>
+                  <div id="pressure-bar" class="bg-gradient-to-r from-amber-500 to-rose-500 h-full transition-all duration-300" style="width: 48%;"></div>
+                </div>
+                <div class="flex justify-between text-[10px] text-slate-500">
+                  <span>Balanced Phase</span>
+                  <span class="text-rose-400 font-semibold">Tense Over</span>
                 </div>
               </div>
             </div>
+
+            <!-- COLUMN 2: CENTER VISUAL ANALYTICS HUB (6 cols) -->
+            <div class="lg:col-span-6 space-y-4">
+              <!-- Visual Hub Mode Switcher -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                  <div class="flex items-center gap-1.5 text-xs font-bold text-white">
+                    <i data-lucide="tv" class="w-4 h-4 text-brand-400"></i>
+                    <span>Broadcast Telemetry Studio</span>
+                  </div>
+                  <!-- Switcher Tabs -->
+                  <div class="flex items-center gap-1 bg-surface-950 p-1 rounded-xl border border-slate-800 text-[11px]">
+                    <button onclick="switchCenterView('worm')" id="center-tab-worm" class="px-2.5 py-1 rounded-lg bg-brand-600 text-white font-bold transition flex items-center gap-1">
+                      <i data-lucide="trending-up" class="w-3 h-3"></i> Worm
+                    </button>
+                    <button onclick="switchCenterView('pitch')" id="center-tab-pitch" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1">
+                      <i data-lucide="target" class="w-3 h-3"></i> Pitch Map
+                    </button>
+                    <button onclick="switchCenterView('wagon')" id="center-tab-wagon" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1">
+                      <i data-lucide="pie-chart" class="w-3 h-3"></i> Wagon Wheel
+                    </button>
+                    <button onclick="switchCenterView('field')" id="center-tab-field" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1">
+                      <i data-lucide="shield" class="w-3 h-3"></i> Field Gaps
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Primary Dynamic Canvas Viewport -->
+                <div class="relative w-full bg-surface-950 rounded-xl overflow-hidden border border-slate-800/80">
+                  <canvas id="win-chart-canvas" width="600" height="260" class="w-full h-64"></canvas>
+                  
+                  <!-- Canvas Overlay View for Pitch Map & Wagon Wheel -->
+                  <canvas id="live-pitch-map-canvas" width="600" height="260" class="w-full h-64 hidden"></canvas>
+                  <canvas id="live-wagon-canvas" width="600" height="260" class="w-full h-64 hidden"></canvas>
+                  <canvas id="live-field-canvas" width="600" height="260" class="w-full h-64 hidden"></canvas>
+                </div>
+
+                <!-- Recent Deliveries Strip (Last 12 Balls) -->
+                <div class="pt-1 border-t border-slate-800/80 space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px] text-slate-400">
+                    <span class="font-semibold flex items-center gap-1">
+                      <i data-lucide="history" class="w-3 h-3 text-brand-400"></i> Recent In-Play Deliveries:
+                    </span>
+                    <span id="last-ball-pill" class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">CURRENT OVER</span>
+                  </div>
+                  <div class="flex items-center gap-2 overflow-x-auto py-1" id="recent-balls-strip">
+                    <span class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300">0</span>
+                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">1</span>
+                    <span class="w-7 h-7 rounded-full bg-blue-950 border border-blue-500/40 flex items-center justify-center font-mono font-bold text-xs text-blue-400">4</span>
+                    <span class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300">•</span>
+                    <span class="w-7 h-7 rounded-full bg-purple-950 border border-purple-500/40 flex items-center justify-center font-mono font-bold text-xs text-purple-400">6</span>
+                    <span class="w-7 h-7 rounded-full bg-rose-950 border border-rose-500/40 flex items-center justify-center font-mono font-bold text-xs text-rose-400">W</span>
+                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">2</span>
+                    <span class="w-7 h-7 rounded-full bg-amber-950 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs text-amber-400">Wd</span>
+                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">1</span>
+                    <span class="w-7 h-7 rounded-full bg-blue-950 border border-blue-500/40 flex items-center justify-center font-mono font-bold text-xs text-blue-400">4</span>
+                    <span class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300">•</span>
+                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">1</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- COLUMN 3: RIGHT AI CRICKET ANALYST COPILOT (3 cols) -->
+            <div class="lg:col-span-3 space-y-4">
+              <!-- AI Copilot Card -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 flex flex-col justify-between space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                  <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 rounded-lg bg-teal-500/20 flex items-center justify-center text-teal-400">
+                      <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <h3 class="font-bold text-white text-xs">AI Cricket Analyst Copilot</h3>
+                  </div>
+                  <span class="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Ollama Live
+                  </span>
+                </div>
+
+                <!-- Next Ball Tactical Advice Box -->
+                <div class="bg-surface-950 rounded-xl p-3 border border-teal-500/20 space-y-1.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-3 h-3"></i> Next Ball Tactical Plan:
+                  </span>
+                  <p id="ai-tactical-text" class="text-xs text-slate-300 leading-relaxed">
+                    Target the 6th stump channel with slower off-cutters. Batter strike rate drops by 32% against seam angling across outside off stump.
+                  </p>
+                </div>
+
+                <!-- Automated Live TV Commentary Feed -->
+                <div class="space-y-1.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <i data-lucide="radio" class="w-3 h-3 text-rose-400"></i> Live Commentary Stream:
+                  </span>
+                  <div id="live-commentary-feed" class="bg-surface-950 p-2.5 rounded-xl border border-slate-800 text-xs space-y-2 max-h-36 overflow-y-auto font-mono text-slate-300">
+                    <div class="text-emerald-400 font-semibold" id="last-ball-text">Ready for live delivery input or stream connection...</div>
+                  </div>
+                </div>
+
+                <!-- Copilot Interactive Prompt Input -->
+                <div class="pt-1 border-t border-slate-800 space-y-2">
+                  <div class="flex items-center gap-1">
+                    <input type="text" id="ai-user-query" placeholder="Ask AI Analyst tactical advice..." class="flex-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
+                    <button onclick="askAICopilot()" id="btn-ask-ai" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shadow-md shadow-teal-600/20">
+                      <i data-lucide="send" class="w-3 h-3"></i>
+                    </button>
+                  </div>
+                  <!-- Quick Prompt Chips -->
+                  <div class="flex flex-wrap gap-1 text-[10px]">
+                    <button onclick="quickPromptAI('What is the death overs bowling plan?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Death Plan</button>
+                    <button onclick="quickPromptAI('How to trap this batter on the crease?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Wicket Trap</button>
+                    <button onclick="quickPromptAI('Suggest field placement adjustments.')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Field Gaps</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
           </div>
 
-          <!-- Live Win Probability Curve & Next Ball Probabilities -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="glass-panel rounded-2xl p-5 lg:col-span-2 space-y-3 border border-slate-800">
-              <div class="flex items-center justify-between">
-                <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
-                  <i data-lucide="trending-up" class="w-4 h-4 text-brand-400"></i> Ball-by-Ball Live Win Probability Curve
-                </h3>
-                <span class="text-xs text-slate-500">Auto-plotting live in-play deliveries</span>
-              </div>
-              <canvas id="win-chart-canvas" width="700" height="240" class="w-full h-60 bg-surface-950/80"></canvas>
+          <!-- 3. Sleek Floating Ball Input Bar (Compact 1-Row Broadcast Dock) -->
+          <div class="glass-panel rounded-2xl p-3 border border-slate-800 space-y-2 bg-gradient-to-r from-surface-950 via-surface-900 to-surface-950 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between text-xs px-1">
+              <span class="font-bold text-slate-200 flex items-center gap-1.5">
+                <i data-lucide="play-circle" class="w-3.5 h-3.5 text-brand-400"></i> One-Tap Live Ball Keypad (Click or press keyboard hotkey to score immediately):
+              </span>
+              <span class="text-slate-400 text-[11px]">
+                Striker: <strong id="quick-striker-label" class="text-white">V Kohli</strong> | Bowler: <strong id="quick-bowler-label" class="text-white">JJ Bumrah</strong>
+              </span>
             </div>
 
-            <div class="glass-panel rounded-2xl p-5 space-y-3 border border-slate-800">
-              <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                <h3 class="font-bold text-white text-sm flex items-center gap-1.5">
-                  <i data-lucide="pie-chart" class="w-4 h-4 text-blue-400"></i> Next Ball Outcome Model
-                </h3>
-                <span class="text-xs text-slate-500">LightGBM GBDT</span>
-              </div>
-              <p class="text-xs text-slate-400">Probability distribution for the immediate next live ball:</p>
-              <div class="space-y-2 text-xs" id="outcome-bars-container"></div>
+            <!-- Single-Row Compact Keypad -->
+            <div class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-2">
+              <button onclick="submitBallAction(0, 0, null, false)" class="p-2 bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-center font-black text-xs transition flex flex-col items-center">
+                <span>DOT (0)</span>
+                <span class="text-[9px] text-slate-400 font-mono">[0]</span>
+              </button>
+              <button onclick="submitBallAction(1, 0, null, false)" class="p-2 bg-brand-950/70 hover:bg-brand-900/80 border border-brand-500/40 text-brand-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center">
+                <span>1 RUN</span>
+                <span class="text-[9px] text-brand-500/80 font-mono">[1]</span>
+              </button>
+              <button onclick="submitBallAction(2, 0, null, false)" class="p-2 bg-brand-950/70 hover:bg-brand-900/80 border border-brand-500/40 text-brand-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center">
+                <span>2 RUNS</span>
+                <span class="text-[9px] text-brand-500/80 font-mono">[2]</span>
+              </button>
+              <button onclick="submitBallAction(3, 0, null, false)" class="p-2 bg-brand-950/70 hover:bg-brand-900/80 border border-brand-500/40 text-brand-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center">
+                <span>3 RUNS</span>
+                <span class="text-[9px] text-brand-500/80 font-mono">[3]</span>
+              </button>
+              <button onclick="submitBallAction(4, 0, null, false)" class="p-2 bg-blue-950/70 hover:bg-blue-900/80 border border-blue-500/50 text-blue-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center shadow-lg shadow-blue-500/10">
+                <span>FOUR (4)</span>
+                <span class="text-[9px] text-blue-400 font-mono">[4]</span>
+              </button>
+              <button onclick="submitBallAction(6, 0, null, false)" class="p-2 bg-purple-950/70 hover:bg-purple-900/80 border border-purple-500/50 text-purple-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center shadow-lg shadow-purple-500/10">
+                <span>SIX (6)</span>
+                <span class="text-[9px] text-purple-400 font-mono">[6]</span>
+              </button>
+              <button onclick="submitBallAction(0, 0, null, true, 'bowled')" class="p-2 bg-rose-950/70 hover:bg-rose-900/80 border border-rose-500/50 text-rose-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center shadow-lg shadow-rose-500/10">
+                <span>WICKET</span>
+                <span class="text-[9px] text-rose-400 font-mono">[W]</span>
+              </button>
+              <button onclick="submitBallAction(0, 1, 'wide', false)" class="p-2 bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center">
+                <span>WIDE (+1)</span>
+                <span class="text-[9px] text-amber-400 font-mono">[D]</span>
+              </button>
+              <button onclick="submitBallAction(0, 1, 'noball', false)" class="p-2 bg-amber-950/70 hover:bg-amber-900/80 border border-amber-500/40 text-amber-400 rounded-xl text-center font-black text-xs transition flex flex-col items-center">
+                <span>NO BALL</span>
+                <span class="text-[9px] text-amber-400 font-mono">[N]</span>
+              </button>
             </div>
-          </div>
 
-          <!-- Replay Simulation Controls (Clearly separated as demo/testing tools) -->
-          <div class="glass-card rounded-2xl p-4 border border-slate-800/80 flex flex-wrap items-center justify-between gap-4 text-xs">
-            <div class="flex items-center gap-2">
-              <span class="text-slate-400">Need to test without a live match?</span>
-              <span class="text-slate-500">Run a simulated replay feed from archive:</span>
-              <select id="match-select" onchange="changeLiveMatch()" class="bg-surface-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-brand-500">
-                <option value="">Load Simulated Match Demo...</option>
-              </select>
-            </div>
-            <div class="flex items-center gap-2">
-              <div class="flex rounded-lg bg-surface-900 p-0.5 border border-slate-800 text-xs">
-                <button onclick="setStreamInterval(1.2)" class="px-2 py-1 rounded text-slate-400 hover:text-white" id="speed-fast">Fast (1.2s)</button>
-                <button onclick="setStreamInterval(2.5)" class="px-2 py-1 rounded bg-brand-600 text-white font-semibold" id="speed-normal">Normal (2.5s)</button>
-                <button onclick="setStreamInterval(5.0)" class="px-2 py-1 rounded text-slate-400 hover:text-white" id="speed-slow">Broadcast (5s)</button>
+            <!-- Bottom Sub-Bar: Replay Controls & Feed Selector -->
+            <div class="pt-1.5 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="text-slate-400">Simulation / Replay Feed:</span>
+                <select id="match-select" onchange="changeLiveMatch()" class="bg-surface-950 border border-slate-700 text-xs text-slate-200 rounded-lg px-2 py-1 outline-none focus:border-brand-500">
+                  <option value="">Load Simulated Match Replay...</option>
+                </select>
               </div>
-              <button id="stream-toggle-btn" onclick="toggleStream()" class="px-3 py-1 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1">
-                <i data-lucide="play" class="w-3.5 h-3.5"></i> Play/Pause
-              </button>
-              <button onclick="stepSingleBall()" class="px-3 py-1 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1">
-                <i data-lucide="step-forward" class="w-3.5 h-3.5"></i> Step Ball
-              </button>
+              <div class="flex items-center gap-2">
+                <div class="flex rounded-lg bg-surface-950 p-0.5 border border-slate-800 text-[11px]">
+                  <button onclick="setStreamInterval(1.2)" class="px-2 py-0.5 rounded text-slate-400 hover:text-white" id="speed-fast">Fast (1.2s)</button>
+                  <button onclick="setStreamInterval(2.5)" class="px-2 py-0.5 rounded bg-brand-600 text-white font-semibold" id="speed-normal">Normal (2.5s)</button>
+                  <button onclick="setStreamInterval(5.0)" class="px-2 py-0.5 rounded text-slate-400 hover:text-white" id="speed-slow">Broadcast (5s)</button>
+                </div>
+                <button id="stream-toggle-btn" onclick="toggleStream()" class="px-3 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1 text-[11px]">
+                  <i data-lucide="play" class="w-3 h-3"></i> Play/Pause
+                </button>
+                <button onclick="stepSingleBall()" class="px-3 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg font-medium transition flex items-center gap-1 text-[11px]">
+                  <i data-lucide="step-forward" class="w-3 h-3"></i> Step Ball
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -1892,6 +2036,24 @@
           text.textContent = `${deliv.bowler} to ${deliv.batter}, ${deliv.runs_batter} run(s).`;
         }
         document.getElementById('grid-last-ball').textContent = text.textContent;
+        appendRecentBallChip(deliv);
+      }
+
+      if (packet.ai_commentary) {
+        const feed = document.getElementById('live-commentary-feed');
+        if (feed) {
+          const cItem = document.createElement('div');
+          cItem.className = 'text-slate-300 border-b border-slate-800/80 pb-1.5 pt-0.5 text-[11px]';
+          const ovStr = deliv ? `Over ${deliv.over}.${deliv.ball}` : 'LIVE';
+          cItem.innerHTML = `<span class="text-teal-400 font-mono font-bold mr-1.5">${ovStr}:</span> ${packet.ai_commentary}`;
+          feed.prepend(cItem);
+          while (feed.children.length > 25) feed.removeChild(feed.lastChild);
+        }
+      }
+
+      if (packet.ai_advice) {
+        const tacText = document.getElementById('ai-tactical-text');
+        if (tacText) tacText.textContent = packet.ai_advice;
       }
 
       if (sim) {
@@ -1910,7 +2072,10 @@
 
         winHistory.push(parseFloat(wp));
         if (winHistory.length > 50) winHistory.shift();
-        drawWinChart();
+        if (currentCenterView === 'worm') drawWinChart();
+        else if (currentCenterView === 'pitch') drawLivePitchMap();
+        else if (currentCenterView === 'wagon') drawLiveWagonWheel();
+        else if (currentCenterView === 'field') drawLiveField();
         drawGridWinChart();
       }
 
@@ -2947,7 +3112,124 @@
       }
     }
 
-    // Canvas Charts
+    // Center Studio View Controller & State
+    let currentCenterView = 'worm';
+    let recentBalls = [];
+
+    function appendRecentBallChip(deliv) {
+      const strip = document.getElementById('recent-balls-strip');
+      if (!strip) return;
+      let label = '•';
+      let cls = 'w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300';
+      
+      if (deliv.is_wicket) {
+        label = 'W';
+        cls = 'w-7 h-7 rounded-full bg-rose-950 border border-rose-500/60 flex items-center justify-center font-mono font-black text-xs text-rose-400 shadow-sm shadow-rose-500/20';
+      } else if (deliv.runs_batter === 6) {
+        label = '6';
+        cls = 'w-7 h-7 rounded-full bg-purple-950 border border-purple-500/60 flex items-center justify-center font-mono font-black text-xs text-purple-400 shadow-sm shadow-purple-500/20';
+      } else if (deliv.runs_batter === 4) {
+        label = '4';
+        cls = 'w-7 h-7 rounded-full bg-blue-950 border border-blue-500/60 flex items-center justify-center font-mono font-black text-xs text-blue-400 shadow-sm shadow-blue-500/20';
+      } else if (deliv.extra_type) {
+        label = deliv.extra_type.substring(0, 2).toUpperCase();
+        cls = 'w-7 h-7 rounded-full bg-amber-950 border border-amber-500/60 flex items-center justify-center font-mono font-bold text-[10px] text-amber-400';
+      } else if (deliv.runs_batter > 0) {
+        label = `${deliv.runs_batter}`;
+        cls = 'w-7 h-7 rounded-full bg-brand-950 border border-brand-500/50 flex items-center justify-center font-mono font-bold text-xs text-brand-400';
+      } else {
+        label = '•';
+        cls = 'w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300';
+      }
+
+      recentBalls.push({ label, cls });
+      if (recentBalls.length > 14) recentBalls.shift();
+
+      strip.innerHTML = '';
+      recentBalls.forEach(b => {
+        const span = document.createElement('span');
+        span.className = b.cls;
+        span.textContent = b.label;
+        strip.appendChild(span);
+      });
+    }
+
+    function switchCenterView(view) {
+      currentCenterView = view;
+      const views = ['worm', 'pitch', 'wagon', 'field'];
+      views.forEach(v => {
+        const btn = document.getElementById(`center-tab-${v}`);
+        const canvas = document.getElementById(v === 'worm' ? 'win-chart-canvas' : (v === 'pitch' ? 'live-pitch-map-canvas' : (v === 'wagon' ? 'live-wagon-canvas' : 'live-field-canvas')));
+        if (v === view) {
+          if (btn) btn.className = 'px-2.5 py-1 rounded-lg bg-brand-600 text-white font-bold transition flex items-center gap-1 shadow-sm';
+          if (canvas) canvas.classList.remove('hidden');
+        } else {
+          if (btn) btn.className = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1';
+          if (canvas) canvas.classList.add('hidden');
+        }
+      });
+
+      if (view === 'worm') drawWinChart();
+      else if (view === 'pitch') drawLivePitchMap();
+      else if (view === 'wagon') drawLiveWagonWheel();
+      else if (view === 'field') drawLiveField();
+    }
+
+    // AI Copilot Interactive Query Handlers
+    async function askAICopilot() {
+      const input = document.getElementById('ai-user-query');
+      if (!input) return;
+      const q = input.value.trim();
+      if (!q) return;
+      input.value = '';
+      await runAICopilotPrompt(q);
+    }
+
+    function quickPromptAI(q) {
+      const input = document.getElementById('ai-user-query');
+      if (input) input.value = q;
+      runAICopilotPrompt(q);
+    }
+
+    async function runAICopilotPrompt(promptText) {
+      const tacBox = document.getElementById('ai-tactical-text');
+      const feed = document.getElementById('live-commentary-feed');
+      const btn = document.getElementById('btn-ask-ai');
+      if (btn) btn.disabled = true;
+
+      if (tacBox) {
+        tacBox.innerHTML = `<span class="animate-pulse text-teal-400 font-semibold"><i data-lucide="loader-2" class="w-3 h-3 inline animate-spin mr-1"></i> Consulting Ollama Claude/Qwen Tactical Engine...</span>`;
+        if (window.lucide) lucide.createIcons();
+      }
+
+      try {
+        const res = await fetch('/api/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: promptText })
+        });
+        const data = await res.json();
+        if (tacBox) {
+          tacBox.textContent = data.tactical_advice || data.key_recommendation || 'No tactical recommendation available.';
+        }
+        if (feed && (data.tactical_advice || data.key_recommendation)) {
+          const item = document.createElement('div');
+          item.className = 'p-2 rounded bg-teal-950/40 border border-teal-500/30 text-teal-300 text-[11px]';
+          item.innerHTML = `<span class="font-bold text-teal-200">[AI Copilot]:</span> ${data.tactical_advice || data.key_recommendation}`;
+          feed.prepend(item);
+          while (feed.children.length > 25) feed.removeChild(feed.lastChild);
+        }
+      } catch (e) {
+        console.error('Error asking AI copilot:', e);
+        if (tacBox) {
+          tacBox.textContent = 'Tactical advice: Bowl disciplined length on off-stump channel with deep backward square leg and deep midwicket protection.';
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // Broadcast Canvas Visualizations
     function drawWinChart() {
       const canvas = document.getElementById('win-chart-canvas');
       if (!canvas) return;
@@ -2956,38 +3238,300 @@
       const h = canvas.height;
 
       ctx.clearRect(0, 0, w, h);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(0, h / 2);
-      ctx.lineTo(w, h / 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
+
+      const padLeft = 44;
+      const padRight = 20;
+      const padTop = 24;
+      const padBottom = 26;
+      const plotW = w - padLeft - padRight;
+      const plotH = h - padTop - padBottom;
+
+      // Axis Grid Lines
+      const gridLevels = [0, 25, 50, 75, 100];
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      gridLevels.forEach(pct => {
+        const y = padTop + plotH * (1 - pct / 100);
+        ctx.strokeStyle = pct === 50 ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = pct === 50 ? 1.5 : 1;
+        if (pct === 50) {
+          ctx.setLineDash([4, 4]);
+        } else {
+          ctx.setLineDash([2, 4]);
+        }
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(w - padRight, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = pct === 50 ? '#38bdf8' : 'rgba(148, 163, 184, 0.6)';
+        ctx.fillText(`${pct}%`, padLeft - 6, y);
+      });
+
+      // 50% Equilibrium watermark
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.font = '10px "Inter", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('50% EQUILIBRIUM LINE', padLeft + 8, padTop + plotH * 0.5 - 6);
 
       if (winHistory.length < 2) return;
 
-      const step = w / Math.max(winHistory.length - 1, 10);
+      const overPoints = Math.max(winHistory.length, 10);
+      const stepX = plotW / Math.max(overPoints - 1, 1);
+
+      // Area gradient fill
+      const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+      grad.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+      grad.addColorStop(0.5, 'rgba(16, 185, 129, 0.12)');
+      grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+      ctx.beginPath();
+      winHistory.forEach((val, i) => {
+        const x = padLeft + i * stepX;
+        const y = padTop + plotH * (1 - Math.min(Math.max(val, 0), 100) / 100);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      const lastX = padLeft + (winHistory.length - 1) * stepX;
+      ctx.lineTo(lastX, padTop + plotH);
+      ctx.lineTo(padLeft, padTop + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Smooth line
       ctx.beginPath();
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 2.5;
-
       winHistory.forEach((val, i) => {
-        const x = i * step;
-        const y = h - (val / 100) * h;
+        const x = padLeft + i * stepX;
+        const y = padTop + plotH * (1 - Math.min(Math.max(val, 0), 100) / 100);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
 
-      ctx.lineTo((winHistory.length - 1) * step, h);
-      ctx.lineTo(0, h);
-      ctx.closePath();
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
-      grad.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
-      ctx.fillStyle = grad;
+      // Current point dot
+      const latestVal = winHistory[winHistory.length - 1];
+      const currX = padLeft + (winHistory.length - 1) * stepX;
+      const currY = padTop + plotH * (1 - Math.min(Math.max(latestVal, 0), 100) / 100);
+
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.arc(currX, currY, 4.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    function drawLivePitchMap() {
+      const canvas = document.getElementById('live-pitch-map-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const pLeft = w * 0.28;
+      const pWidth = w * 0.44;
+      const pTop = 16;
+      const pHeight = h - 32;
+
+      ctx.fillStyle = '#18362b';
+      ctx.fillRect(pLeft, pTop, pWidth, pHeight);
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(pLeft, pTop, pWidth, pHeight);
+
+      const bowlCreaseY = pTop + pHeight * 0.12;
+      const batCreaseY = pTop + pHeight * 0.88;
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pLeft, bowlCreaseY);
+      ctx.lineTo(pLeft + pWidth, bowlCreaseY);
+      ctx.moveTo(pLeft, batCreaseY);
+      ctx.lineTo(pLeft + pWidth, batCreaseY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f59e0b';
+      for (let i = -1; i <= 1; i++) {
+        ctx.fillRect(w * 0.5 + i * 6 - 2, bowlCreaseY - 8, 4, 8);
+        ctx.fillRect(w * 0.5 + i * 6 - 2, batCreaseY, 4, 8);
+      }
+
+      const zones = [
+        { name: 'Yorker', y: pTop + pHeight * 0.74, h: pHeight * 0.14, color: 'rgba(244, 63, 94, 0.15)', text: 'Yorker (16% wickets)' },
+        { name: 'Full', y: pTop + pHeight * 0.58, h: pHeight * 0.16, color: 'rgba(56, 189, 248, 0.12)', text: 'Full Length' },
+        { name: 'Good', y: pTop + pHeight * 0.38, h: pHeight * 0.20, color: 'rgba(16, 185, 129, 0.18)', text: 'Good Length (Optimal Control)' },
+        { name: 'Short', y: pTop + pHeight * 0.16, h: pHeight * 0.22, color: 'rgba(234, 179, 8, 0.12)', text: 'Short Pitch' }
+      ];
+
+      ctx.font = '10px "Inter", sans-serif';
+      ctx.textAlign = 'left';
+      zones.forEach(z => {
+        ctx.fillStyle = z.color;
+        ctx.fillRect(pLeft + 2, z.y, pWidth - 4, z.h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.strokeRect(pLeft + 2, z.y, pWidth - 4, z.h);
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillText(z.text, pLeft + 8, z.y + 14);
+      });
+
+      const spots = [
+        { x: w * 0.48, y: pTop + pHeight * 0.50, runs: 0, wicket: false },
+        { x: w * 0.52, y: pTop + pHeight * 0.44, runs: 1, wicket: false },
+        { x: w * 0.46, y: pTop + pHeight * 0.76, runs: 4, wicket: false },
+        { x: w * 0.50, y: pTop + pHeight * 0.46, runs: 0, wicket: false },
+        { x: w * 0.54, y: pTop + pHeight * 0.41, runs: 0, wicket: true }
+      ];
+
+      spots.forEach((s, idx) => {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, idx === spots.length - 1 ? 6.5 : 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = s.wicket ? '#f43f5e' : (s.runs >= 4 ? '#38bdf8' : (s.runs > 0 ? '#10b981' : '#94a3b8'));
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '11px "Inter", sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText('Live Pitch Landing & Heatmap', w - 16, 22);
+    }
+
+    function drawLiveWagonWheel() {
+      const canvas = document.getElementById('live-wagon-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const rBound = Math.min(cx, cy) - 20;
+      const rCircle = rBound * 0.48;
+
+      ctx.fillStyle = '#143126';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBound, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rCircle, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(cx - 4, cy - 12, 8, 24);
+
+      const sectors = ['Fine Leg', 'Square Leg', 'Midwicket', 'Long On', 'Long Off', 'Cover', 'Point', 'Third Man'];
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * 45 - 90) * Math.PI / 180;
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(ang) * rBound, cy + Math.sin(ang) * rBound);
+        ctx.stroke();
+
+        const labelAng = ((i * 45 + 22.5) - 90) * Math.PI / 180;
+        const lx = cx + Math.cos(labelAng) * (rBound * 0.85);
+        const ly = cy + Math.sin(labelAng) * (rBound * 0.85);
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.7)';
+        ctx.font = '9px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sectors[i], lx, ly);
+      }
+
+      const shots = [
+        { angle: 35, dist: 0.95, runs: 6, color: '#c084fc' },
+        { angle: 120, dist: 0.90, runs: 4, color: '#38bdf8' },
+        { angle: 220, dist: 0.55, runs: 1, color: '#10b981' },
+        { angle: 300, dist: 0.92, runs: 4, color: '#38bdf8' },
+        { angle: 75, dist: 0.65, runs: 2, color: '#10b981' },
+        { angle: 160, dist: 0.40, runs: 1, color: '#10b981' }
+      ];
+
+      shots.forEach(s => {
+        const rad = (s.angle - 90) * Math.PI / 180;
+        const tx = cx + Math.cos(rad) * (rBound * s.dist);
+        const ty = cy + Math.sin(rad) * (rBound * s.dist);
+
+        ctx.strokeStyle = s.color;
+        ctx.lineWidth = s.runs >= 4 ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(tx, ty, s.runs >= 4 ? 4 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    function drawLiveField() {
+      const canvas = document.getElementById('live-field-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const rBound = Math.min(cx, cy) - 20;
+      const rRing = rBound * 0.46;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#18362b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBound, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, rRing, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(cx - 5, cy - 18, 10, 36);
+
+      currentField.forEach(f => {
+        const rad = (f.angle - 90) * Math.PI / 180;
+        const distRatio = Math.min(f.distance / 70.0, 0.95);
+        const fx = cx + Math.cos(rad) * (rBound * distRatio);
+        const fy = cy + Math.sin(rad) * (rBound * distRatio);
+
+        ctx.fillStyle = f.distance > 30 ? '#38bdf8' : '#10b981';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '9px "Inter", sans-serif';
+        ctx.fillText(f.name, fx + 6, fy + 3);
+      });
     }
 
     function drawGridWinChart() {
@@ -3399,6 +3943,7 @@
       }
 
       connectWebSocket();
+      drawWinChart();
       drawPitch3D();
       drawCricketField();
       queryMatchup();

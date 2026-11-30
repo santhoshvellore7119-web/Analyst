@@ -15,6 +15,7 @@ from pitchiq.engine.adapters import FeedAdapter, ReplayAdapter, ManualScorerAdap
 from pitchiq.engine.simulator import simulator
 from pitchiq.engine.ball_tracking import ball_tracker
 from pitchiq.engine.field_optimizer import field_optimizer
+from pitchiq.engine.ai_copilot import ai_copilot
 
 class LiveFeedManager:
     def __init__(self):
@@ -148,6 +149,9 @@ class LiveFeedManager:
         self.event_counter += 1
         self.last_delivery = deliv_dict
 
+        ai_commentary = ai_copilot.generate_ball_commentary(deliv_dict, sim_res)
+        ai_advice = ai_copilot.get_tactical_copilot_advice(deliv_dict)
+
         packet = {
             "type": "LIVE_DELIVERY",
             "adapter_type": self.adapter_type,
@@ -157,6 +161,8 @@ class LiveFeedManager:
             "next_ball_probabilities": probs_dict,
             "ball_tracking": traj,
             "field_analysis": field_state,
+            "ai_commentary": ai_commentary,
+            "ai_advice": ai_advice,
             "pipeline_latency_ms": pipeline_latency_ms,
             "timestamp": time.time(),
             "win_prob_history": self.win_prob_history
