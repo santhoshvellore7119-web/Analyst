@@ -48,17 +48,16 @@ class TestFeedAdapters(unittest.TestCase):
         asyncio.run(valid_adapter.close())
 
     def test_live_match_scanner_discovery(self):
-        """Tests that LiveMatchScanner discovers active global matches across Test, ODI, T20."""
+        """Tests that LiveMatchScanner discovers active matches from registry with honest badges."""
         from pitchiq.engine.live_discovery import live_scanner
         matches = live_scanner.scan_active_matches(force_refresh=True)
-        self.assertGreaterEqual(len(matches), 3)
-        formats = {m["format"] for m in matches}
-        self.assertIn("TEST", formats)
-        self.assertIn("ODI", formats)
-        self.assertIn("T20", formats)
+        self.assertGreaterEqual(len(matches), 1)
         for m in matches:
-            self.assertIn("live_speed_kmh", m)
-            self.assertGreater(m["live_speed_kmh"], 100.0)
+            self.assertIn("match_id", m)
+            self.assertIn("team1", m)
+            self.assertIn("team2", m)
+            self.assertIn("badge", m)
+            self.assertIn(m["badge"], ["LIVE", "REPLAY", "SIMULATED"])
 
     def test_continuous_learner_ledger(self):
         """Tests that ContinuousLearner ledger records adaptation entries and reports healthy status."""

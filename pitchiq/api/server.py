@@ -222,8 +222,8 @@ async def get_providers_status():
 
 @app.get("/api/live/matches")
 async def get_live_matches(force_refresh: bool = False):
-    """Discovers in-progress live cricket matches across T20, ODI, and Test."""
-    fixtures = live_scanner.scan_active_matches(force_refresh=force_refresh)
+    """Discovers in-progress live cricket matches across T20, ODI, and Test directly via Provider Registry."""
+    fixtures = await live_scanner.scan_active_matches_async(force_refresh=force_refresh)
     return {
         "active_count": len(fixtures),
         "matches": fixtures
@@ -374,59 +374,53 @@ async def get_research_worm(match_id: str):
 
 # Live Match Global Discovery Endpoints
 @app.get("/api/live/discover")
-async def discover_live_matches():
+async def discover_live_matches(force_refresh: bool = False):
     """Returns currently discovered in-progress cricket matches worldwide across Test, ODI, T20."""
+    matches = await live_scanner.scan_active_matches_async(force_refresh=force_refresh)
     return {
         "status": "success",
-        "matches": live_scanner.scan_active_matches()
+        "matches": matches
     }
 
 class ConnectLiveMatchRequest(BaseModel):
     match_id: str
+    provider_id: Optional[str] = None
 
 @app.post("/api/live/connect")
 async def connect_live_match(req: ConnectLiveMatchRequest):
-    """Connects the live feed engine directly to a discovered in-play match."""
+    """
+    Connects the live feed engine directly to a discovered match.
+    Switches adapter according to match provenance (CRICDATA, CRICBUZZ, REPLAY, MANUAL)
+    without fabricating synthetic scores or deliveries.
+    """
     m = live_scanner.get_match_by_id(req.match_id)
     if not m:
         raise HTTPException(status_code=404, detail="Live match not found")
-    
-    live_feed.manual_scorer.match_id = m["match_id"]
-    live_feed.manual_scorer.current_score = m["current_score"]
-    live_feed.manual_scorer.wickets = m["wickets"]
-    live_feed.manual_scorer.over = m["over"]
-    live_feed.manual_scorer.ball = m["ball"]
-    live_feed.manual_scorer.target = m.get("target", 0)
-    live_feed.manual_scorer.innings = m.get("innings", 1)
-    live_feed.manual_scorer.legal_balls = m["over"] * 6 + m["ball"]
-    await live_feed.switch_adapter("MANUAL")
-    
-    initial_delivery = CanonicalDelivery(
-        match_id=m["match_id"],
-        innings=m.get("innings", 1),
-        over=m["over"],
-        ball=m["ball"],
-        batter=m.get("striker", "Striker"),
-        bowler=m.get("bowler", "Bowler"),
-        non_striker=m.get("non_striker", "Non-Striker"),
-        runs_batter=0,
-        runs_extras=0,
-        total_runs=0,
-        is_wicket=False,
-        batter_hand="RHB",
-        bowler_type=m.get("bowler_type", "Right-arm Pace"),
-        current_score=m["current_score"],
-        wickets=m["wickets"],
-        balls_remaining=max(0, 120 - (m["over"] * 6 + m["ball"])),
-        target=m.get("target", 0),
-        runs_needed=m.get("runs_needed", 0),
-        phase="death" if m["over"] >= 15 else ("middle" if m["over"] >= 6 else "powerplay"),
-        timestamp=time.time()
-    )
-    await live_feed.process_delivery(initial_delivery)
+
+    provider = (req.provider_id or m.get("provider", "REPLAY")).upper()
+    venue = m.get("venue", "Unknown Venue")
+    live_feed.current_venue = venue
+    live_feed.current_match_id = req.match_id
+
+    # Switch feed to target provider adapter
+    if provider in ["CRICDATA", "CRICBUZZ", "SPORTMONKS"]:
+        await live_feed.switch_adapter("REAL_LIVE", provider_id=provider, match_id=req.match_id)
+    elif provider == "MANUAL":
+        await live_feed.switch_adapter("MANUAL", match_id=req.match_id)
+    else:
+        # Replay adapter with actual DuckDB match_id
+        raw_match_id = str(m.get("provider_match_id", req.match_id.replace("replay_", "")))
+        await live_feed.switch_adapter("REPLAY", match_id=raw_match_id, speed=1.0)
+
+    # Start live feed consumer
+    live_feed.start()
+
     return {
         "status": "connected",
-        "match": m
+        "match": m,
+        "operating_mode": live_feed.operating_mode.value,
+        "provenance_badge": live_feed.provenance_badge,
+        "active_adapter": live_feed.adapter_type
     }
 
 # Autonomous Continuous Learning Endpoints

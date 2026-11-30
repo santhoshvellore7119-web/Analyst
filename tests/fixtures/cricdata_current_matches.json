@@ -1,0 +1,55 @@
+{
+  "apikey": "TEST_KEY_CRICDATA",
+  "status": "success",
+  "data": [
+    {
+      "id": "cric_t20_001",
+      "name": "India vs Australia, 3rd T20I",
+      "matchType": "t20",
+      "status": "India won toss and chose to bat",
+      "venue": "Melbourne Cricket Ground, Melbourne",
+      "date": "2026-11-30",
+      "dateTimeGMT": "2026-11-30T08:00:00",
+      "teams": ["India", "Australia"],
+      "teamInfo": [
+        {"name": "India", "shortname": "IND", "img": "https://example.com/ind.png"},
+        {"name": "Australia", "shortname": "AUS", "img": "https://example.com/aus.png"}
+      ],
+      "score": [
+        {"r": 148, "w": 3, "o": 16.2, "inning": "India Inning 1"}
+      ],
+      "series_id": "bgt_2026",
+      "matchStarted": true,
+      "matchEnded": false,
+      "bbbEnabled": true
+    },
+    {
+      "id": "cric_odi_002",
+      "name": "England vs South Africa, 2nd ODI",
+      "matchType": "odi",
+      "status": "South Africa need 84 runs to win",
+      "venue": "Lord's, London",
+      "date": "2026-11-30",
+      "dateTimeGMT": "2026-11-30T10:00:00",
+      "teams": ["England", "South Africa"],
+      "teamInfo": [
+        {"name": "England", "shortname": "ENG", "img": "https://example.com/eng.png"},
+        {"name": "South Africa", "shortname": "SA", "img": "https://example.com/sa.png"}
+      ],
+      "score": [
+        {"r": 284, "w": 10, "o": 49.2, "inning": "England Inning 1"},
+        {"r": 201, "w": 4, "o": 35.0, "inning": "South Africa Inning 2"}
+      ],
+      "series_id": "eng_sa_2026",
+      "matchStarted": true,
+      "matchEnded": false,
+      "bbbEnabled": false
+    }
+  ],
+  "info": {
+    "hitsToday": 12,
+    "hitsLimit": 100,
+    "credits": 250,
+    "serverTimestamp": 1733000000
+  }
+}

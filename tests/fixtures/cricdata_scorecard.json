@@ -1,0 +1,21 @@
+{
+  "status": "success",
+  "data": {
+    "id": "cric_odi_002",
+    "name": "England vs South Africa, 2nd ODI",
+    "scorecard": [
+      {
+        "inning": "England Inning 1",
+        "batsman": [
+          {"name": "JM Bairstow", "r": 54, "b": 48, "4s": 7, "6s": 1, "out": "c de Kock b Rabada"},
+          {"name": "DJ Malan", "r": 82, "b": 94, "4s": 9, "6s": 2, "out": "b Maharaj"}
+        ],
+        "bowling": [
+          {"name": "K Rabada", "o": 10.0, "m": 1, "r": 52, "w": 3},
+          {"name": "KA Maharaj", "o": 10.0, "m": 0, "r": 44, "w": 2}
+        ],
+        "totals": {"R": 284, "O": 49.2, "W": 10}
+      }
+    ]
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "status": "success",
+  "data": {
+    "id": "cric_t20_001",
+    "name": "India vs Australia, 3rd T20I",
+    "bbb": [
+      {
+        "id": "bbb_001",
+        "inning": 1,
+        "over": 0,
+        "ball": 1,
+        "batsman": {"name": "Rohit Sharma", "id": "p_rohit"},
+        "bowler": {"name": "Mitchell Starc", "id": "p_starc"},
+        "nonStriker": {"name": "Shubman Gill", "id": "p_gill"},
+        "runs": 0,
+        "extras": 0,
+        "extraType": null,
+        "isWicket": false,
+        "dismissal": null,
+        "speed": 144.5,
+        "commentary": "Starc to Rohit, no run, full and swinging outside off, left alone."
+      },
+      {
+        "id": "bbb_002",
+        "inning": 1,
+        "over": 0,
+        "ball": 2,
+        "batsman": {"name": "Rohit Sharma", "id": "p_rohit"},
+        "bowler": {"name": "Mitchell Starc", "id": "p_starc"},
+        "nonStriker": {"name": "Shubman Gill", "id": "p_gill"},
+        "runs": 4,
+        "extras": 0,
+        "extraType": null,
+        "isWicket": false,
+        "dismissal": null,
+        "speed": 142.8,
+        "commentary": "Starc to Rohit, FOUR runs! Glorious cover drive through the gap."
+      },
+      {
+        "id": "bbb_003",
+        "inning": 1,
+        "over": 0,
+        "ball": 3,
+        "batsman": {"name": "Rohit Sharma", "id": "p_rohit"},
+        "bowler": {"name": "Mitchell Starc", "id": "p_starc"},
+        "nonStriker": {"name": "Shubman Gill", "id": "p_gill"},
+        "runs": 0,
+        "extras": 1,
+        "extraType": "wide",
+        "isWicket": false,
+        "dismissal": null,
+        "speed": 140.1,
+        "commentary": "Starc to Rohit, 1 wide down leg side."
+      },
+      {
+        "id": "bbb_004",
+        "inning": 1,
+        "over": 0,
+        "ball": 3,
+        "batsman": {"name": "Rohit Sharma", "id": "p_rohit"},
+        "bowler": {"name": "Mitchell Starc", "id": "p_starc"},
+        "nonStriker": {"name": "Shubman Gill", "id": "p_gill"},
+        "runs": 1,
+        "extras": 0,
+        "extraType": null,
+        "isWicket": false,
+        "dismissal": null,
+        "speed": 141.0,
+        "commentary": "Starc to Rohit, 1 run, guided to third man."
+      },
+      {
+        "id": "bbb_005",
+        "inning": 1,
+        "over": 0,
+        "ball": 4,
+        "batsman": {"name": "Shubman Gill", "id": "p_gill"},
+        "bowler": {"name": "Mitchell Starc", "id": "p_starc"},
+        "nonStriker": {"name": "Rohit Sharma", "id": "p_rohit"},
+        "runs": 0,
+        "extras": 0,
+        "extraType": null,
+        "isWicket": true,
+        "dismissal": "bowled",
+        "dismissedPlayer": "Shubman Gill",
+        "newBatter": "Virat Kohli",
+        "speed": 146.2,
+        "commentary": "OUT! Starc strikes! Inswinging yorker rattles the off stump."
+      }
+    ]
+  }
+}

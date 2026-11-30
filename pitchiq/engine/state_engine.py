@@ -23,13 +23,23 @@ class MatchStateManager:
         target: int = 0,
         max_overs: Optional[int] = None,
         team1: str = "Team 1",
-        team2: str = "Team 2"
+        team2: str = "Team 2",
+        venue: str = "Unknown Venue",
+        day: Optional[int] = None,
+        session: Optional[int] = None,
+        scheduled_overs_per_day: int = 90,
+        scheduled_overs_remaining: Optional[int] = None
     ):
         self.match_id = match_id
         self.format = format.upper()
         self.team1 = team1
         self.team2 = team2
+        self.venue = venue
         self.target = target
+        self.day = day
+        self.session = session
+        self.scheduled_overs_per_day = scheduled_overs_per_day
+        self.scheduled_overs_remaining = scheduled_overs_remaining
 
         # Set format parameters
         if max_overs is not None:
@@ -70,8 +80,22 @@ class MatchStateManager:
         # Fall of Wickets
         self.fall_of_wickets: List[Dict[str, Any]] = []
 
+    def update_day_session(
+        self,
+        day: Optional[int] = None,
+        session: Optional[int] = None,
+        scheduled_overs_remaining: Optional[int] = None
+    ) -> None:
+        """Updates day and session context for Test matches."""
+        if day is not None:
+            self.day = day
+        if session is not None:
+            self.session = session
+        if scheduled_overs_remaining is not None:
+            self.scheduled_overs_remaining = scheduled_overs_remaining
+
     def get_phase(self) -> str:
-        """Determines phase based on format and current over."""
+        """Determines phase based on format, overs, day, and session."""
         if self.format == "T20":
             if self.over < 6:
                 return "powerplay"
@@ -87,13 +111,30 @@ class MatchStateManager:
             else:
                 return "powerplay_3"
         else: # TEST
-            return f"session_{(self.over // 30) % 3 + 1}"
+            if self.session is not None:
+                return f"session_{self.session}"
+            calc_session = (self.over // 30) % 3 + 1
+            return f"session_{calc_session}"
 
     def get_balls_remaining(self) -> int:
-        """Returns legal balls remaining in limited overs or 600 for Test."""
+        """
+        Returns legal balls remaining.
+        For limited overs: max_legal_balls - legal_balls.
+        For Test cricket: computed from scheduled overs remaining across remaining days and sessions.
+        """
         if self.max_legal_balls:
             return max(0, self.max_legal_balls - self.legal_balls)
-        return 600 # Default open horizon for Test cricket
+        
+        # Test cricket dynamic balls remaining calculation
+        if self.scheduled_overs_remaining is not None:
+            return max(0, self.scheduled_overs_remaining * 6)
+        
+        current_day = self.day if self.day is not None else 1
+        days_left_after_today = max(0, 5 - current_day)
+        overs_bowled_today = self.over % self.scheduled_overs_per_day
+        overs_left_today = max(0, self.scheduled_overs_per_day - overs_bowled_today)
+        total_overs_remaining = (days_left_after_today * self.scheduled_overs_per_day) + overs_left_today
+        return max(0, total_overs_remaining * 6)
 
     def get_crr(self) -> float:
         """Calculates Current Run Rate (runs per 6 legal balls)."""
@@ -124,22 +165,37 @@ class MatchStateManager:
         non_striker: Optional[str] = None,
         batter_hand: str = "RHB",
         bowler_type: str = "Right-arm Pace",
-        speed_kmh: Optional[float] = None
+        speed_kmh: Optional[float] = None,
+        new_batter: Optional[str] = None,
+        day: Optional[int] = None,
+        session: Optional[int] = None
     ) -> CanonicalDelivery:
         """
-        Advances the match state machine based on true cricket laws.
-        Correctly updates strike rotation, overs, extras, and bowler stats.
+        Advances the match state machine based on true cricket laws (MCC Laws 18, 21, 22).
+        Rigorous handling of:
+        - Strike rotation on odd runs off the bat, byes/leg-byes, and no-ball combinations.
+        - Wides & No-balls: legal ball count does not advance; extras charged appropriately.
+        - Byes & Leg-byes: legal ball advances, 0 runs charged to bowler, strike rotates on odd runs.
+        - Run out attribution (striker vs non-striker) and replacement batter placement.
+        - Dynamic Test cricket session and day progression.
         """
+        if day is not None:
+            self.day = day
+        if session is not None:
+            self.session = session
+
         self.striker = batter
         if non_striker:
             self.non_striker = non_striker
         self.current_bowler = bowler
         self.ball_seq += 1
 
-        # 1. Determine delivery legality
+        # 1. Determine delivery legality and extra classifications
         norm_extra = (extra_type or "").lower().strip()
         is_wide = "wide" in norm_extra
-        is_noball = "noball" in norm_extra or "no-ball" in norm_extra
+        is_noball = "noball" in norm_extra or "no-ball" in norm_extra or "no ball" in norm_extra
+        is_bye = "bye" in norm_extra and "leg" not in norm_extra
+        is_legbye = "legbye" in norm_extra or "leg-bye" in norm_extra or "leg bye" in norm_extra
         is_legal = not (is_wide or is_noball)
 
         total_runs = runs_batter + extra_runs
@@ -199,7 +255,8 @@ class MatchStateManager:
                 "runs": 0, "balls": 0, "fours": 0, "sixes": 0, "dots": 0, "is_out": False
             }
         self.batting_scorecard[self.striker]["runs"] += runs_batter
-        if norm_extra not in ["wide"]:
+        # In cricket laws, batter faces a ball on all deliveries except wides
+        if not is_wide:
             self.batting_scorecard[self.striker]["balls"] += 1
             if runs_batter == 0 and total_runs == 0:
                 self.batting_scorecard[self.striker]["dots"] += 1
@@ -213,9 +270,23 @@ class MatchStateManager:
             self.bowling_scorecard[self.current_bowler] = {
                 "legal_balls": 0, "runs_conceded": 0, "wickets": 0, "dots": 0, "wides": 0, "noballs": 0
             }
-        # Runs charged to bowler: all runs EXCEPT byes and leg-byes
-        if norm_extra not in ["bye", "legbye", "leg-bye"]:
-            self.bowling_scorecard[self.current_bowler]["runs_conceded"] += total_runs
+        
+        # Runs charged to bowler per MCC Law:
+        # Wides: all runs charged to bowler
+        # No-balls: 1 penalty run + runs off bat (byes on noballs are not charged to bowler)
+        # Byes & Leg-byes: 0 runs charged to bowler
+        # Standard delivery: all runs charged to bowler
+        if is_wide:
+            bowler_runs_conceded = extra_runs
+        elif is_noball:
+            bowler_runs_conceded = runs_batter + (1 if extra_runs >= 1 else 0)
+        elif is_bye or is_legbye:
+            bowler_runs_conceded = 0
+        else:
+            bowler_runs_conceded = total_runs
+
+        self.bowling_scorecard[self.current_bowler]["runs_conceded"] += bowler_runs_conceded
+
         if is_legal:
             self.bowling_scorecard[self.current_bowler]["legal_balls"] += 1
             if total_runs == 0:
@@ -226,16 +297,20 @@ class MatchStateManager:
             self.bowling_scorecard[self.current_bowler]["noballs"] += 1
 
         # Wicket handling
+        out_player = dismissed_player or (self.striker if is_wicket else "")
         if is_wicket:
             self.wickets += 1
-            out_player = dismissed_player or self.striker
-            if out_player in self.batting_scorecard:
-                self.batting_scorecard[out_player]["is_out"] = True
-                self.batting_scorecard[out_player]["dismissal_kind"] = wicket_kind
-                self.batting_scorecard[out_player]["bowler"] = self.current_bowler
+            if out_player not in self.batting_scorecard:
+                self.batting_scorecard[out_player] = {
+                    "runs": 0, "balls": 0, "fours": 0, "sixes": 0, "dots": 0, "is_out": False
+                }
+            self.batting_scorecard[out_player]["is_out"] = True
+            self.batting_scorecard[out_player]["dismissal_kind"] = wicket_kind
+            self.batting_scorecard[out_player]["bowler"] = self.current_bowler
 
-            # Wickets credited to bowler: bowled, caught, lbw, stumped, hit wicket
-            if wicket_kind.lower() in ["bowled", "caught", "lbw", "stumped", "hit wicket"]:
+            # Wickets credited to bowler: bowled, caught, lbw, stumped, hit wicket, caught and bowled
+            credited_kinds = ["bowled", "caught", "lbw", "stumped", "hit wicket", "caught and bowled"]
+            if any(k in wicket_kind.lower() for k in credited_kinds) and "run out" not in wicket_kind.lower():
                 self.bowling_scorecard[self.current_bowler]["wickets"] += 1
 
             self.fall_of_wickets.append({
@@ -248,11 +323,33 @@ class MatchStateManager:
             self.partnership_runs = 0
             self.partnership_balls = 0
 
-        # 4. Strike Rotation Logic
-        # Odd runs off bat or byes rotate strike
-        strike_rotating_runs = runs_batter if norm_extra in ["", "noball"] else (runs_batter + (1 if norm_extra in ["bye", "legbye"] and total_runs % 2 == 1 else 0))
-        if strike_rotating_runs % 2 == 1:
+        # 4. Strike Rotation Logic (MCC Law 18)
+        # Determine physical runs completed by crossing between wickets
+        if is_wide:
+            physical_runs = max(0, extra_runs - 1)
+        elif is_noball:
+            if is_bye or is_legbye:
+                physical_runs = max(0, extra_runs - 1)
+            else:
+                physical_runs = runs_batter
+        elif is_bye or is_legbye:
+            physical_runs = extra_runs
+        else:
+            physical_runs = runs_batter
+
+        # Strike rotates if odd physical runs were completed
+        if physical_runs % 2 == 1:
             self.striker, self.non_striker = self.non_striker, self.striker
+
+        # If a wicket fell, replace the dismissed player with new_batter
+        if is_wicket:
+            incoming = new_batter or "New Batter"
+            if out_player == self.striker:
+                self.striker = incoming
+            elif out_player == self.non_striker:
+                self.non_striker = incoming
+            else:
+                self.striker = incoming
 
         # 5. Over Completion Check
         if is_legal and self.ball >= 6:

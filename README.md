@@ -31,13 +31,17 @@ The web dashboard opens automatically at [http://127.0.0.1:8000](http://127.0.0.
 
 ---
 
-## 2. Pluggable Real-Time Data Architecture
+## 2. Pluggable Real-Time Data Architecture & Operating Modes
 
-Real, legal, ball-by-ball live cricket feeds are rare and often restricted. PitchIQ does not rely on fragile web scraping. Instead, it provides a clean **FeedAdapter** interface with three built-in modes:
+PitchIQ features four explicit, honest operating modes with transparent provenance badges:
 
-1. **ManualScorerAdapter**: Interactive real-time scorer allowing you or any user to score an in-progress local or televised match ball-by-ball. This makes real live prediction immediately usable for any cricket match with zero external API dependencies.
-2. **ReplayAdapter**: High-fidelity replay of 1,243 historical matches with variable playback speeds ($1\times, 2\times, 5\times$) for testing, verification, and strategy simulation.
-3. **HttpPollAdapter**: A template adapter for polling external REST score APIs using custom API keys and field mapping configurations. Users are responsible for complying with their data provider's terms.
+1. **REAL_LIVE (`LIVE`)**: Genuine live API connection to external cricket data providers:
+   - **CricketData.org (CricAPI)**: Live match discovery (`currentMatches`), scorecards, and ball-by-ball commentary (`match_bbb`) when `bbbEnabled: true`. Configure `CRICAPI_KEY=your_key` in `.env`. Note: Free-tier accounts on CricAPI provide scorecard updates without ball telemetry; PitchIQ updates scorecard state honestly without fabricating synthetic balls.
+   - **RapidAPI Cricbuzz**: Active international and domestic fixtures with delivery-by-delivery commentary (`mcenter/v1/{id}/comm`). Configure `RAPIDAPI_KEY=your_key` in `.env`.
+   - **Sportmonks**: Official cricket API live scores. Configure `SPORTMONKS_TOKEN=your_token` in `.env`.
+2. **MANUAL_LIVE (`MANUAL`)**: Interactive real-time scorer allowing an analyst or user to score any in-progress match ball-by-ball with strict MCC Laws of Cricket enforcement (Laws 18, 21, 22: strike rotation on odd byes/leg-byes, no-ball combinations, run-outs, and new batter entry). Zero external API dependencies required.
+3. **HISTORICAL_REPLAY (`REPLAY`)**: High-fidelity replay of 1,243 historical matches from DuckDB at variable speeds ($1\times, 2\times, 5\times$) for strategy backtesting and demonstration.
+4. **SIMULATED_DEMO (`SIMULATED`)**: Synthesized demo match explicitly labeled as simulated. When an external connection drops, PitchIQ surfaces an explicit error rather than silently fabricating random walk data.
 
 ---
 

@@ -1,0 +1,272 @@
+"""
+Comprehensive integration tests for PitchIQ Real-World Cricket API Adapters:
+1. CricketDataOrgAdapter (CricAPI / CricketData.org)
+2. RapidApiCricbuzzAdapter (RapidAPI Cricbuzz)
+3. HttpPollAdapter (Generic REST score polling)
+4. LiveFeedManager operating modes and honest provenance badging
+5. Optional live network test (skipped when API key is not configured in .env)
+"""
+
+import unittest
+import json
+import os
+import asyncio
+from typing import Dict, Any, Optional
+
+from pitchiq.engine.adapters import (
+    CricketDataOrgAdapter,
+    RapidApiCricbuzzAdapter,
+    HttpPollAdapter,
+    ReplayAdapter,
+    ManualScorerAdapter,
+    adapter_registry
+)
+from pitchiq.engine.live_feed import LiveFeedManager, OperatingMode
+from pitchiq.data.schema import CanonicalDelivery, CanonicalMatch
+
+FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
+
+
+def load_fixture(filename: str) -> Dict[str, Any]:
+    with open(os.path.join(FIXTURES_DIR, filename), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+class TestRealApiIntegration(unittest.TestCase):
+
+    def setUp(self):
+        self.cricdata_matches_json = load_fixture("cricdata_current_matches.json")
+        self.cricdata_info_json = load_fixture("cricdata_match_info.json")
+        self.cricdata_bbb_json = load_fixture("cricdata_match_bbb.json")
+        self.cricdata_scorecard_json = load_fixture("cricdata_scorecard.json")
+        self.cricbuzz_matches_json = load_fixture("cricbuzz_matches.json")
+        self.cricbuzz_comm_json = load_fixture("cricbuzz_comm.json")
+        self.generic_poll_json = load_fixture("generic_score_poll.json")
+
+    def test_01_cricdata_discovery_and_parsing(self):
+        """Verifies CricketDataOrgAdapter parses currentMatches payload into CanonicalMatch."""
+        def mock_client(endpoint: str, params: Dict[str, str]):
+            if endpoint == "currentMatches":
+                return self.cricdata_matches_json
+            return None
+
+        adapter = CricketDataOrgAdapter(api_key="TEST_KEY", mock_client=mock_client)
+        connected = asyncio.run(adapter.connect())
+        self.assertTrue(connected)
+
+        matches = asyncio.run(adapter.discover_live_matches())
+        self.assertEqual(len(matches), 2)
+
+        m1 = matches[0]
+        self.assertEqual(m1.match_id, "cric_cric_t20_001")
+        self.assertEqual(m1.format, "T20")
+        self.assertEqual(m1.team1, "India")
+        self.assertEqual(m1.team2, "Australia")
+        self.assertIn("Melbourne", m1.venue)
+        self.assertEqual(m1.match_status, "LIVE")
+
+        m2 = matches[1]
+        self.assertEqual(m2.match_id, "cric_cric_odi_002")
+        self.assertEqual(m2.format, "ODI")
+        self.assertEqual(m2.team1, "England")
+        self.assertEqual(m2.team2, "South Africa")
+
+    def test_02_cricdata_ball_by_ball_and_deduplication(self):
+        """Verifies CricketDataOrgAdapter extracts genuine deliveries and handles bbbEnabled."""
+        def mock_client(endpoint: str, params: Dict[str, str]):
+            if endpoint == "match_bbb":
+                mid = params.get("id", "")
+                if "t20_001" in mid:
+                    return self.cricdata_bbb_json
+                return {"status": "success", "data": {"bbb": []}}
+            return None
+
+        adapter = CricketDataOrgAdapter(api_key="TEST_KEY", mock_client=mock_client)
+        asyncio.run(adapter.connect())
+
+        deliveries = asyncio.run(adapter.fetch_ball_by_ball("cric_t20_001", since_seq=0))
+        self.assertEqual(len(deliveries), 5)
+
+        # Delivery 1: Dot ball
+        d1 = deliveries[0]
+        self.assertEqual(d1.batter, "Rohit Sharma")
+        self.assertEqual(d1.bowler, "Mitchell Starc")
+        self.assertEqual(d1.runs_batter, 0)
+        self.assertTrue(d1.is_legal)
+        self.assertEqual(d1.speed_kmh, 144.5)
+        self.assertIsNotNone(d1.event_id)
+
+        # Delivery 3: Wide ball
+        d3 = deliveries[2]
+        self.assertFalse(d3.is_legal)
+        self.assertEqual(d3.extra_type, "wide")
+        self.assertEqual(d3.runs_extras, 1)
+
+        # Delivery 5: Wicket
+        d5 = deliveries[4]
+        self.assertTrue(d5.is_wicket)
+        self.assertEqual(d5.wicket_kind, "bowled")
+        self.assertEqual(d5.dismissed_player, "Shubman Gill")
+
+        # Incremental fetch with since_seq
+        incremental = asyncio.run(adapter.fetch_ball_by_ball("cric_t20_001", since_seq=3))
+        self.assertEqual(len(incremental), 2)
+        self.assertEqual(incremental[0].ball_seq, 4)
+        self.assertEqual(incremental[1].ball_seq, 5)
+
+        # Honesty check on match without bbb commentary enabled
+        no_bbb_delivs = asyncio.run(adapter.fetch_ball_by_ball("cric_odi_002", since_seq=0))
+        self.assertEqual(len(no_bbb_delivs), 0, "When bbb is unavailable, must return [] without fabricating events")
+
+    def test_03_cricbuzz_discovery_and_comm_parsing(self):
+        """Verifies RapidApiCricbuzzAdapter discovers matches and parses commentary."""
+        def mock_client(endpoint: str, params: Optional[Dict[str, str]] = None):
+            if "live" in endpoint:
+                return self.cricbuzz_matches_json
+            if "comm" in endpoint:
+                return self.cricbuzz_comm_json
+            return None
+
+        adapter = RapidApiCricbuzzAdapter(api_key="TEST_RAPID_KEY", mock_client=mock_client)
+        connected = asyncio.run(adapter.connect())
+        self.assertTrue(connected)
+
+        matches = asyncio.run(adapter.discover_live_matches())
+        self.assertGreaterEqual(len(matches), 1)
+        m = matches[0]
+        self.assertEqual(m.provider, "CRICBUZZ")
+        self.assertEqual(m.team1, "India")
+        self.assertEqual(m.team2, "Australia")
+        self.assertIn("Melbourne", m.venue)
+
+        deliveries = asyncio.run(adapter.fetch_ball_by_ball("cricbuzz_8801", since_seq=0))
+        self.assertEqual(len(deliveries), 4)
+
+        # Cricbuzz commentary was reversed to chronological order
+        # Earliest ball in fixture was ball 16.3 (Wicket)
+        wkt_ball = deliveries[0]
+        self.assertEqual(wkt_ball.over, 16)
+        self.assertEqual(wkt_ball.ball, 3)
+        self.assertTrue(wkt_ball.is_wicket)
+        self.assertEqual(wkt_ball.batter, "Suryakumar Yadav")
+        self.assertIsNone(wkt_ball.speed_kmh, "Cricbuzz commentary lacks radar speed; must be None honestly")
+
+        # Latest ball in fixture was ball 16.6 (SIX)
+        six_ball = deliveries[3]
+        self.assertEqual(six_ball.over, 16)
+        self.assertEqual(six_ball.ball, 6)
+        self.assertEqual(six_ball.runs_batter, 6)
+        self.assertEqual(six_ball.batter, "Hardik Pandya")
+
+    def test_04_http_poll_adapter_parsing_and_deduplication(self):
+        """Verifies HttpPollAdapter maps arbitrary REST score payloads to CanonicalDelivery."""
+        def mock_client(url: str):
+            return self.generic_poll_json
+
+        field_mapping = {
+            "match_id": "match_id",
+            "striker": "striker",
+            "bowler": "bowler",
+            "runs_scored": "runs_scored",
+            "extras": "extras",
+            "over": "over",
+            "ball": "ball"
+        }
+        adapter = HttpPollAdapter(
+            endpoint_url="https://api.example.com/live_feed",
+            poll_interval=1.0,
+            field_mapping=field_mapping,
+            mock_client=mock_client
+        )
+        connected = asyncio.run(adapter.connect())
+        self.assertTrue(connected)
+
+        delivery = adapter._extract_delivery(self.generic_poll_json)
+        self.assertIsNotNone(delivery)
+        self.assertEqual(delivery.match_id, "generic_live_99")
+        self.assertEqual(delivery.batter, "Jos Buttler")
+        self.assertEqual(delivery.bowler, "Shaheen Afridi")
+        self.assertEqual(delivery.runs_batter, 4)
+        self.assertEqual(delivery.over, 5)
+        self.assertEqual(delivery.ball, 3)
+        self.assertTrue(delivery.is_legal)
+
+    def test_05_live_feed_manager_operating_modes_and_provenance(self):
+        """Verifies explicit operating modes and provenance badges in LiveFeedManager."""
+        mgr = LiveFeedManager()
+
+        # 1. Default Mode: HISTORICAL_REPLAY
+        snap = mgr.get_current_snapshot()
+        self.assertEqual(snap["operating_mode"], "HISTORICAL_REPLAY")
+        self.assertEqual(snap["provenance_badge"], "REPLAY")
+
+        # 2. Switch to MANUAL_LIVE
+        asyncio.run(mgr.switch_adapter("MANUAL"))
+        snap_manual = mgr.get_current_snapshot()
+        self.assertEqual(snap_manual["operating_mode"], "MANUAL_LIVE")
+        self.assertEqual(snap_manual["provenance_badge"], "MANUAL")
+        self.assertEqual(snap_manual["connection_status"], "CONNECTED")
+
+        # 3. Switch to REAL_LIVE (with unconfigured key -> explicit error, not silent fallback)
+        asyncio.run(mgr.switch_adapter("REAL_LIVE", provider_id="CRICDATA"))
+        snap_live = mgr.get_current_snapshot()
+        self.assertEqual(snap_live["operating_mode"], "REAL_LIVE")
+        self.assertEqual(snap_live["provenance_badge"], "LIVE")
+        if not os.getenv("CRICAPI_KEY"):
+            self.assertEqual(snap_live["connection_status"], "DISCONNECTED")
+            self.assertIsNotNone(snap_live["last_error"])
+
+    def test_06_live_feed_analytics_honest_inputs(self):
+        """Verifies live feed analytics pipeline uses genuine inputs and marks missing speed UNAVAILABLE."""
+        mgr = LiveFeedManager()
+        mgr.current_venue = "Melbourne Cricket Ground"
+
+        # Delivery without speed measurement
+        d_no_speed = CanonicalDelivery(
+            match_id="live_test_01",
+            format="T20",
+            innings=1,
+            over=2,
+            ball=3,
+            batter="V Kohli",
+            bowler="PJ Cummins",
+            runs_batter=1,
+            speed_kmh=None
+        )
+        packet1 = asyncio.run(mgr.process_delivery(d_no_speed))
+        self.assertEqual(packet1["ball_tracking"]["status"], "UNAVAILABLE")
+        self.assertEqual(packet1["ball_tracking"]["badge"], "UNAVAILABLE")
+        self.assertEqual(packet1["field_analysis"]["tracking_source"], "THEORETICAL_MODEL")
+
+        # Delivery with radar speed measurement
+        d_with_speed = CanonicalDelivery(
+            match_id="live_test_01",
+            format="T20",
+            innings=1,
+            over=2,
+            ball=4,
+            batter="V Kohli",
+            bowler="PJ Cummins",
+            runs_batter=0,
+            speed_kmh=142.5
+        )
+        packet2 = asyncio.run(mgr.process_delivery(d_with_speed))
+        self.assertEqual(packet2["ball_tracking"]["telemetry_source"], "RADAR_TELEMETRY")
+        self.assertTrue(packet2["ball_tracking"]["is_simulated"])
+        self.assertEqual(packet2["ball_tracking"]["badge"], "SIMULATED")
+
+    def test_07_live_network_optional(self):
+        """Optional live test querying external CricketData.org API when CRICAPI_KEY is configured."""
+        key = os.getenv("CRICAPI_KEY", "")
+        if not key:
+            raise unittest.SkipTest("CRICAPI_KEY not configured in .env - skipping external live network call.")
+
+        adapter = CricketDataOrgAdapter(api_key=key)
+        connected = asyncio.run(adapter.connect())
+        self.assertTrue(connected)
+        matches = asyncio.run(adapter.discover_live_matches())
+        self.assertIsInstance(matches, list)
+
+
+if __name__ == "__main__":
+    unittest.main()

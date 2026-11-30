@@ -264,6 +264,103 @@ class TestCanonicalSchemaAndStateEngine(unittest.TestCase):
         self.assertEqual(manager.partnership_runs, 0)
         self.assertEqual(manager.partnership_balls, 0)
 
+    def test_08_mcc_laws_strike_rotation_and_extras(self):
+        """Verifies MCC Laws 18, 21, 22: byes/leg-byes, no-balls with byes, and run-outs."""
+        manager = MatchStateManager(
+            match_id="m_mcc_laws",
+            format="T20",
+            team1="IND",
+            team2="AUS"
+        )
+        manager.striker = "Rohit Sharma"
+        manager.non_striker = "Shubman Gill"
+
+        # 1. Bye single: 1 bye extra -> legal ball advances, 0 runs to batter, 0 to bowler, strike rotates!
+        d1 = manager.process_delivery(
+            batter=manager.striker,
+            bowler="PJ Cummins",
+            runs_batter=0,
+            extra_runs=1,
+            extra_type="bye"
+        )
+        self.assertTrue(d1.is_legal)
+        self.assertEqual(manager.current_score, 1)
+        self.assertEqual(manager.legal_balls, 1)
+        self.assertEqual(manager.striker, "Shubman Gill", "1 bye must rotate strike to non-striker")
+        self.assertEqual(manager.batting_scorecard["Rohit Sharma"]["runs"], 0)
+        self.assertEqual(manager.batting_scorecard["Rohit Sharma"]["balls"], 1)
+        self.assertEqual(manager.bowling_scorecard["PJ Cummins"]["runs_conceded"], 0, "Byes are not charged to bowler")
+
+        # 2. Leg-bye 2 runs: 2 leg-byes -> legal ball advances, strike DOES NOT rotate (even physical runs)
+        d2 = manager.process_delivery(
+            batter=manager.striker,
+            bowler="PJ Cummins",
+            runs_batter=0,
+            extra_runs=2,
+            extra_type="legbye"
+        )
+        self.assertTrue(d2.is_legal)
+        self.assertEqual(manager.current_score, 3)
+        self.assertEqual(manager.legal_balls, 2)
+        self.assertEqual(manager.striker, "Shubman Gill", "2 legbyes must NOT rotate strike")
+        self.assertEqual(manager.bowling_scorecard["PJ Cummins"]["runs_conceded"], 0)
+
+        # 3. No-ball with 1 run off bat: illegal ball, 1 noball penalty charged to bowler + 1 run to batter.
+        # Batter ran 1 run -> strike rotates!
+        d3 = manager.process_delivery(
+            batter=manager.striker,
+            bowler="PJ Cummins",
+            runs_batter=1,
+            extra_runs=1,
+            extra_type="noball"
+        )
+        self.assertFalse(d3.is_legal)
+        self.assertEqual(manager.current_score, 5) # 3 + 1 + 1 = 5
+        self.assertEqual(manager.legal_balls, 2, "No-ball does not advance legal balls")
+        self.assertEqual(manager.striker, "Rohit Sharma", "1 run off bat on no-ball rotates strike")
+        self.assertEqual(manager.bowling_scorecard["PJ Cummins"]["runs_conceded"], 2, "Noball extra + batter run charged to bowler")
+
+        # 4. Run out of non-striker: dismissed player is non-striker (Shubman Gill), replaced by Virat Kohli
+        d4 = manager.process_delivery(
+            batter=manager.striker,
+            bowler="PJ Cummins",
+            runs_batter=0,
+            extra_runs=0,
+            is_wicket=True,
+            wicket_kind="run out",
+            dismissed_player="Shubman Gill",
+            new_batter="Virat Kohli"
+        )
+        self.assertEqual(manager.wickets, 1)
+        self.assertEqual(manager.striker, "Rohit Sharma", "Striker remains striker when non-striker is run out")
+        self.assertEqual(manager.non_striker, "Virat Kohli", "New batter takes non-striker's place")
+        self.assertEqual(manager.bowling_scorecard["PJ Cummins"]["wickets"], 0, "Run out is not credited to bowler")
+
+    def test_09_test_match_dynamics_and_remaining_balls(self):
+        """Verifies Test match session progression and accurate remaining ball calculations."""
+        manager = MatchStateManager(
+            match_id="m_test_dynamics",
+            format="TEST",
+            team1="ENG",
+            team2="AUS",
+            day=3,
+            session=2,
+            scheduled_overs_per_day=90
+        )
+        # Day 3, Session 2
+        manager.over = 45 # halfway through day 3
+        self.assertEqual(manager.get_phase(), "session_2")
+
+        # Balls remaining:
+        # Day 3 has 45 overs left. Days 4 and 5 have 90 each. Total overs left = 45 + 180 = 225 overs = 1,350 balls
+        balls_remaining = manager.get_balls_remaining()
+        self.assertEqual(balls_remaining, 1350)
+
+        # Update to Day 5, Session 3, with scheduled 20 overs remaining
+        manager.update_day_session(day=5, session=3, scheduled_overs_remaining=20)
+        self.assertEqual(manager.get_phase(), "session_3")
+        self.assertEqual(manager.get_balls_remaining(), 120, "20 overs remaining must equal 120 balls")
+
     def test_07_database_manager_migrations(self):
         """Verifies DuckDB schema migrations create all 11 tables and 3 views."""
         test_db_path = os.path.join(os.path.dirname(__file__), "test_stage1_migration.duckdb")

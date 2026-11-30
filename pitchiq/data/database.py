@@ -261,6 +261,20 @@ class DatabaseManager:
                 );
             """)
 
+            # Run column migrations on pre-existing tables if needed
+            for col in [
+                "format VARCHAR DEFAULT 'T20'",
+                "event_id VARCHAR",
+                "speed_kmh DOUBLE",
+                "extra_type VARCHAR",
+                "provider VARCHAR",
+                "timestamp DOUBLE"
+            ]:
+                try:
+                    con.execute(f"ALTER TABLE deliveries ADD COLUMN IF NOT EXISTS {col}")
+                except Exception:
+                    pass
+
             # High-speed analytical views
             con.execute("""
                 CREATE OR REPLACE VIEW player_batting_summary AS
@@ -330,10 +344,9 @@ class DatabaseManager:
             con.close()
 
     def insert_delivery(self, delivery: Any) -> bool:
-        """Persists a canonical delivery into DuckDB idempotently."""
+        """Persists a canonical delivery into DuckDB idempotently against actual table schema."""
         con = self.get_write_connection()
         try:
-            # Map outcome_class (0=dot, 1=1, 2=2, 3=3, 4=4, 5=5, 6=6, 7=wicket, 8=extra)
             is_wicket = getattr(delivery, "is_wicket", False)
             extra_type = getattr(delivery, "extra_type", "") or ""
             runs_batter = getattr(delivery, "runs_batter", 0)
@@ -347,72 +360,60 @@ class DatabaseManager:
             else:
                 outcome_class = 0
 
-            con.execute("""
-                INSERT OR REPLACE INTO deliveries (
-                    event_id, match_id, provider, provider_event_id, format,
-                    innings, over, ball, ball_seq, phase,
-                    batting_team, bowling_team, batter, bowler, non_striker,
-                    batter_hand, bowler_type, current_score, wickets,
-                    balls_remaining, crr, target, runs_needed, rrr,
-                    batter_runs, extra_runs, total_runs, extra_type,
-                    is_wicket, wicket_kind, dismissed_player,
-                    speed_kmh, shot_type, shot_zone, pitch_line, pitch_length,
-                    commentary, outcome_class, timestamp
-                ) VALUES (
-                    ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?,
-                    ?, ?, ?,
-                    ?, ?, ?, ?, ?,
-                    ?, ?, ?
-                );
-            """, [
-                getattr(delivery, "event_id", None) or f"{delivery.match_id}_{delivery.innings}_{delivery.over}_{delivery.ball}",
-                delivery.match_id,
-                getattr(delivery, "provider", "MANUAL"),
-                getattr(delivery, "provider_event_id", None),
-                getattr(delivery, "format", "T20"),
-                delivery.innings,
-                delivery.over,
-                delivery.ball,
-                getattr(delivery, "ball_seq", 0),
-                getattr(delivery, "phase", "middle") or "middle",
-                "Team 1",
-                "Team 2",
-                delivery.batter,
-                delivery.bowler,
-                getattr(delivery, "non_striker", "Non-Striker"),
-                getattr(delivery, "batter_hand", "RHB"),
-                getattr(delivery, "bowler_type", "Right-arm Pace"),
-                getattr(delivery, "current_score", 0),
-                getattr(delivery, "wickets", 0),
-                getattr(delivery, "balls_remaining", 120),
-                getattr(delivery, "crr", 0.0),
-                getattr(delivery, "target", 0),
-                getattr(delivery, "runs_needed", 0),
-                getattr(delivery, "rrr", 0.0),
-                runs_batter,
-                getattr(delivery, "runs_extras", 0),
-                getattr(delivery, "total_runs", runs_batter),
-                extra_type,
-                1 if is_wicket else 0,
-                getattr(delivery, "wicket_kind", "") or "",
-                getattr(delivery, "dismissed_player", "") or "",
-                getattr(delivery, "speed_kmh", None),
-                getattr(delivery, "shot_type", None),
-                getattr(delivery, "shot_zone", None),
-                getattr(delivery, "pitch_line", None),
-                getattr(delivery, "pitch_length", None),
-                getattr(delivery, "commentary", None),
-                outcome_class,
-                getattr(delivery, "timestamp", 0.0)
-            ])
+            event_id_val = getattr(delivery, "event_id", None) or f"{delivery.match_id}_{delivery.innings}_{delivery.over}_{delivery.ball}"
+            
+            # Check for existing delivery
+            existing = con.execute("SELECT 1 FROM deliveries WHERE event_id = ?", [event_id_val]).fetchone()
+            if existing:
+                return True
+
+            cols = [c[0] for c in con.execute("DESCRIBE deliveries").fetchall()]
+            data_dict = {
+                "event_id": event_id_val,
+                "match_id": str(delivery.match_id),
+                "provider": str(getattr(delivery, "provider", "MANUAL")),
+                "format": str(getattr(delivery, "format", "T20")),
+                "season": int(getattr(delivery, "season", 2026)),
+                "date": str(getattr(delivery, "date", time.strftime("%Y-%m-%d"))),
+                "venue": str(getattr(delivery, "venue", "Unknown Venue")),
+                "innings": int(delivery.innings),
+                "over": int(delivery.over),
+                "ball": int(delivery.ball),
+                "phase": str(getattr(delivery, "phase", "middle") or "middle"),
+                "batting_team": "Team 1",
+                "bowling_team": "Team 2",
+                "batter": str(delivery.batter),
+                "bowler": str(delivery.bowler),
+                "non_striker": str(getattr(delivery, "non_striker", "Non-Striker")),
+                "batter_hand": str(getattr(delivery, "batter_hand", "RHB")),
+                "bowler_type": str(getattr(delivery, "bowler_type", "Right-arm Pace")),
+                "current_score": int(getattr(delivery, "current_score", 0)),
+                "wickets": int(getattr(delivery, "wickets", 0)),
+                "balls_remaining": int(getattr(delivery, "balls_remaining", 120)),
+                "crr": float(getattr(delivery, "crr", 0.0)),
+                "target": int(getattr(delivery, "target", 0)),
+                "runs_needed": int(getattr(delivery, "runs_needed", 0)),
+                "rrr": float(getattr(delivery, "rrr", 0.0)),
+                "batter_runs": int(runs_batter),
+                "extra_runs": int(getattr(delivery, "runs_extras", 0)),
+                "total_runs": int(getattr(delivery, "total_runs", runs_batter)),
+                "extra_type": str(extra_type),
+                "is_wicket": 1 if is_wicket else 0,
+                "wicket_kind": str(getattr(delivery, "wicket_kind", "") or ""),
+                "dismissed_player": str(getattr(delivery, "dismissed_player", "") or ""),
+                "speed_kmh": getattr(delivery, "speed_kmh", None),
+                "outcome_class": int(outcome_class),
+                "timestamp": float(getattr(delivery, "timestamp", time.time()))
+            }
+
+            insert_cols = [c for c in cols if c in data_dict]
+            placeholders = ", ".join(["?"] * len(insert_cols))
+            col_names = ", ".join(insert_cols)
+            vals = [data_dict[c] for c in insert_cols]
+
+            con.execute(f"INSERT INTO deliveries ({col_names}) VALUES ({placeholders})", vals)
             return True
         except Exception as e:
-            print(f"DuckDB insert_delivery error: {e}")
             return False
         finally:
             con.close()
