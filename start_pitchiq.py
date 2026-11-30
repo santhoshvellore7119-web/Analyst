@@ -22,6 +22,19 @@ def main():
     host = "127.0.0.1"
     url = f"http://{host}:{port}"
 
+    # Pre-flight check: ensure DuckDB database exists on fresh clone
+    db_path = os.path.join(CURRENT_DIR, "pitchiq", "data", "pitchiq.duckdb")
+    if not os.path.exists(db_path):
+        print("=" * 65)
+        print("  Notice: PitchIQ database not found. Initializing dataset...")
+        print("=" * 65)
+        try:
+            from pitchiq.data.pipeline import extract_cricsheet_data
+            extract_cricsheet_data()
+        except Exception as e:
+            print(f"  [Warning] Automatic database initialization failed: {e}")
+            print("  Run 'python -m pitchiq.cli build-data' to build dataset.")
+
     print("=" * 65)
     print("  PitchIQ: Free Professional Cricket Analytics Platform")
     print("=" * 65)

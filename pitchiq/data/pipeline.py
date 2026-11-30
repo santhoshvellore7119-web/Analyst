@@ -17,6 +17,23 @@ RAW_ZIP_PATH = os.path.join(os.path.dirname(__file__), "raw", "ipl_json.zip")
 PLAYERS_CSV_PATH = os.path.join(os.path.dirname(__file__), "raw", "2024_players_details.csv")
 PROCESSED_DIR = os.path.join(os.path.dirname(__file__), "processed")
 DUCKDB_PATH = os.path.join(os.path.dirname(__file__), "pitchiq.duckdb")
+CRICSHEET_IPL_URL = "https://cricsheet.org/downloads/ipl_json.zip"
+
+def download_cricsheet_data(force: bool = False) -> str:
+    """Downloads Cricsheet IPL JSON zip archive if not present on disk."""
+    raw_dir = os.path.dirname(RAW_ZIP_PATH)
+    os.makedirs(raw_dir, exist_ok=True)
+    if os.path.exists(RAW_ZIP_PATH) and not force:
+        print(f"Cricsheet archive already present at: {RAW_ZIP_PATH}")
+        return RAW_ZIP_PATH
+
+    print(f"Downloading Cricsheet IPL dataset from {CRICSHEET_IPL_URL}...")
+    import urllib.request
+    req = urllib.request.Request(CRICSHEET_IPL_URL, headers={"User-Agent": "PitchIQ/0.1.0"})
+    with urllib.request.urlopen(req) as resp, open(RAW_ZIP_PATH, "wb") as out_f:
+        out_f.write(resp.read())
+    print(f"Downloaded Cricsheet archive ({os.path.getsize(RAW_ZIP_PATH):,} bytes) to {RAW_ZIP_PATH}")
+    return RAW_ZIP_PATH
 
 def normalize_name(name: str) -> str:
     """Normalize player names for entity resolution."""
@@ -116,6 +133,10 @@ def extract_cricsheet_data(max_matches: int = None):
     Parses Cricsheet JSON matches from ZIP.
     Extracts matches table, deliveries table, and point-in-time features.
     """
+    if not os.path.exists(RAW_ZIP_PATH):
+        print(f"Archive not found at {RAW_ZIP_PATH}, initiating automated download...")
+        download_cricsheet_data()
+
     print(f"Opening Cricsheet archive: {RAW_ZIP_PATH}")
     player_lookup = build_player_metadata_lookup()
 
