@@ -28,6 +28,7 @@ from pitchiq.engine.adapters import (
     RapidApiCricbuzzAdapter,
     adapter_registry
 )
+from pitchiq.engine.state_engine import MatchStateManager
 from pitchiq.engine.simulator import simulator
 from pitchiq.engine.ball_tracking import ball_tracker
 from pitchiq.engine.field_optimizer import field_optimizer
@@ -53,9 +54,11 @@ class LiveFeedManager:
         self.provenance_badge: str = "REPLAY"
         self.adapter: FeedAdapter = ReplayAdapter(speed_multiplier=1.0)
         self.manual_scorer = ManualScorerAdapter()
+        self.state_mgr: Optional[MatchStateManager] = None
         self.adapter_type: str = "REPLAY"
         self.current_match_id: Optional[str] = None
         self.current_venue: str = "Unknown Venue"
+        self.current_format: str = "T20"
         self.connection_status: str = "STANDBY"
         self.last_error: Optional[str] = None
         self.is_running: bool = False
@@ -133,6 +136,13 @@ class LiveFeedManager:
             self.adapter_type = provider_id
             self.connection_status = "CONNECTING"
             self.last_error = None
+        elif norm_type in ["SIMULATED", "SIMULATED_DEMO"]:
+            self.operating_mode = OperatingMode.SIMULATED_DEMO
+            self.provenance_badge = "SIMULATED"
+            self.adapter = self.manual_scorer # Demo uses controlled state
+            self.adapter_type = "SIMULATED"
+            self.connection_status = "CONNECTED"
+            self.last_error = None
         else: # Default: HISTORICAL_REPLAY
             match_id = kwargs.get("match_id")
             speed = float(kwargs.get("speed", 1.0))
@@ -162,6 +172,155 @@ class LiveFeedManager:
             self.stop()
             self.start()
 
+    async def connect_live_match(self, provider_id: str, match_id: str) -> Dict[str, Any]:
+        """
+        Executes the genuine 8-step live match connection workflow:
+        1. Select provider
+        2. Establish connection to provider
+        3. Retrieve match metadata
+        4. Retrieve current scorecard
+        5. Retrieve available ball-by-ball history
+        6. Initialise the correct match state in MatchStateManager
+        7. Start the provider's live update process
+        8. Broadcast connection state and events to WebSocket clients
+        """
+        # Step 1: Select provider
+        norm_provider = provider_id.upper().strip()
+        adapter = adapter_registry.get_adapter(norm_provider)
+        if not adapter:
+            raise ValueError(f"Unknown live data provider: {provider_id}")
+
+        # Step 2: Establish connection to provider
+        connected = await adapter.connect()
+        if not connected:
+            self.operating_mode = OperatingMode.REAL_LIVE
+            self.provenance_badge = "LIVE"
+            self.connection_status = "DISCONNECTED"
+            self.last_error = getattr(adapter, "last_error", f"Failed to connect to {norm_provider}")
+            await self.broadcast({
+                "type": "FEED_STATUS",
+                "operating_mode": self.operating_mode.value,
+                "provenance_badge": self.provenance_badge,
+                "connection_status": self.connection_status,
+                "error": self.last_error
+            })
+            return {
+                "success": False,
+                "status": "DISCONNECTED",
+                "error": self.last_error
+            }
+
+        # Step 3: Retrieve match metadata
+        match_info = await adapter.fetch_match_details(match_id)
+        if not match_info:
+            raise ValueError(f"Match metadata not found for match_id: {match_id}")
+
+        # Step 4: Retrieve current scorecard
+        scorecard = await adapter.fetch_scorecard(match_id)
+
+        # Step 5: Retrieve available ball-by-ball history
+        ball_history = await adapter.fetch_ball_by_ball(match_id, since_seq=0)
+
+        # Step 6: Initialise the correct match state
+        target_score = getattr(match_info, "target_score", 0) or 0
+        state_mgr = MatchStateManager(
+            match_id=match_id,
+            format=match_info.format,
+            team1=match_info.team1,
+            team2=match_info.team2,
+            venue=match_info.venue,
+            target=target_score
+        )
+
+        if ball_history:
+            # Replay historical balls through state manager to establish exact crease state
+            for d in ball_history:
+                state_mgr.process_delivery(
+                    batter=d.batter,
+                    bowler=d.bowler,
+                    runs_batter=d.runs_batter,
+                    extra_runs=d.runs_extras,
+                    extra_type=d.extra_type,
+                    is_wicket=d.is_wicket,
+                    wicket_kind=d.wicket_kind,
+                    dismissed_player=d.dismissed_player,
+                    non_striker=d.non_striker,
+                    batter_hand=d.batter_hand,
+                    bowler_type=d.bowler_type,
+                    speed_kmh=d.speed_kmh
+                )
+        elif scorecard:
+            # Scorecard-only tier: update match state aggregates without fabricating deliveries
+            if isinstance(scorecard, dict):
+                totals = scorecard.get("totals", {}) or (scorecard.get("score", [{}])[0] if isinstance(scorecard.get("score"), list) and scorecard.get("score") else {})
+                state_mgr.current_score = int(totals.get("R", totals.get("r", 0)) or 0)
+                state_mgr.wickets = int(totals.get("W", totals.get("w", 0)) or 0)
+                overs_flt = float(totals.get("O", totals.get("o", 0.0)) or 0.0)
+                state_mgr.over = int(overs_flt)
+                state_mgr.ball = int(round((overs_flt - int(overs_flt)) * 10))
+                state_mgr.legal_balls = state_mgr.over * 6 + state_mgr.ball
+
+        # Step 7: Configure live feed engine
+        if self.adapter:
+            await self.adapter.close()
+        self.adapter = adapter
+        self.adapter_type = norm_provider
+        self.operating_mode = OperatingMode.REAL_LIVE
+        self.provenance_badge = "LIVE"
+        self.current_match_id = match_id
+        self.current_venue = match_info.venue
+        self.current_format = match_info.format
+        self.connection_status = "CONNECTED"
+        self.last_error = None
+        self.state_mgr = state_mgr
+        setattr(adapter, "active_match_id", match_id)
+
+        # Start live background consumer
+        self.start()
+
+        # Step 8: Broadcast new connection event and snapshot to WebSocket clients
+        connection_packet = {
+            "type": "MATCH_CONNECTED",
+            "operating_mode": self.operating_mode.value,
+            "provenance_badge": self.provenance_badge,
+            "provider": norm_provider,
+            "match_id": match_id,
+            "match_info": {
+                "format": match_info.format,
+                "team1": match_info.team1,
+                "team2": match_info.team2,
+                "venue": match_info.venue,
+                "series": match_info.series_name,
+                "status": match_info.match_status
+            },
+            "state": {
+                "score": state_mgr.current_score,
+                "wickets": state_mgr.wickets,
+                "over": state_mgr.over,
+                "ball": state_mgr.ball,
+                "crr": state_mgr.get_crr(),
+                "rrr": state_mgr.get_rrr(),
+                "striker": state_mgr.striker,
+                "non_striker": state_mgr.non_striker,
+                "bowler": state_mgr.current_bowler
+            },
+            "telemetry_mode": "BALL_BY_BALL" if ball_history else "SCORECARD_ONLY",
+            "history_balls_ingested": len(ball_history),
+            "timestamp": time.time()
+        }
+        await self.broadcast(connection_packet)
+
+        return {
+            "success": True,
+            "status": "CONNECTED",
+            "operating_mode": self.operating_mode.value,
+            "provenance_badge": self.provenance_badge,
+            "match_info": connection_packet["match_info"],
+            "state": connection_packet["state"],
+            "telemetry_mode": connection_packet["telemetry_mode"],
+            "history_balls_ingested": len(ball_history)
+        }
+
     async def _async_commentary_broadcast(self, deliv_dict: Dict[str, Any], sim_res: Dict[str, Any]):
         """Non-blocking background worker to generate and broadcast AI TV commentary."""
         try:
@@ -174,13 +333,14 @@ class LiveFeedManager:
                 "ai_commentary": ai_commentary,
                 "ai_advice": ai_advice
             })
-        except Exception as e:
+        except Exception:
             pass
 
     async def process_delivery(self, delivery: CanonicalDelivery) -> Dict[str, Any]:
         """
         Executes the sub-second prediction and analytics pipeline:
-        1. Formats game state with genuine venue and situation
+        1. Formats game state with all 10 contextual features:
+           Match format, Innings, Overs, Legal balls, Venue, Batter, Bowler, Target, Current score, Wickets
         2. LightGBM next-ball outcome probabilities
         3. Monte Carlo forward simulations (offloaded to threadpool)
         4. Trajectory physics (real radar telemetry if available, else explicitly UNAVAILABLE)
@@ -192,18 +352,27 @@ class LiveFeedManager:
 
         # Genuine venue resolution without hardcoding
         venue_name = deliv_dict.get("venue") or self.current_venue or "Unknown Venue"
+        match_format = getattr(delivery, "format", None) or self.current_format or "T20"
+
+        legal_balls_val = getattr(delivery, "legal_balls", None)
+        if legal_balls_val is None:
+            legal_balls_val = delivery.over * 6 + delivery.ball
 
         situation = {
+            "format": match_format,
             "innings": delivery.innings,
             "over": delivery.over,
             "ball": delivery.ball,
+            "legal_balls": legal_balls_val,
             "current_score": delivery.current_score,
             "wickets": delivery.wickets,
             "balls_remaining": delivery.balls_remaining,
-            "crr": round((delivery.current_score / max(1.0, (120 - delivery.balls_remaining) / 6.0)), 2),
+            "crr": delivery.crr if hasattr(delivery, "crr") and delivery.crr > 0 else round((delivery.current_score * 6.0) / max(1, delivery.over * 6 + delivery.ball), 2),
             "target": delivery.target,
             "runs_needed": delivery.runs_needed,
-            "rrr": round((delivery.runs_needed / max(0.1, delivery.balls_remaining / 6.0)), 2) if delivery.innings == 2 else 0.0,
+            "rrr": delivery.rrr if hasattr(delivery, "rrr") and delivery.rrr > 0 else (round((delivery.runs_needed * 6.0) / max(1, delivery.balls_remaining), 2) if delivery.innings in [2, 4] and delivery.target > 0 else 0.0),
+            "batter": delivery.batter,
+            "bowler": delivery.bowler,
             "batter_hand": delivery.batter_hand,
             "bowler_type": delivery.bowler_type,
             "venue": venue_name
@@ -268,7 +437,7 @@ class LiveFeedManager:
         # Persist delivery into DuckDB repository with deduplication
         try:
             db_manager.insert_delivery(delivery)
-        except Exception as e:
+        except Exception:
             pass
 
         # Dispatch non-blocking AI commentary task
@@ -294,29 +463,56 @@ class LiveFeedManager:
         return packet
 
     async def _run_loop(self):
-        """Asynchronous consumer loop for active adapter stream."""
+        """
+        Asynchronous consumer loop for active adapter stream with automatic recovery.
+        Recovers after transient API failure without crashing or dropping connection.
+        """
         self.is_running = True
-        try:
-            if not self.adapter.is_connected:
-                ok = await self.adapter.connect()
-                if not ok:
-                    self.connection_status = "DISCONNECTED"
-                    self.last_error = getattr(self.adapter, "last_error", "Failed to connect to feed adapter")
-                    self.is_running = False
-                    return
+        consecutive_failures = 0
+        max_retries = 5
 
-            self.connection_status = "STREAMING"
-            async for delivery in self.adapter.stream():
+        while self.is_running and consecutive_failures < max_retries:
+            try:
+                if not self.adapter.is_connected:
+                    ok = await self.adapter.connect()
+                    if not ok:
+                        self.connection_status = "DISCONNECTED"
+                        self.last_error = getattr(self.adapter, "last_error", "Failed to connect to feed adapter")
+                        consecutive_failures += 1
+                        await asyncio.sleep(min(2 ** consecutive_failures, 10))
+                        continue
+
+                self.connection_status = "STREAMING"
+                consecutive_failures = 0
+                async for delivery in self.adapter.stream():
+                    if not self.is_running:
+                        break
+                    if delivery is not None:
+                        await self.process_delivery(delivery)
+
                 if not self.is_running:
                     break
-                if delivery is not None:
-                    await self.process_delivery(delivery)
-        except asyncio.CancelledError:
-            self.is_running = False
-        except Exception as e:
-            self.connection_status = "ERROR"
-            self.last_error = str(e)
-            self.is_running = False
+                await asyncio.sleep(2.0)
+
+            except asyncio.CancelledError:
+                self.is_running = False
+                break
+            except Exception as e:
+                consecutive_failures += 1
+                self.connection_status = "RECONNECTING" if consecutive_failures < max_retries else "ERROR"
+                self.last_error = f"Stream error: {e}. Retrying ({consecutive_failures}/{max_retries})..."
+                await self.broadcast({
+                    "type": "FEED_STATUS",
+                    "operating_mode": self.operating_mode.value,
+                    "provenance_badge": self.provenance_badge,
+                    "connection_status": self.connection_status,
+                    "error": self.last_error
+                })
+                if consecutive_failures >= max_retries:
+                    self.connection_status = "ERROR"
+                    self.is_running = False
+                    break
+                await asyncio.sleep(min(2 ** consecutive_failures, 10))
 
     def start(self):
         self.is_running = True

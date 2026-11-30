@@ -82,6 +82,10 @@ class BaseProviderAdapter(FeedAdapter):
         """Fetches detailed match setup, teams, and active score for match_id."""
         return None
 
+    async def fetch_scorecard(self, match_id: str) -> Optional[Dict[str, Any]]:
+        """Fetches structured scorecard for match_id."""
+        return None
+
     async def fetch_ball_by_ball(self, match_id: str, since_seq: int = 0) -> List[CanonicalDelivery]:
         """Fetches new deliveries occurred after sequence since_seq."""
         return []
@@ -215,6 +219,19 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
             match_status="LIVE" if m.get("matchStarted") and not m.get("matchEnded") else "COMPLETED"
         )
 
+    async def fetch_scorecard(self, match_id: str) -> Optional[Dict[str, Any]]:
+        """Fetches live scorecard breakdown from CricketData.org match_scorecard endpoint."""
+        raw_id = match_id.replace("cric_", "")
+        loop = asyncio.get_event_loop()
+        data = await loop.run_in_executor(None, self._http_get, "match_scorecard", {"id": raw_id})
+        if not data or "data" not in data:
+            # Fallback to match_info for score summary
+            info_data = await loop.run_in_executor(None, self._http_get, "match_info", {"id": raw_id})
+            if info_data and "data" in info_data:
+                return info_data["data"]
+            return None
+        return data["data"]
+
     async def fetch_ball_by_ball(self, match_id: str, since_seq: int = 0) -> List[CanonicalDelivery]:
         """
         Fetches ball-by-ball delivery telemetry from CricketData.org match_bbb endpoint.
@@ -228,7 +245,7 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
             return []
 
         bbb_data = data["data"]
-        deliveries_list = bbb_data.get("bbb", [])
+        deliveries_list = bbb_data.get("bbb") or bbb_data.get("ballByBall") or bbb_data.get("deliveries") or []
         if not deliveries_list:
             return []
 
@@ -491,6 +508,43 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
                     ))
         return matches
 
+    async def fetch_match_details(self, match_id: str) -> Optional[CanonicalMatch]:
+        """Fetches match details for a specific match_id from Cricbuzz."""
+        matches = await self.discover_live_matches()
+        for m in matches:
+            if m.match_id == match_id or m.provider_match_id == match_id.replace("cricbuzz_", ""):
+                return m
+        raw_id = match_id.replace("cricbuzz_", "")
+        loop = asyncio.get_event_loop()
+        data = await loop.run_in_executor(None, self._http_get, f"mcenter/v1/{raw_id}/comm", None)
+        if data and "matchHeader" in data:
+            mh = data["matchHeader"]
+            return CanonicalMatch(
+                match_id=f"cricbuzz_{raw_id}",
+                provider="CRICBUZZ",
+                provider_match_id=raw_id,
+                format=str(mh.get("matchFormat", "T20")).upper(),
+                competition=str(mh.get("matchDescription", "Cricket Match")),
+                venue="International Stadium",
+                team1="Team 1",
+                team2="Team 2",
+                date=time.strftime("%Y-%m-%d"),
+                match_status="LIVE"
+            )
+        return None
+
+    async def fetch_scorecard(self, match_id: str) -> Optional[Dict[str, Any]]:
+        """Fetches scorecard overview from Cricbuzz."""
+        raw_id = match_id.replace("cricbuzz_", "")
+        loop = asyncio.get_event_loop()
+        data = await loop.run_in_executor(None, self._http_get, f"mcenter/v1/{raw_id}/scard", None)
+        if not data:
+            data = await loop.run_in_executor(None, self._http_get, f"mcenter/v1/{raw_id}/comm", None)
+            if data and "matchHeader" in data:
+                return data["matchHeader"]
+            return None
+        return data
+
     async def fetch_ball_by_ball(self, match_id: str, since_seq: int = 0) -> List[CanonicalDelivery]:
         """
         Fetches ball commentary from Cricbuzz mcenter commentary endpoint
@@ -685,7 +739,7 @@ class ReplayAdapter(BaseProviderAdapter):
                     team1=str(r[4]),
                     team2=str(r[5]),
                     date=str(r[2]),
-                    match_status="LIVE"
+                    match_status="REPLAY"
                 ))
             return matches
         except Exception:
@@ -966,6 +1020,10 @@ class AdapterRegistry:
     def get_adapter(self, provider_id: str) -> Optional[BaseProviderAdapter]:
         return self.adapters.get(provider_id.upper())
 
+    def register_adapter(self, provider_id: str, adapter: BaseProviderAdapter):
+        """Registers or overrides an adapter for a provider key (used for custom configurations or tests)."""
+        self.adapters[provider_id.upper()] = adapter
+
     def get_status_report(self) -> List[Dict[str, Any]]:
         """Returns health and connectivity report for all registered providers."""
         report = []
@@ -981,8 +1039,19 @@ class AdapterRegistry:
             })
         return report
 
+    def has_configured_live_provider(self) -> bool:
+        """Returns True if at least one real-world live cricket provider has API credentials set."""
+        for pid, ad in self.adapters.items():
+            if not ad.is_simulated:
+                if getattr(ad, "api_key", None) or getattr(ad, "api_token", None) or getattr(ad, "mock_client", None):
+                    return True
+        return False
+
     async def discover_all_live_matches(self) -> List[CanonicalMatch]:
-        """Polls all configured live providers and aggregates active matches."""
+        """
+        Polls configured live providers and aggregates genuine active matches.
+        Never silently falls back to replay or simulated fixtures.
+        """
         aggregated: List[CanonicalMatch] = []
         for pid, ad in self.adapters.items():
             if not ad.is_simulated:
@@ -994,13 +1063,12 @@ class AdapterRegistry:
                 except Exception as e:
                     ad.last_error = str(e)
 
-        # If no external API keys are configured, add available replay matches
-        if not aggregated:
-            replay_ad = self.adapters["REPLAY"]
-            matches = await replay_ad.discover_live_matches()
-            aggregated.extend(matches)
-
         return aggregated
+
+    async def get_replay_matches(self) -> List[CanonicalMatch]:
+        """Discovers historical matches from DuckDB store for Replay mode."""
+        replay_ad = self.adapters["REPLAY"]
+        return await replay_ad.discover_live_matches()
 
 
 adapter_registry = AdapterRegistry()

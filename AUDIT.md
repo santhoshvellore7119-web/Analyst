@@ -230,9 +230,9 @@ In `pitchiq/models/train_models.py`, four distinct data leakage vulnerabilities 
 | **Stage 6** | ML Prediction Engine | Test match dynamics, Top-Scorer models, `model_card.json` | **VERIFIED** | 3 / 3 OK |
 | **Stage 7** | AI Cricket Analyst Copilot | Local Ollama auto-model discovery, non-blocking commentary, dossiers | **VERIFIED** | 4 / 4 OK |
 | **Stage 8** | Live Dashboard & Research UX | Honest badges (`LIVE`, `MANUAL`, `REPLAY`, `SIMULATED`), Hawk-Eye relabeling | **VERIFIED** | UI Verified |
-| **Stage 9** | Comprehensive Testing | Full unittest discovery across 11 test suites | **VERIFIED** | **53 / 53 OK (100%)** |
+| **Stage 9** | Comprehensive Testing | Full unittest discovery across 12 test suites | **VERIFIED** | **59 / 59 OK (100%)** |
 | **Stage 10**| Production Hardening | Pinned `requirements.txt`, clean startup script `start_pitchiq.py` | **VERIFIED** | Verified |
-| **Stage 11**| Real-Time Cricket Integration | Fake scanner eliminated, MCC Laws 18/21/22 enforced, genuine bbb parsing | **VERIFIED** | 7 / 7 OK |
+| **Stage 11**| Real-Time Cricket Integration | 8-step live connection, MCC Laws 18/21/22, genuine bbb parsing, transient failure recovery | **VERIFIED** | 9 / 9 OK |
 
 ---
 
@@ -243,15 +243,18 @@ In `pitchiq/models/train_models.py`, four distinct data leakage vulnerabilities 
 | **CricketData.org (CricAPI)** | REST API (`currentMatches`, `match_info`, `match_bbb`, `match_scorecard`) | Genuine `bbb` parsing when `bbbEnabled: true`. When disabled, returns `[]` without fabricating fake balls. | Real-time scorecards, toss, and innings totals across all formats. | **Verified with recorded fixtures** (`test_01_cricdata_discovery_and_parsing`, `test_02_cricdata_ball_by_ball_and_deduplication`). Optional live network test in `test_07_live_network_optional`. |
 | **RapidAPI Cricbuzz** | REST API (`matches/v1/live`, `mcenter/v1/{id}/comm`) | Reverse-chronological commentary lines parsed chronologically into `CanonicalDelivery`. Speed labeled `null` honestly. | Full series and match status across International & Leagues. | **Verified with recorded fixtures** (`test_03_cricbuzz_discovery_and_comm_parsing`). |
 | **HttpPollAdapter** | Configurable REST score poller | Custom field mapping, SHA-256 event ID deduplication, async streaming. | Ingests generic score payloads from client endpoints. | **Verified with recorded fixture** (`test_04_http_poll_adapter_parsing_and_deduplication`). |
-| **LiveMatchScanner** | Global match scanner | Replaced 4 fake fixtures and random progression with genuine `adapter_registry` query. | Falls back to DuckDB `REPLAY` matches with honest `REPLAY` badge when no live API keys are set. | **Verified** (`test_live_match_scanner_discovery`). |
+| **LiveMatchScanner** | Global match scanner | Replaced 4 fake fixtures and random progression with genuine `adapter_registry` query. When unconfigured, returns explicit `UNCONFIGURED`. Demo fixtures segregated under `/api/demo/fixtures`. | Falls back to DuckDB `REPLAY` matches with honest `REPLAY` badge when no live API keys are set. | **Verified** (`test_live_match_scanner_discovery`, `test_03_live_scanner_unconfigured_or_live_discovery`). |
 | **MatchStateManager** | Central match state machine | Strict MCC Laws 18, 21, 22 compliance: odd byes/leg-byes rotate strike; no-ball combinations; run out striker vs non-striker; replacement batter; Test cricket session & day progression. | Computes legal balls, partnership runs/balls, bowler economy/average, FOW. | **Verified** (9 tests in `test_state_engine.py`). |
-| **LiveFeedManager** | Live feed engine | Four explicit operating modes: `REAL_LIVE` (`LIVE`), `MANUAL_LIVE` (`MANUAL`), `HISTORICAL_REPLAY` (`REPLAY`), `SIMULATED_DEMO` (`SIMULATED`). Zero silent fallback to fake walks. | Real venue resolution (no hardcoded Wankhede), radar speed gating, non-blocking commentary. | **Verified** (`test_05_live_feed_manager_operating_modes_and_provenance`, `test_06_live_feed_analytics_honest_inputs`). |
+| **LiveFeedManager** | Live feed engine | Four explicit operating modes: `REAL_LIVE` (`LIVE`), `MANUAL_LIVE` (`MANUAL`), `HISTORICAL_REPLAY` (`REPLAY`), `SIMULATED_DEMO` (`SIMULATED`). Zero silent fallback to fake walks. | 8-step live connection workflow; transient error recovery with exponential backoff; radar speed gating. | **Verified** (`test_05_live_feed_manager_operating_modes_and_provenance`, `test_06_live_feed_analytics_honest_inputs`, `test_08_connect_live_match_8_step_workflow`, `test_09_stream_recovery_after_temporary_failure`). |
 
 ---
 
 ## 9. Final Test Execution Summary
 - Command: `python -m unittest discover tests`
-- Result: **Ran 53 tests in 11.243s — OK (52 passed, 1 skipped: optional live key, 0 failures, 0 errors)**
+- Result: **Ran 59 tests in 10.379s — OK (55 passed, 4 skipped: optional live network keys, 0 failures, 0 errors)**
 - Command: `python -m unittest tests/test_real_api_integration.py`
-- Result: **Ran 7 tests in 0.810s — OK (6 passed, 1 skipped: optional live key, 0 failures, 0 errors)**
+- Result: **Ran 9 tests in 2.981s — OK (8 passed, 1 skipped: optional live key, 0 failures, 0 errors)**
+- Command: `python -m unittest tests/test_live_network.py`
+- Result: **Ran 4 tests in 0.006s — OK (1 passed, 3 skipped: optional live network keys, 0 failures, 0 errors)**
+- Detailed Live Status Report: See `LIVE_INTEGRATION_STATUS.md`.
 - Remote Sync: All commits pushed to `https://github.com/santhoshvellore7119-web/Analyst.git` on branch `main`.

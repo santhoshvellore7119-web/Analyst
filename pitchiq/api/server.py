@@ -223,10 +223,25 @@ async def get_providers_status():
 @app.get("/api/live/matches")
 async def get_live_matches(force_refresh: bool = False):
     """Discovers in-progress live cricket matches across T20, ODI, and Test directly via Provider Registry."""
-    fixtures = await live_scanner.scan_active_matches_async(force_refresh=force_refresh)
+    return await live_scanner.discover_live_matches_async(force_refresh=force_refresh)
+
+@app.get("/api/demo/fixtures")
+async def get_demo_fixtures():
+    """Returns separate demonstration fixtures explicitly marked as SIMULATED."""
     return {
-        "active_count": len(fixtures),
-        "matches": fixtures
+        "status": "success",
+        "mode": "SIMULATED_DEMO",
+        "matches": live_scanner.get_simulated_demo_fixtures()
+    }
+
+@app.get("/api/replay/fixtures")
+async def get_replay_fixtures():
+    """Returns historical matches available for replay from DuckDB store."""
+    matches = await live_scanner.get_historical_replay_matches_async()
+    return {
+        "status": "success",
+        "mode": "HISTORICAL_REPLAY",
+        "matches": matches
     }
 
 @app.get("/api/live/state")
@@ -375,12 +390,12 @@ async def get_research_worm(match_id: str):
 # Live Match Global Discovery Endpoints
 @app.get("/api/live/discover")
 async def discover_live_matches(force_refresh: bool = False):
-    """Returns currently discovered in-progress cricket matches worldwide across Test, ODI, T20."""
-    matches = await live_scanner.scan_active_matches_async(force_refresh=force_refresh)
-    return {
-        "status": "success",
-        "matches": matches
-    }
+    """
+    Returns currently discovered in-progress cricket matches worldwide across Test, ODI, T20.
+    When API credentials are not configured, returns explicit UNCONFIGURED error.
+    Never silently returns simulated matches as genuine live matches.
+    """
+    return await live_scanner.discover_live_matches_async(force_refresh=force_refresh)
 
 class ConnectLiveMatchRequest(BaseModel):
     match_id: str
@@ -389,39 +404,64 @@ class ConnectLiveMatchRequest(BaseModel):
 @app.post("/api/live/connect")
 async def connect_live_match(req: ConnectLiveMatchRequest):
     """
-    Connects the live feed engine directly to a discovered match.
-    Switches adapter according to match provenance (CRICDATA, CRICBUZZ, REPLAY, MANUAL)
-    without fabricating synthetic scores or deliveries.
+    Connects the live feed engine directly to a match using the genuine 8-step workflow:
+    1. Select provider
+    2. Establish connection to provider
+    3. Retrieve match metadata
+    4. Retrieve current scorecard
+    5. Retrieve available ball-by-ball history
+    6. Initialise the correct match state in MatchStateManager
+    7. Start the provider's live update process
+    8. Broadcast new events to WebSocket clients
     """
-    m = live_scanner.get_match_by_id(req.match_id)
-    if not m:
-        raise HTTPException(status_code=404, detail="Live match not found")
+    provider = (req.provider_id or "").upper()
+    if not provider:
+        if req.match_id.startswith("cric_"):
+            provider = "CRICDATA"
+        elif req.match_id.startswith("cricbuzz_"):
+            provider = "CRICBUZZ"
+        elif req.match_id.startswith("DEMO_") or req.match_id.startswith("LIVE_"):
+            provider = "SIMULATED"
+        else:
+            provider = "REPLAY"
 
-    provider = (req.provider_id or m.get("provider", "REPLAY")).upper()
-    venue = m.get("venue", "Unknown Venue")
-    live_feed.current_venue = venue
-    live_feed.current_match_id = req.match_id
-
-    # Switch feed to target provider adapter
     if provider in ["CRICDATA", "CRICBUZZ", "SPORTMONKS"]:
-        await live_feed.switch_adapter("REAL_LIVE", provider_id=provider, match_id=req.match_id)
+        try:
+            res = await live_feed.connect_live_match(provider_id=provider, match_id=req.match_id)
+            return res
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Failed to connect to live match: {e}")
+    elif provider in ["SIMULATED", "DEMO"]:
+        m = live_scanner.get_match_by_id(req.match_id)
+        if not m:
+            raise HTTPException(status_code=404, detail="Demo match fixture not found")
+        await live_feed.switch_adapter("SIMULATED_DEMO", match_id=req.match_id)
+        return {
+            "success": True,
+            "status": "CONNECTED",
+            "operating_mode": "SIMULATED_DEMO",
+            "provenance_badge": "SIMULATED",
+            "match": m
+        }
     elif provider == "MANUAL":
         await live_feed.switch_adapter("MANUAL", match_id=req.match_id)
-    else:
-        # Replay adapter with actual DuckDB match_id
-        raw_match_id = str(m.get("provider_match_id", req.match_id.replace("replay_", "")))
-        await live_feed.switch_adapter("REPLAY", match_id=raw_match_id, speed=1.0)
-
-    # Start live feed consumer
-    live_feed.start()
-
-    return {
-        "status": "connected",
-        "match": m,
-        "operating_mode": live_feed.operating_mode.value,
-        "provenance_badge": live_feed.provenance_badge,
-        "active_adapter": live_feed.adapter_type
-    }
+        return {
+            "success": True,
+            "status": "CONNECTED",
+            "operating_mode": "MANUAL_LIVE",
+            "provenance_badge": "MANUAL",
+            "match_id": req.match_id
+        }
+    else: # REPLAY
+        raw_match_id = req.match_id.replace("replay_", "")
+        await live_feed.switch_adapter("REPLAY", match_id=raw_match_id)
+        return {
+            "success": True,
+            "status": "CONNECTED",
+            "operating_mode": "HISTORICAL_REPLAY",
+            "provenance_badge": "REPLAY",
+            "match_id": req.match_id
+        }
 
 # Autonomous Continuous Learning Endpoints
 @app.post("/api/model/adapt")

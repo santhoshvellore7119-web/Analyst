@@ -48,16 +48,23 @@ class TestFeedAdapters(unittest.TestCase):
         asyncio.run(valid_adapter.close())
 
     def test_live_match_scanner_discovery(self):
-        """Tests that LiveMatchScanner discovers active matches from registry with honest badges."""
+        """Tests that LiveMatchScanner separates LIVE discovery from SIMULATED_DEMO mode."""
         from pitchiq.engine.live_discovery import live_scanner
-        matches = live_scanner.scan_active_matches(force_refresh=True)
-        self.assertGreaterEqual(len(matches), 1)
-        for m in matches:
-            self.assertIn("match_id", m)
-            self.assertIn("team1", m)
-            self.assertIn("team2", m)
-            self.assertIn("badge", m)
-            self.assertIn(m["badge"], ["LIVE", "REPLAY", "SIMULATED"])
+        # 1. Live discovery when unconfigured in .env
+        live_res = asyncio.run(live_scanner.discover_live_matches_async(force_refresh=True))
+        self.assertIn("status", live_res)
+        self.assertIn("matches", live_res)
+        if live_res["status"] == "UNCONFIGURED":
+            self.assertEqual(len(live_res["matches"]), 0)
+            self.assertIn("No live cricket provider credentials", live_res["message"])
+
+        # 2. Simulated demo fixtures segregation
+        demo_fixtures = live_scanner.get_simulated_demo_fixtures()
+        self.assertEqual(len(demo_fixtures), 4)
+        for df in demo_fixtures:
+            self.assertEqual(df["badge"], "SIMULATED")
+            self.assertTrue(df["is_simulated"])
+            self.assertIn("simulation_notice", df)
 
     def test_continuous_learner_ledger(self):
         """Tests that ContinuousLearner ledger records adaptation entries and reports healthy status."""

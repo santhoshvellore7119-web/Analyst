@@ -267,6 +267,125 @@ class TestRealApiIntegration(unittest.TestCase):
         matches = asyncio.run(adapter.discover_live_matches())
         self.assertIsInstance(matches, list)
 
+    def test_08_connect_live_match_8_step_workflow(self):
+        """Verifies the genuine 8-step live match connection workflow in LiveFeedManager."""
+        def mock_client(endpoint: str, params: Optional[Dict[str, str]] = None):
+            if endpoint == "match_info":
+                return self.cricdata_info_json
+            elif endpoint == "match_scorecard":
+                return self.cricdata_scorecard_json
+            elif endpoint == "match_bbb":
+                return self.cricdata_bbb_json
+            return None
+
+        mock_adapter = CricketDataOrgAdapter(api_key="TEST_8STEP_KEY", mock_client=mock_client)
+        adapter_registry.register_adapter("CRICDATA", mock_adapter)
+
+        mgr = LiveFeedManager()
+        broadcasted_packets = []
+
+        async def capture_broadcast(packet: Dict[str, Any]):
+            broadcasted_packets.append(packet)
+
+        mgr.broadcast = capture_broadcast
+
+        async def run_connect():
+            res = await mgr.connect_live_match("CRICDATA", "cric_t20_001")
+            mgr.stop()
+            return res
+
+        result = asyncio.run(run_connect())
+
+        # Step 1 & 2: Provider selection and connection
+        self.assertTrue(result["success"])
+        self.assertEqual(result["status"], "CONNECTED")
+        self.assertEqual(result["operating_mode"], "REAL_LIVE")
+        self.assertEqual(result["provenance_badge"], "LIVE")
+
+        # Step 3: Match metadata verification
+        self.assertEqual(mgr.current_format, "T20")
+        self.assertEqual(mgr.current_venue, "Melbourne Cricket Ground, Melbourne")
+        self.assertEqual(result["match_info"]["team1"], "India")
+        self.assertEqual(result["match_info"]["team2"], "Australia")
+
+        # Step 5 & 6: Ball history ingestion and StateManager replay
+        self.assertEqual(result["telemetry_mode"], "BALL_BY_BALL")
+        self.assertEqual(result["history_balls_ingested"], 5)
+        self.assertIsNotNone(mgr.state_mgr)
+        self.assertEqual(mgr.state_mgr.wickets, 1) # Ball 5 was a wicket
+
+        # Step 8: MATCH_CONNECTED packet broadcasted to clients
+        connected_pkts = [p for p in broadcasted_packets if p.get("type") == "MATCH_CONNECTED"]
+        self.assertGreaterEqual(len(connected_pkts), 1)
+        pkt = connected_pkts[0]
+        self.assertEqual(pkt["operating_mode"], "REAL_LIVE")
+        self.assertEqual(pkt["provenance_badge"], "LIVE")
+        self.assertEqual(pkt["match_id"], "cric_t20_001")
+        self.assertIn("state", pkt)
+        self.assertIn("match_info", pkt)
+
+    def test_09_stream_recovery_after_temporary_failure(self):
+        """Verifies LiveFeedManager loop recovers after transient network error without crash."""
+        class FlakyAdapter(CricketDataOrgAdapter):
+            def __init__(self):
+                super().__init__(api_key="TEST_FLAKY")
+                self.calls = 0
+
+            async def stream(self, match_id=None):
+                self.calls += 1
+                if self.calls == 1:
+                    raise ConnectionResetError("Temporary 503 Provider Gateway Timeout")
+                # Recovery delivery on subsequent call
+                yield CanonicalDelivery(
+                    match_id="live_recover_01",
+                    format="T20",
+                    innings=1,
+                    over=1,
+                    ball=1,
+                    batter="V Kohli",
+                    bowler="PJ Cummins",
+                    runs_batter=1
+                )
+
+        flaky = FlakyAdapter()
+        mgr = LiveFeedManager()
+        mgr.adapter = flaky
+        mgr.operating_mode = OperatingMode.REAL_LIVE
+        mgr.provenance_badge = "LIVE"
+
+        status_packets = []
+        delivery_packets = []
+
+        async def capture_broadcast(packet: Dict[str, Any]):
+            if packet.get("type") == "FEED_STATUS":
+                status_packets.append(packet)
+            elif packet.get("type") == "LIVE_DELIVERY":
+                delivery_packets.append(packet)
+
+        mgr.broadcast = capture_broadcast
+
+        async def run_recovery_test():
+            # Start loop
+            mgr.start()
+            # Give it time to hit the error, enter RECONNECTING, sleep, and yield recovery delivery
+            for _ in range(25):
+                if delivery_packets:
+                    break
+                await asyncio.sleep(0.2)
+            mgr.stop()
+
+        asyncio.run(run_recovery_test())
+
+        # Verify error transition occurred
+        reconnecting_pkts = [p for p in status_packets if p.get("connection_status") == "RECONNECTING"]
+        self.assertGreaterEqual(len(reconnecting_pkts), 1)
+        self.assertIn("Stream error", reconnecting_pkts[0].get("error", ""))
+
+        # Verify stream recovered and processed delivery
+        self.assertGreaterEqual(len(delivery_packets), 1)
+        self.assertEqual(delivery_packets[0]["delivery"]["batter"], "V Kohli")
+        self.assertEqual(delivery_packets[0]["delivery"]["runs_batter"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
