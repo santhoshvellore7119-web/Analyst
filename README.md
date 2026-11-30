@@ -57,21 +57,39 @@ Full model card and reproducible training parameters are available in [`reports/
 
 ---
 
-## 4. Platform Modules
+## 4. Feature Provenance & Honest Labeling Matrix
 
-- **Broadcast Telemetry Studio & Match Centre**: Real-time broadcast ribbon with in-play scores, CRR/RRR, target metrics, live dual-team gradient win probability bar, 500-run Monte Carlo simulation, pressure meters ($0-100$), recent ball chips, and next-ball outcome distributions.
+PitchIQ adheres to strict scientific honesty. Every feature, visualization, and metric is labeled with clear provenance:
+
+| Module / Feature | Provenance Badge | Description |
+|---|---|---|
+| **Historical Match Archive** | `HISTORICAL` | 1,243 genuine matches and 295,732 deliveries from Cricsheet Open Data. |
+| **Live Match API Feeds** | `LIVE` | Real-time external REST APIs (CricketData.org, Sportmonks, Cricbuzz RapidAPI). |
+| **Manual Live Scorer** | `LIVE` | Interactive live match scorer enforcing MCC Laws of Cricket. |
+| **Historical Match Replay** | `REPLAY` | Historical deliveries streamed sequentially with speed pacing. |
+| **Hawk-Eye-style LBW Simulation** | `SIMULATED` | Pure physics-based trajectory solver; **never** claims proprietary camera-based tracking. |
+| **Monte Carlo Win Probability** | `SIMULATED` | 5,000 forward game trajectories simulated per delivery. |
+| **Wagon Wheel & Pitch Map** | `SIMULATED / GEOMETRIC` | 360° ground angle & pitch bounce derived from ball telemetry. |
+| **Empirical Bayes Matchups** | `HISTORICAL / BAYES` | Head-to-head records shrunk towards league-wide priors ($C=30$ balls). |
+| **AI Cricket Analyst Copilot** | `AI-GENERATED` | Broadcast commentary and tactical briefs synthesized via local Ollama models. |
+
+---
+
+## 5. Platform Modules
+
+- **Broadcast Telemetry Studio & Match Centre**: Real-time broadcast ribbon with in-play scores, CRR/RRR, target metrics, live dual-team gradient win probability bar, 5,000-run Monte Carlo simulation, pressure meters ($0-100$), recent ball chips, and next-ball outcome distributions.
 - **Center Visual Analytics Hub**: Multi-mode visual telemetry switcher toggling instantly between **Over-by-Over Worm Chart**, **Top-Down Pitch Map & Landing Zones**, **8-Sector Radial Wagon Wheel**, and **11-Fielder Tactical Field Gaps**.
-- **AI Cricket Analyst Copilot**: Powered by local Ollama (`qwen3.5:4b` / Claude Code companion) with analytical fallback, generating automated live TV ball-by-ball commentary, real-time tactical advice, death overs strategy, and conversational cricket Q&A with zero API token costs.
-- **Live Match Discovery Radar**: Real-time scanner identifying active fixtures worldwide across Test, ODI, and T20 formats with live speeds ($132-148\text{ km/h}$) and 1-click live pipeline streaming (`POST /api/live/connect`).
-- **Multi-Format Historical Match Research Lab**: Archive of 1,243 matches searchable across all formats, seasons, teams, and venues, complete with full ball-by-ball scorecards, wagon wheels, and phase comparison analytics.
+- **AI Cricket Analyst Copilot**: Powered by local Ollama (`llama3.2` / `qwen2.5` / Claude Code companion) with analytical fallback, generating automated live TV ball-by-ball commentary, real-time tactical advice, death overs strategy, and conversational cricket Q&A with zero API token costs.
+- **Live Match Discovery Radar**: Real-time scanner identifying active fixtures worldwide across Test, ODI, and T20 formats with live speeds and 1-click live pipeline streaming.
+- **Multi-Format Historical Match Research Lab**: Archive of 1,243 matches searchable across all formats (IPL, T20I, ODI, Test), seasons, teams, and venues, complete with full ball-by-ball scorecards, wagon wheels, and phase comparison analytics.
 - **Autonomous Continuous Learning Pipeline**: Continuous model retraining engine (`pitchiq adapt`) incrementally expanding trees, evaluating log-loss drift, and maintaining an immutable adaptation ledger.
-- **PitchIQ Ball Trajectory Simulator**: 3D aerodynamic physics model (gravity, drag, Magnus swing, pitch bounce, and spin turn) with official LBW adjudication protocol and *Umpire's Call* margins.
+- **Hawk-Eye-style LBW Simulation**: 3D aerodynamic physics model (gravity, drag, Magnus swing, pitch bounce, and spin turn) with simulated LBW adjudication protocol and *Umpire's Call* margins.
 - **Field Setting Analyzer & Optimizer**: 2D ground model with ICC 30-yard circle rule validation, anti-bodyline leg-side checks, and boundary gap detection.
 - **Natural Language to DuckDB SQL**: Converts English cricket queries into safe, parameterized, read-only SQL queries over $295,000+$ deliveries.
 
 ---
 
-## 5. CLI Commands
+## 6. CLI Commands
 
 ```bash
 pitchiq              # Start server and open dashboard

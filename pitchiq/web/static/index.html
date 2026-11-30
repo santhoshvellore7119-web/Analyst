@@ -1003,6 +1003,9 @@
                 <h2 class="text-lg font-bold text-white flex items-center gap-2">
                   <i data-lucide="book-open" class="w-5 h-5 text-blue-400"></i> Historical Match Research & Analytics Lab
                 </h2>
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/30 text-blue-200 border border-blue-400/40 uppercase tracking-wider">
+                  HISTORICAL REPOSITORY
+                </span>
                 <span id="research-total-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">
                   1,243 Matches Available
                 </span>
@@ -1172,13 +1175,16 @@
                 </div>
               </div>
 
-              <!-- Official LBW Adjudication Card -->
+              <!-- Hawk-Eye-style LBW Simulation Card -->
               <div class="glass-card rounded-xl p-5 flex flex-col justify-between space-y-4 border border-slate-800">
-                <div class="border-b border-slate-800 pb-2">
-                  <h3 class="font-bold text-sm text-white flex items-center gap-2">
-                    <i data-lucide="scale" class="w-4 h-4 text-emerald-400"></i> LBW Adjudication Protocol
-                  </h3>
-                  <span class="text-xs text-slate-500">Official Decision Engine</span>
+                <div class="border-b border-slate-800 pb-2 flex items-center justify-between">
+                  <div>
+                    <h3 class="font-bold text-sm text-white flex items-center gap-2">
+                      <i data-lucide="scale" class="w-4 h-4 text-emerald-400"></i> Hawk-Eye-style LBW Simulation
+                    </h3>
+                    <span class="text-xs text-slate-500">Physics-Based Decision Solver</span>
+                  </div>
+                  <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">SIMULATED</span>
                 </div>
 
                 <div class="space-y-3">
@@ -1209,9 +1215,12 @@
 
                 <!-- Grand Decision Box -->
                 <div id="lbw-verdict-box" class="rounded-xl p-4 text-center border-2 border-rose-500 bg-rose-950/40">
-                  <span class="text-xs text-rose-300 uppercase tracking-widest font-semibold">Official Ball Tracking Verdict</span>
+                  <span class="text-xs text-rose-300 uppercase tracking-widest font-semibold">Simulated LBW Verdict</span>
                   <div class="text-3xl font-black text-rose-400 mt-1" id="lbw-final-verdict">OUT (LBW)</div>
                   <span class="text-xs text-slate-300" id="lbw-margin-note">Projected Stumps: (X: +2.1cm, Z: 48.5cm)</span>
+                </div>
+                <div class="text-[10px] text-slate-500 text-center italic">
+                  Notice: Pure aerodynamic physics simulation. Not proprietary Hawk-Eye camera tracking.
                 </div>
               </div>
             </div>
@@ -1975,6 +1984,21 @@
       const info = packet.match_info;
       const traj = packet.ball_tracking;
 
+      const adapterType = packet.adapter_type || 'LIVE';
+      const badgeEl = document.getElementById('innings-badge');
+      if (badgeEl) {
+        if (adapterType === 'REPLAY') {
+          badgeEl.textContent = 'REPLAY (HISTORICAL)';
+          badgeEl.parentElement.className = 'flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold text-[11px]';
+        } else if (adapterType === 'MANUAL') {
+          badgeEl.textContent = 'LIVE SCORER';
+          badgeEl.parentElement.className = 'flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-[11px]';
+        } else {
+          badgeEl.textContent = 'LIVE IN-PLAY';
+          badgeEl.parentElement.className = 'flex items-center gap-2 px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-[11px]';
+        }
+      }
+
       if (packet.pipeline_latency_ms !== undefined) {
         document.getElementById('latency-display').textContent = `${packet.pipeline_latency_ms} ms`;
         document.getElementById('settings-p50').textContent = `${packet.pipeline_latency_ms} ms`;
@@ -2496,7 +2520,7 @@
       }
     }
 
-    function drawResearchWagonWheel(data) {
+    async function drawResearchWagonWheel(data) {
       const canvas = document.getElementById('research-wagon-canvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -2529,57 +2553,44 @@
       ctx.fillStyle = '#ca8a04';
       ctx.fillRect(cx - 4, cy - 14, 8, 28);
 
-      // 8 radial sectors
-      const sectors = [
-        { name: 'Third Man', angle: -135, runs: 28, fours: 3, sixes: 1 },
-        { name: 'Point', angle: -90, runs: 34, fours: 4, sixes: 0 },
-        { name: 'Cover', angle: -45, runs: 42, fours: 5, sixes: 2 },
-        { name: 'Long Off', angle: 0, runs: 38, fours: 3, sixes: 3 },
-        { name: 'Long On', angle: 45, runs: 45, fours: 4, sixes: 4 },
-        { name: 'Midwicket', angle: 90, runs: 52, fours: 6, sixes: 3 },
-        { name: 'Square Leg', angle: 135, runs: 26, fours: 3, sixes: 1 },
-        { name: 'Fine Leg', angle: 180, runs: 19, fours: 2, sixes: 1 }
-      ];
+      let shots = [];
+      try {
+        const matchId = data.match_info ? data.match_info.match_id : (data.match_id || '');
+        if (matchId) {
+          const res = await fetch(`/api/research/match/${matchId}/wagon-wheel`);
+          const wwData = await res.json();
+          shots = wwData.shots || [];
+        }
+      } catch (err) {
+        console.warn('Could not load dynamic wagon wheel, using fallback');
+      }
 
-      // Draw radial spokes & shot rays
-      sectors.forEach((sec, i) => {
-        const rad = (sec.angle - 90) * Math.PI / 180;
-        const ex = cx + Math.cos(rad) * radius;
-        const ey = cy + Math.sin(rad) * radius;
+      if (shots.length > 0) {
+        // Draw real shots from the server
+        shots.forEach(s => {
+          const rad = (s.angle_deg - 90) * Math.PI / 180;
+          const distPct = Math.min(1.0, s.distance_m / 90.0);
+          const sx = cx + Math.cos(rad) * (radius * distPct);
+          const sy = cy + Math.sin(rad) * (radius * distPct);
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(ex, ey);
-        ctx.stroke();
-
-        // Sample shot rays within sector
-        const shotCount = 4 + (sec.fours + sec.sixes);
-        for (let s = 0; s < shotCount; s++) {
-          const jitter = (s - shotCount / 2) * 0.08;
-          const shotRad = rad + jitter;
-          const isBoundary = s % 2 === 0;
-          const dist = isBoundary ? radius * 0.96 : radius * (0.35 + (s * 0.1));
-          const sx = cx + Math.cos(shotRad) * dist;
-          const sy = cy + Math.sin(shotRad) * dist;
-
-          ctx.strokeStyle = isBoundary ? (s % 4 === 0 ? '#c084fc' : '#38bdf8') : '#34d399';
-          ctx.lineWidth = isBoundary ? 1.5 : 1;
+          ctx.strokeStyle = s.runs === 6 ? '#c084fc' : (s.runs === 4 ? '#38bdf8' : '#34d399');
+          ctx.lineWidth = s.is_boundary ? 1.5 : 1.0;
           ctx.beginPath();
           ctx.moveTo(cx, cy);
           ctx.lineTo(sx, sy);
           ctx.stroke();
+        });
+      } else {
+        // Standard spokes fallback
+        for (let a = 0; a < 360; a += 45) {
+          const rad = a * Math.PI / 180;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + Math.cos(rad) * radius, cy + Math.sin(rad) * radius);
+          ctx.stroke();
         }
-
-        // Sector label
-        const lx = cx + Math.cos(rad) * (radius - 12);
-        const ly = cy + Math.sin(rad) * (radius - 12);
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '8px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`${sec.runs}r`, lx, ly);
-      });
+      }
     }
 
     function drawResearchField(data) {
