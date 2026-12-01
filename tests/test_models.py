@@ -22,7 +22,24 @@ class TestModelInference(unittest.TestCase):
         with open(meta_path, "r") as f:
             meta = json.load(f)
         self.assertEqual(meta.get("format"), "LightGBM Native Booster Text Format")
-        self.assertTrue(meta.get("model_version", "").startswith("0.1"), "Model version must be in 0.1.x series")
+        self.assertTrue(len(meta.get("model_version", "")) > 0, "Model version must be specified")
+        self.assertGreaterEqual(len(meta.get("feature_cols", [])), 22, "Causal player & venue features must be present")
+
+    def test_model_differentiates_batter_skill(self):
+        """Verifies causal player priors allow distinguishing an established batter from a tailender."""
+        base_state = {
+            "innings": 1, "over": 10, "ball": 3,
+            "current_score": 82, "wickets": 2, "balls_remaining": 57,
+            "crr": 7.8, "target": 0, "runs_needed": 0, "rrr": 0.0,
+            "batter_hand": "RHB", "bowler_type": "Right-arm Pace",
+            "bowler": "JJ Bumrah", "venue": "Wankhede Stadium",
+        }
+        probs_star = simulator.get_ball_outcome_probs({**base_state, "batter": "V Kohli"})
+        probs_tail = simulator.get_ball_outcome_probs({**base_state, "batter": "TA Boult"})
+        self.assertFalse(
+            np.allclose(probs_star, probs_tail, atol=1e-4),
+            "Model must distinguish between established batter and tailender via causal skill priors",
+        )
 
     def test_model_predict_normalization(self):
         """Verifies LightGBM model outputs 9 normalized probabilities summing to 1.0."""

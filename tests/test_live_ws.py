@@ -56,8 +56,8 @@ async def run_ws_verification():
 
             traj = pkt["ball_tracking"]
             lbw = traj["lbw"]
-            print(f"   Hawk-Eye Tracking: {traj['speed_kmh']} km/h, {traj['length_label']}, {traj['line_label']}")
-            print(f"   LBW Protocol: Pitching [{lbw['pitching']}] -> Impact [{lbw['impact']}] -> Wickets [{lbw['wickets']}]")
+            print(f"   3D Physics Sim: {traj['speed_kmh']} km/h, {traj['length_label']}, {traj['line_label']}")
+            print(f"   Simulated LBW: Pitching [{lbw['pitching']}] -> Impact [{lbw['impact']}] -> Wickets [{lbw['wickets']}]")
             print(f"   Pipeline Latency: {pkt['pipeline_latency_ms']} ms (< 1000 ms target)")
 
             assert pkt["type"] == "LIVE_DELIVERY"

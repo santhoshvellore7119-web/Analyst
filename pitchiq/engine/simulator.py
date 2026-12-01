@@ -12,6 +12,7 @@ import lightgbm as lgb
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
 MODEL_TXT = os.path.join(SAVED_DIR, "ball_outcome_model.txt")
 META_JSON = os.path.join(SAVED_DIR, "model_meta.json")
+PRIORS_JSON = os.path.join(SAVED_DIR, "player_priors.json")
 
 class PitchIQSimulator:
     def __init__(self):
@@ -19,7 +20,16 @@ class PitchIQSimulator:
         self.feature_cols = []
         self.venue_par = {}
         self.global_par = 165.0
-        self.baseline_probs = np.array([0.35, 0.35, 0.08, 0.01, 0.12, 0.05, 0.04, 0.00])
+        self.encoders = {
+            "batter_hand": {"LHB": 0, "RHB": 1},
+            "bowler_type": {"Pace": 0, "Right-arm Pace": 1},
+            "phase": {"death": 0, "middle": 1, "powerplay": 2},
+        }
+        self.batter_defaults = {"sr": 128.0, "dot_pct": 0.35, "boundary_pct": 0.16, "out_pct": 0.05}
+        self.bowler_defaults = {"econ": 8.0, "dot_pct": 0.35, "boundary_pct": 0.16, "wkt_pct": 0.048}
+        self.batter_priors = {}
+        self.bowler_priors = {}
+        self.baseline_probs = np.array([0.30, 0.37, 0.06, 0.005, 0.11, 1e-6, 0.05, 0.05, 0.054])
         self.load_model()
 
     def load_model(self):
@@ -27,14 +37,25 @@ class PitchIQSimulator:
             try:
                 self.model = lgb.Booster(model_file=MODEL_TXT)
                 if os.path.exists(META_JSON):
-                    with open(META_JSON, "r") as f:
+                    with open(META_JSON, "r", encoding="utf-8") as f:
                         meta = json.load(f)
                         self.feature_cols = meta.get("feature_cols", [])
                         self.venue_par = meta.get("venue_par", {})
                         self.global_par = meta.get("global_par", 165.0)
+                        if meta.get("encoders"):
+                            self.encoders = meta["encoders"]
+                        if meta.get("batter_defaults"):
+                            self.batter_defaults = meta["batter_defaults"]
+                        if meta.get("bowler_defaults"):
+                            self.bowler_defaults = meta["bowler_defaults"]
                         bp = meta.get("baseline_probs")
                         if bp:
                             self.baseline_probs = np.array(bp)
+                if os.path.exists(PRIORS_JSON):
+                    with open(PRIORS_JSON, "r", encoding="utf-8") as f:
+                        priors = json.load(f)
+                        self.batter_priors = priors.get("batters", {})
+                        self.bowler_priors = priors.get("bowlers", {})
             except Exception as e:
                 print(f"Warning loading LightGBM native model: {e}")
 
@@ -46,11 +67,22 @@ class PitchIQSimulator:
         if self.model is None:
             return self.baseline_probs
 
+        over = state.get("over", 0)
+        phase_str = state.get("phase") or ("powerplay" if over < 6 else ("middle" if over < 15 else "death"))
+        phase_enc = self.encoders.get("phase", {}).get(str(phase_str).lower(), -1)
+        hand_enc = self.encoders.get("batter_hand", {}).get(str(state.get("batter_hand", "RHB")), -1)
+        bowler_type_raw = str(state.get("bowler_type", "Right-arm Pace"))
+        btype_map = self.encoders.get("bowler_type", {})
+        bowler_type_enc = btype_map.get(bowler_type_raw, btype_map.get("Pace" if "Pace" in bowler_type_raw else "", -1))
+
+        bat_p = self.batter_priors.get(state.get("batter", ""), self.batter_defaults)
+        bowl_p = self.bowler_priors.get(state.get("bowler", ""), self.bowler_defaults)
+
         features = [
             state.get("innings", 1),
-            state.get("over", 0),
+            over,
             state.get("ball", 1),
-            1 if state.get("over", 0) < 6 else (2 if state.get("over", 0) < 15 else 0), # phase_enc
+            phase_enc,
             state.get("current_score", 0),
             state.get("wickets", 0),
             state.get("balls_remaining", 120),
@@ -58,11 +90,20 @@ class PitchIQSimulator:
             state.get("target", 0),
             state.get("runs_needed", 0),
             state.get("rrr", 0.0),
-            0 if state.get("batter_hand", "RHB") == "LHB" else 1, # batter_hand_enc
-            1 if "Pace" in state.get("bowler_type", "Pace") else 0, # bowler_type_enc
-            self.venue_par.get(state.get("venue"), self.global_par)
+            hand_enc,
+            bowler_type_enc,
+            self.venue_par.get(state.get("venue"), self.global_par),
+            bat_p.get("sr", self.batter_defaults["sr"]),
+            bat_p.get("dot_pct", self.batter_defaults["dot_pct"]),
+            bat_p.get("boundary_pct", self.batter_defaults["boundary_pct"]),
+            bat_p.get("out_pct", self.batter_defaults["out_pct"]),
+            bowl_p.get("econ", self.bowler_defaults["econ"]),
+            bowl_p.get("dot_pct", self.bowler_defaults["dot_pct"]),
+            bowl_p.get("boundary_pct", self.bowler_defaults["boundary_pct"]),
+            bowl_p.get("wkt_pct", self.bowler_defaults["wkt_pct"]),
         ]
-        X = np.array([features])
+        n_expected = self.model.num_feature()
+        X = np.array([features[:n_expected]], dtype=float)
         probs = self.model.predict(X)[0]
         return probs
 

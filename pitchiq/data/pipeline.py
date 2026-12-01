@@ -382,54 +382,58 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
         if "matches" not in tbls:
             con.execute("CREATE TABLE matches AS SELECT * FROM matches_df")
         else:
-            con.execute("INSERT OR REPLACE INTO matches SELECT * FROM matches_df")
+            match_ids = matches_df["match_id"].astype(str).tolist()
+            if match_ids:
+                placeholders = ",".join(["?"] * len(match_ids))
+                con.execute(f"DELETE FROM matches WHERE match_id IN ({placeholders})", match_ids)
+            con.execute("INSERT INTO matches SELECT * FROM matches_df")
 
         if "deliveries" not in tbls:
             con.execute("CREATE TABLE deliveries AS SELECT * FROM deliveries_df")
         else:
-            con.execute("INSERT OR REPLACE INTO deliveries SELECT * FROM deliveries_df")
+            deliv_match_ids = deliveries_df["match_id"].astype(str).unique().tolist()
+            if deliv_match_ids:
+                placeholders = ",".join(["?"] * len(deliv_match_ids))
+                con.execute(f"DELETE FROM deliveries WHERE match_id IN ({placeholders})", deliv_match_ids)
+            con.execute("INSERT INTO deliveries SELECT * FROM deliveries_df")
+
+        # Create/refresh aggregate analytical views
+        con.execute("""
+            CREATE OR REPLACE VIEW player_batting_summary AS
+            SELECT 
+                batter,
+                COUNT(DISTINCT match_id) as matches,
+                SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as balls_faced,
+                SUM(batter_runs) as total_runs,
+                ROUND(SUM(batter_runs) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as strike_rate,
+                SUM(is_wicket) as dismissals,
+                ROUND(SUM(batter_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as average,
+                SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
+                SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
+            FROM deliveries
+            GROUP BY batter
+        """)
+
+        con.execute("""
+            CREATE OR REPLACE VIEW player_bowling_summary AS
+            SELECT 
+                bowler,
+                bowler_type,
+                COUNT(DISTINCT match_id) as matches,
+                SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as legal_balls,
+                ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) / 6.0, 1) as overs,
+                SUM(total_runs) as runs_conceded,
+                SUM(is_wicket) as wickets,
+                ROUND(SUM(total_runs) * 6.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as economy,
+                ROUND(SUM(total_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as bowling_average,
+                ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as strike_rate
+            FROM deliveries
+            GROUP BY bowler, bowler_type
+        """)
 
         con.close()
-        print("DuckDB multi-format sync complete!")
+        print("DuckDB multi-format sync and views complete!")
 
-    return matches_df, deliveries_df
-    
-    # Pre-create indexes and aggregates for high-speed query engine
-    con.execute("""
-        CREATE OR REPLACE VIEW player_batting_summary AS
-        SELECT 
-            batter,
-            COUNT(DISTINCT match_id) as matches,
-            SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as balls_faced,
-            SUM(batter_runs) as total_runs,
-            ROUND(SUM(batter_runs) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as strike_rate,
-            SUM(is_wicket) as dismissals,
-            ROUND(SUM(batter_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as average,
-            SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
-            SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
-        FROM deliveries
-        GROUP BY batter
-    """)
-
-    con.execute("""
-        CREATE OR REPLACE VIEW player_bowling_summary AS
-        SELECT 
-            bowler,
-            bowler_type,
-            COUNT(DISTINCT match_id) as matches,
-            SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as legal_balls,
-            ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) / 6.0, 1) as overs,
-            SUM(total_runs) as runs_conceded,
-            SUM(is_wicket) as wickets,
-            ROUND(SUM(total_runs) * 6.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as economy,
-            ROUND(SUM(total_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as bowling_average,
-            ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as strike_rate
-        FROM deliveries
-        GROUP BY bowler, bowler_type
-    """)
-
-    con.close()
-    print("DuckDB views and tables successfully initialized!")
     return matches_df, deliveries_df
 
 if __name__ == "__main__":

@@ -2,10 +2,13 @@
 Tests for DuckDB SQL parameterization and injection safety
 """
 
+import os
 import unittest
-from pitchiq.engine.nl_query import query_engine
+from pitchiq.engine.nl_query import query_engine, DUCKDB_PATH
+from pitchiq.data.database import has_historical_dataset
 
 class TestSQLSafety(unittest.TestCase):
+    @unittest.skipUnless(has_historical_dataset(DUCKDB_PATH), "DuckDB dataset not populated yet; run 'pitchiq build-data' first.")
     def test_parameterized_query_execution(self):
         """Verifies parameterized queries execute successfully with parameters."""
         res = query_engine.execute_safe_sql(

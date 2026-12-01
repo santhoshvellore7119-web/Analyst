@@ -119,6 +119,8 @@ class PredictBallRequest(BaseModel):
     target: int = 0
     runs_needed: int = 0
     rrr: float = 0.0
+    batter: str = ""
+    bowler: str = ""
     batter_hand: str = "RHB"
     bowler_type: str = "Right-arm Pace"
     venue: str = "Wankhede Stadium"

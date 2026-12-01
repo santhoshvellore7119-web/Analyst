@@ -1,7 +1,11 @@
 """
-PitchIQ Ball Tracking Physics Engine ("PitchIQ Tracking")
-Simulates 3D trajectory with gravity, drag, swing/drift, bounce restitution,
-seam/spin deviation, and full Hawkeye-style LBW evaluation with Umpire's Call margins.
+PitchIQ 3D Ball Trajectory & LBW Physics Simulator
+Deterministic aerodynamic trajectory solver using user/radar input parameters
+(speed, release angles, pitch point, swing, spin turn, restitution) with
+simulated LBW evaluation.
+
+NOTE: This module is a physics simulator, NOT computer-vision/camera tracking.
+PitchIQ has no video detection pipeline and cannot measure trajectories from video.
 """
 
 import math
@@ -172,7 +176,7 @@ class TrajectorySolver:
 
     def evaluate_lbw(self, pitch: dict, impact: dict, stump_x: float, stump_z: float) -> dict:
         """
-        Official Hawkeye LBW protocol:
+        Simulated LBW decision rules (aerodynamic physics approximation, not Hawk-Eye camera tracking):
         1. Pitching: In-line (|x| <= 0.114), Outside Off, Outside Leg
         2. Impact: In-line (|x| <= 0.114), Outside Off
         3. Wickets: Hitting, Umpire's Call, Missing Off, Missing Leg, Missing Over

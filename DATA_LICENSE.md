@@ -1,13 +1,15 @@
 # Data Attribution, Licenses, and Disclaimers
 
-## 1. Cricsheet Open Data Attribution
+## 1. Cricsheet Open Data Attribution & Licensing
 PitchIQ uses ball-by-ball cricket match data provided by [Cricsheet](https://cricsheet.org/).
-- **License**: Creative Commons Attribution 4.0 International (CC BY 4.0).
+- **License for JSON / YAML / CSV Archives**: Distributed under the **Open Data Commons Attribution License (ODC-By)**, which allows copying, distributing, adapting, and building upon the data with attribution.
+- **License for XML Data**: Cricsheet's XML format match data is licensed separately under the **Creative Commons Attribution 4.0 International (CC BY 4.0)** license.
+- Because `pitchiq build-data` downloads Cricsheet JSON archives (`ipl_json.zip`, and optionally `t20s_json.zip`, `odis_json.zip`, `tests_json.zip`), the **ODC-By** license applies to PitchIQ's ingested datasets.
 - **Attribution**: "Cricket match data supplied courtesy of Cricsheet (https://cricsheet.org)."
-- Users rebuilding the dataset via `pitchiq build-data` are responsible for complying with Cricsheet's terms of use.
+- Users rebuilding the dataset via `pitchiq build-data` are responsible for complying with Cricsheet's licensing terms (https://cricsheet.org/register/ and https://cricsheet.org/).
 
 ## 2. Trademark Disclaimers
-- "Hawk-Eye" is a registered trademark of Sony Corporation / Hawk-Eye Innovations Ltd. PitchIQ's ball trajectory simulation is an independent physics approximation and is neither endorsed by nor affiliated with Sony or Hawk-Eye Innovations.
+- "Hawk-Eye" is a registered trademark of Sony Corporation / Hawk-Eye Innovations Ltd. PitchIQ's 3D ball trajectory simulator (`pitchiq/engine/ball_tracking.py`) is an independent aerodynamic physics approximation built solely from numeric input parameters; it has no computer-vision/video tracking and is neither endorsed by nor affiliated with Sony or Hawk-Eye Innovations.
 - "IPL" (Indian Premier League) and team names are trademarks of the Board of Control for Cricket in India (BCCI) and their respective franchises. All names are used purely descriptively for historical analytics and identification.
 
 ## 3. Statistical Analysis Disclaimer

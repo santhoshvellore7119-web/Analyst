@@ -1,6 +1,6 @@
 # PitchIQ: Open-Source Professional Cricket Analytics Platform
 
-Live match analysis, calibrated prediction models, 3D ball trajectory simulation, and on-demand analytics on a zero-licence-cost stack.
+Live match analysis, calibrated prediction models, 3D aerodynamic ball trajectory simulation, and on-demand DuckDB analytics on a zero-licence-cost stack.
 
 [![PitchIQ CI](https://github.com/santhoshvellore7119-web/Analyst/actions/workflows/ci.yml/badge.svg)](https://github.com/santhoshvellore7119-web/Analyst/actions)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -8,123 +8,107 @@ Live match analysis, calibrated prediction models, 3D ball trajectory simulation
 
 ---
 
-## 1. Quickstart (Under 5 Minutes)
+## 1. Quickstart (Fresh Clone Setup)
 
-### Installation
-Clone the repository and install in editable mode:
+> **Important:** Raw archives (`*.zip`), processed datasets (`*.parquet`), and the analytical database (`*.duckdb`) are excluded via `.gitignore`. After cloning, you must build the local dataset before starting historical analytics or running database-backed tests.
+
+### Installation & Data Build
 ```bash
 git clone https://github.com/santhoshvellore7119-web/Analyst.git
 cd Analyst
 pip install -e .
+
+# 1. Download Cricsheet IPL JSON archive and build DuckDB + Parquet (requires internet access to cricsheet.org)
+pitchiq build-data
+
+# 2. Optional: Re-train the LightGBM model and regenerate reports/model cards
+pitchiq train
 ```
 
 ### Launch
 Start the platform and web dashboard:
 ```bash
 pitchiq
+# or: python start_pitchiq.py
 ```
 Or launch directly into the **Manual Live Match Scorer**:
 ```bash
 pitchiq score
 ```
-The web dashboard opens automatically at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+The web dashboard opens at [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+*(In offline sandboxes where `cricsheet.org` is unreachable, `pitchiq test` skips DuckDB-dependent integration checks cleanly with an explicit skip message while running all unit, state-engine, API-fixture, and model tests.)*
 
 ---
 
 ## 2. Pluggable Real-Time Data Architecture & Operating Modes
 
-PitchIQ features four explicit, honest operating modes with transparent provenance badges:
+PitchIQ separates live external feeds, manual scoring, historical replay, and simulated demos into four explicit operating modes:
 
-1. **REAL_LIVE (`LIVE`)**: Genuine live API connection to external cricket data providers:
-   - **CricketData.org (CricAPI)**: Live match discovery (`currentMatches`), scorecards, and ball-by-ball commentary (`match_bbb`) when `bbbEnabled: true`. Configure `CRICAPI_KEY=your_key` in `.env`. Note: Free-tier accounts on CricAPI provide scorecard updates without ball telemetry; PitchIQ updates scorecard state honestly without fabricating synthetic balls.
-   - **RapidAPI Cricbuzz**: Active international and domestic fixtures with delivery-by-delivery commentary (`mcenter/v1/{id}/comm`). Configure `RAPIDAPI_KEY=your_key` in `.env`.
-   - **Sportmonks**: Official cricket API live scores. Configure `SPORTMONKS_TOKEN=your_token` in `.env`.
-2. **MANUAL_LIVE (`MANUAL`)**: Interactive real-time scorer allowing an analyst or user to score any in-progress match ball-by-ball with strict MCC Laws of Cricket enforcement (Laws 18, 21, 22: strike rotation on odd byes/leg-byes, no-ball combinations, run-outs, and new batter entry). Zero external API dependencies required.
-3. **HISTORICAL_REPLAY (`REPLAY`)**: High-fidelity replay of 1,243 historical matches from DuckDB at variable speeds ($1\times, 2\times, 5\times$) for strategy backtesting and demonstration.
-4. **SIMULATED_DEMO (`SIMULATED`)**: Synthesized demo match explicitly labeled as simulated. When an external connection drops, PitchIQ surfaces an explicit error rather than silently fabricating random walk data.
+1. **REAL_LIVE (`LIVE`)**: Connects to external cricket APIs (`GET /api/live/discover`, `POST /api/live/connect`):
+   - **CricketData.org (CricAPI)**: Live match discovery (`currentMatches`), scorecards (`match_scorecard`), and ball-by-ball commentary (`match_bbb`) when `bbbEnabled: true`. Configure `CRICAPI_KEY=your_key` in `.env`. Free-tier keys expose scorecards only; PitchIQ updates aggregate score state honestly without inventing synthetic deliveries.
+   - **RapidAPI Cricbuzz**: Live matches (`matches/v1/live`) and delivery commentary (`mcenter/v1/{id}/comm`). Configure `RAPIDAPI_KEY=your_key` in `.env`. Commentary text lacks radar speed, so `speed_kmh` is reported as `null` (`UNAVAILABLE`).
+   - **Unconfigured / Disconnected Behavior**: Without API keys in `.env`, `/api/live/discover` returns `status: "UNCONFIGURED"` with an empty match list—never silently substituting fake live fixtures.
+2. **MANUAL_LIVE (`MANUAL`)**: Interactive real-time scorer enforcing MCC Laws of Cricket (Laws 18, 21, 22: strike rotation on odd byes/leg-byes, no-ball combinations, run-outs, replacement batters). Requires zero external API keys.
+3. **HISTORICAL_REPLAY (`REPLAY`)**: Replays genuine Cricsheet historical matches from DuckDB (`GET /api/replay/fixtures`) at variable speeds ($1\times, 2\times, 5\times$).
+4. **SIMULATED_DEMO (`SIMULATED`)**: Static demonstration fixtures segregated under `GET /api/demo/fixtures` explicitly badged `SIMULATED`.
 
 ---
 
-## 3. Machine Learning & Calibration
+## 3. Machine Learning, Causal Priors & Honest Scope
 
-PitchIQ is built with scientific rigor and transparent evaluations:
-- **Strict Time-Based Splits**: Training on seasons $\le 2021$ ($208,042$ deliveries), validation on $2022–2023$ ($35,775$ deliveries), and holdout testing on the **2024 season** ($51,915$ deliveries). Zero future-leakage.
-- **Native Model Format**: Models are saved in native LightGBM text format (`ball_outcome_model.txt`) with metadata (`model_meta.json`) instead of unsafe Python pickles.
-- **Holdout Benchmarks (2024 Season)**:
-  - Multiclass Log Loss: **1.6448** vs. Baseline **1.6889** (+2.6% improvement)
-  - Wicket Brier Score: **0.04794** vs. Baseline **0.04823**
-  - Dot Ball Brier Score: **0.18677** vs. Baseline **0.19501**
-  - Boundary Brier Score: **0.16242** vs. Baseline **0.16602**
-- **Empirical Bayes Matchup Shrinkage**: Eliminates small-sample variance across $25,000+$ batter vs. bowler matchups using prior weighting $w = \frac{n}{n + 30}$.
-
-Full model card and reproducible training parameters are available in [`reports/model_card.md`](reports/model_card.md).
+PitchIQ trains and evaluates models with strict temporal partitioning and causal feature construction:
+- **Zero-Leakage Causal Features (`22` inputs)**: Match context (`innings`, `over`, `ball`, `phase`, score, wickets, `balls_remaining`, `crr`, `target`, `runs_needed`, `rrr`), `batter_hand`, `bowler_type`, strictly causal **venue par score** (computed only from earlier completed matches), strictly causal **batter skill priors** (`sr`, `dot_pct`, `boundary_pct`, `out_pct`), and strictly causal **bowler skill priors** (`econ`, `dot_pct`, `boundary_pct`, `wkt_pct`) using Empirical Bayes shrinkage ($M=30$ balls). Categorical encoders are fit exclusively on `<= 2021` training rows.
+- **Strict Time-Based Splits**:
+  - Training: seasons $\le 2021$ (`208,042` deliveries)
+  - Validation: seasons $2022–2023$ (`35,775` deliveries, early stopping only)
+  - Holdout Test: seasons $\ge 2024$ (`51,915` deliveries)
+- **Measured Holdout Benchmarks ($\ge 2024$ Seasons)**:
+  - Multiclass Log Loss: **1.6345** vs. Baseline **1.6889** (**+3.22%**)
+  - Wicket Brier Score: **0.04795** vs. Baseline **0.04823**
+  - Dot Ball Brier Score: **0.18600** vs. Baseline **0.19501**
+  - Boundary Brier Score: **0.16092** vs. Baseline **0.16602**
+- **Format & Simulation Limitations (Important)**:
+  - **IPL T20 Only ML Model**: The trained LightGBM booster (`ball_outcome_model.txt`) is trained exclusively on **IPL T20** deliveries. There are currently **no separate LightGBM models trained on ODI or Test ball-by-ball archives**.
+  - **Test Match Simulator**: `simulate_test_match()` is a parametric multi-day geometric/normal Monte Carlo approximation (Win/Draw/Loss & projected totals), not a trained ball-by-ball ML model.
+  - **"Who Will Score" / Top Scorer Panel**: `predict_top_scorer()` simulates independent Gamma run distributions parameterized by batting position and recent average/strike rate rather than running a coupled 11-batter ball-by-ball team innings simulation.
+- **Native Model Format**: Saved as native LightGBM text (`ball_outcome_model.txt`) + JSON (`model_meta.json`, `player_priors.json`) without Python pickles. See [`reports/model_card.md`](reports/model_card.md).
 
 ---
 
 ## 4. Feature Provenance & Honest Labeling Matrix
 
-PitchIQ adheres to strict scientific honesty. Every feature, visualization, and metric is labeled with clear provenance:
-
-| Module / Feature | Provenance Badge | Description |
+| Module / Feature | Provenance Badge | Honest Implementation Reality |
 |---|---|---|
-| **Historical Match Archive** | `HISTORICAL` | 1,243 genuine matches and 295,732 deliveries from Cricsheet Open Data. |
-| **Live Match API Feeds** | `LIVE` | Real-time external REST APIs (CricketData.org, Sportmonks, Cricbuzz RapidAPI). |
-| **Manual Live Scorer** | `LIVE` | Interactive live match scorer enforcing MCC Laws of Cricket. |
-| **Historical Match Replay** | `REPLAY` | Historical deliveries streamed sequentially with speed pacing. |
-| **Hawk-Eye-style LBW Simulation** | `SIMULATED` | Pure physics-based trajectory solver; **never** claims proprietary camera-based tracking. |
-| **Monte Carlo Win Probability** | `SIMULATED` | 5,000 forward game trajectories simulated per delivery. |
-| **Wagon Wheel & Pitch Map** | `SIMULATED / GEOMETRIC` | 360° ground angle & pitch bounce derived from ball telemetry. |
-| **Empirical Bayes Matchups** | `HISTORICAL / BAYES` | Head-to-head records shrunk towards league-wide priors ($C=30$ balls). |
-| **AI Cricket Analyst Copilot** | `AI-GENERATED` | Broadcast commentary and tactical briefs synthesized via local Ollama models. |
+| **Historical Match Archive** | `HISTORICAL` | 1,243 IPL matches and 295,732 deliveries from Cricsheet Open Data (ODC-By). |
+| **Live Match API Feeds** | `LIVE` | External REST APIs (CricketData.org, Cricbuzz RapidAPI) when `.env` keys are configured. |
+| **Manual Live Scorer** | `MANUAL` | User-operated ball-by-ball scorer enforcing MCC Laws of Cricket. |
+| **Historical Match Replay** | `REPLAY` | Genuine historical deliveries streamed sequentially from DuckDB. |
+| **3D Ball Trajectory & LBW Physics Simulator** | `SIMULATED` | Deterministic aerodynamic ODE solver (`ball_tracking.py`) driven by manual slider or radar speed inputs. **PitchIQ has no video/camera computer-vision detection** and cannot measure real match deliveries from broadcast video. |
+| **Monte Carlo Win Probability** | `SIMULATED` | 5,000 forward trajectories sampled from LightGBM outcome probabilities. |
+| **Empirical Bayes Matchups** | `HISTORICAL / BAYES` | Head-to-head records shrunk toward hand/type cohort priors ($M=30$ balls). |
+| **AI Cricket Analyst Copilot** | `AI-GENERATED` | Tactical briefs and commentary via local Ollama (`localhost:11434`) with rule-based fallback. |
 
 ---
 
-## 5. Platform Modules
-
-- **Broadcast Telemetry Studio & Match Centre**: Real-time broadcast ribbon with in-play scores, CRR/RRR, target metrics, live dual-team gradient win probability bar, 5,000-run Monte Carlo simulation, pressure meters ($0-100$), recent ball chips, and next-ball outcome distributions.
-- **Center Visual Analytics Hub**: Multi-mode visual telemetry switcher toggling instantly between **Over-by-Over Worm Chart**, **Top-Down Pitch Map & Landing Zones**, **8-Sector Radial Wagon Wheel**, and **11-Fielder Tactical Field Gaps**.
-- **AI Cricket Analyst Copilot**: Powered by local Ollama (`llama3.2` / `qwen2.5` / Claude Code companion) with analytical fallback, generating automated live TV ball-by-ball commentary, real-time tactical advice, death overs strategy, and conversational cricket Q&A with zero API token costs.
-- **Live Match Discovery Radar**: Real-time scanner identifying active fixtures worldwide across Test, ODI, and T20 formats with live speeds and 1-click live pipeline streaming.
-- **Multi-Format Historical Match Research Lab**: Archive of 1,243 matches searchable across all formats (IPL, T20I, ODI, Test), seasons, teams, and venues, complete with full ball-by-ball scorecards, wagon wheels, and phase comparison analytics.
-- **Autonomous Continuous Learning Pipeline**: Continuous model retraining engine (`pitchiq adapt`) incrementally expanding trees, evaluating log-loss drift, and maintaining an immutable adaptation ledger.
-- **Hawk-Eye-style LBW Simulation**: 3D aerodynamic physics model (gravity, drag, Magnus swing, pitch bounce, and spin turn) with simulated LBW adjudication protocol and *Umpire's Call* margins.
-- **Field Setting Analyzer & Optimizer**: 2D ground model with ICC 30-yard circle rule validation, anti-bodyline leg-side checks, and boundary gap detection.
-- **Natural Language to DuckDB SQL**: Converts English cricket queries into safe, parameterized, read-only SQL queries over $295,000+$ deliveries.
-
----
-
-## 6. CLI Commands
+## 5. CLI Commands & Testing
 
 ```bash
-pitchiq              # Start server and open dashboard
+pitchiq build-data   # Download Cricsheet IPL JSON archive and build DuckDB + Parquet
+pitchiq train        # Train causal LightGBM model and update reports/model card
+pitchiq              # Start web dashboard (http://127.0.0.1:8000)
 pitchiq score        # Open Manual Live Scorer
-pitchiq adapt        # Run autonomous continuous model adaptation
-pitchiq build-data   # Download and rebuild Cricsheet DuckDB database
-pitchiq train        # Train LightGBM model and update model card
-pitchiq test         # Run unit, integration, and AI copilot tests
+pitchiq adapt        # Run continuous model adaptation check
+pitchiq test         # Run test suite (python -m unittest discover tests)
 ```
 
 ---
 
-## 6. Testing
+## 6. Data Attribution, Licensing & Legal Disclaimers
 
-Run all unit, safety, and integration tests:
-```bash
-pitchiq test
-# or
-python -m unittest discover tests
-```
+- **Data Attribution & License**: Match data is supplied courtesy of [Cricsheet](https://cricsheet.org/). Cricsheet distributes JSON, YAML, and CSV archives (used by `pitchiq build-data`) under the **Open Data Commons Attribution License (ODC-By)**, whereas Cricsheet's XML format is licensed under CC BY 4.0. See [`DATA_LICENSE.md`](DATA_LICENSE.md).
+- **Trademark Notice**: "Hawk-Eye" is a registered trademark of Sony / Hawk-Eye Innovations Ltd. PitchIQ's 3D trajectory solver is an independent physics simulator with no video/camera tracking.
+- **Non-Betting Disclaimer**: All forecasts and win probabilities are statistical estimates for analytical and educational use only.
 
----
-
-## 7. Data Attribution & Legal Disclaimers
-
-- **Data Attribution**: Match data is provided courtesy of [Cricsheet](https://cricsheet.org/) under the Creative Commons Attribution 4.0 International (CC BY 4.0) license. See [`DATA_LICENSE.md`](DATA_LICENSE.md).
-- **Trademark Notice**: "Hawk-Eye" is a registered trademark of Sony / Hawk-Eye Innovations Ltd. PitchIQ's ball trajectory simulation is an independent approximation. "IPL" and team names are used purely descriptively.
-- **Non-Betting Disclaimer**: All projections and win probabilities are probabilistic statistical estimates for educational and analytical research. PitchIQ is not a betting tool.
-
----
-
-## 8. License
-
+## 7. License
 PitchIQ is licensed under the [Apache License, Version 2.0](LICENSE).

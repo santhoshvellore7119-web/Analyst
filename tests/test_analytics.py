@@ -2,13 +2,16 @@
 Unit tests for Stage 5: Advanced Cricket Analytics & Empirical Bayes Matchups
 """
 
+import os
 import unittest
 from fastapi.testclient import TestClient
 
-from pitchiq.engine.research_engine import research_engine
+from pitchiq.engine.research_engine import research_engine, DUCKDB_PATH
+from pitchiq.data.database import has_historical_dataset
 from pitchiq.api.server import app
 
 
+@unittest.skipUnless(has_historical_dataset(DUCKDB_PATH), "DuckDB dataset not populated yet; run 'pitchiq build-data' first.")
 class TestAdvancedAnalytics(unittest.TestCase):
 
     @classmethod

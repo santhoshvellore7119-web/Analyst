@@ -957,22 +957,32 @@
               <div>
                 <div class="flex items-center gap-2">
                   <h2 class="text-lg font-bold text-white flex items-center gap-2">
-                    <i data-lucide="radar" class="w-5 h-5 text-emerald-400"></i> Global In-Play Match Discovery Radar
+                    <i data-lucide="radar" class="w-5 h-5 text-emerald-400"></i> Global Match Discovery &amp; Feed Selector
                   </h2>
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                    🔴 ACTIVE IN-PROGRESS
+                  <span id="radar-source-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                    EXTERNAL API / DEMO / REPLAY
                   </span>
                 </div>
-                <p class="text-xs text-slate-400 mt-1">Autonomous global radar monitoring active cricket fixtures across Test, ODI, and T20 competitions. Select any live match to track real-time telemetry, 3D ball trajectory, and win probability.</p>
+                <p class="text-xs text-slate-400 mt-1">Discovers genuine live matches via CricketData.org / RapidAPI Cricbuzz when configured in <code>.env</code>, or load explicitly badged <strong>SIMULATED_DEMO</strong> and <strong>HISTORICAL_REPLAY</strong> fixtures separately.</p>
               </div>
-              <div class="flex items-center gap-2">
-                <button onclick="loadLiveDiscoveryMatches(true)" class="px-3.5 py-2 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
-                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-400"></i> Scan Active Matches Now
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="loadLiveDiscoveryMatches(true)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Discover Live API Matches
+                </button>
+                <button onclick="loadRadarDemoFixtures()" class="px-3.5 py-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Simulated Demo Fixtures
+                </button>
+                <button onclick="loadRadarReplayFixtures()" class="px-3.5 py-2 bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="history" class="w-3.5 h-3.5"></i> Historical Replay
                 </button>
                 <button onclick="openTool('match-centre')" class="px-3.5 py-2 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 rounded-xl text-xs font-medium flex items-center gap-1.5 transition">
                   <i data-lucide="radio" class="w-3.5 h-3.5"></i> Back to Live Match Centre
                 </button>
               </div>
+            </div>
+
+            <!-- Honest Provider / Mode Status Banner -->
+            <div id="radar-status-banner" class="hidden p-3.5 rounded-xl bg-surface-900 border border-slate-700 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
             </div>
 
             <!-- Format Filters -->
@@ -984,9 +994,9 @@
               <button onclick="filterRadarFormat('T20')" id="radar-filter-T20" class="px-3 py-1 rounded-lg bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 font-medium transition">T20 Leagues (IPL/BBL)</button>
             </div>
 
-            <!-- Active Discovered Matches Grid -->
+            <!-- Discovered Matches Grid -->
             <div id="radar-matches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <!-- Dynamically populated by loadLiveDiscoveryMatches() -->
+              <!-- Dynamically populated -->
             </div>
           </div>
         </section>
@@ -1151,12 +1161,12 @@
             <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-3">
               <div>
                 <h2 class="text-lg font-bold text-white flex items-center gap-2">
-                  <i data-lucide="crosshair" class="w-5 h-5 text-emerald-400"></i> PitchIQ 3D Ball Trajectory Simulator
+                  <i data-lucide="crosshair" class="w-5 h-5 text-emerald-400"></i> 3D Ball Trajectory &amp; LBW Physics Simulator
                 </h2>
-                <p class="text-xs text-slate-400">Aerodynamic trajectory solver with Magnus swing, seam/spin deviation, and full LBW adjudication protocol.</p>
+                <p class="text-xs text-slate-400">Deterministic aerodynamic solver (gravity, drag, Magnus swing, bounce) from manual slider or radar speed inputs. <strong>No video/camera detection — not real Hawk-Eye tracking.</strong></p>
               </div>
-              <span class="px-3 py-1 bg-brand-500/10 border border-brand-500/20 text-brand-400 rounded-full text-xs font-semibold">
-                Live 3D Physics Simulator
+              <span class="px-3 py-1 bg-purple-500/15 border border-purple-500/30 text-purple-300 rounded-full text-xs font-semibold">
+                SIMULATED (No Video Tracking)
               </span>
             </div>
 
@@ -1427,9 +1437,9 @@
             <div class="border-b border-slate-800 pb-3 flex items-center justify-between">
               <div>
                 <h2 class="text-lg font-bold text-white flex items-center gap-2">
-                  <i data-lucide="check-circle" class="w-5 h-5 text-teal-400"></i> Model Card & Calibration Verification
+                  <i data-lucide="check-circle" class="w-5 h-5 text-teal-400"></i> Model Card &amp; Calibration Verification
                 </h2>
-                <p class="text-xs text-slate-400">Strict Time-based Split Evaluation on Holdout 2024 Season (51,915 deliveries).</p>
+                <p class="text-xs text-slate-400">IPL T20 Ball-Outcome LightGBM (22 causal features; Zero Future-Leakage). Holdout >=2024 (51,915 deliveries). No separate ODI/Test LightGBM models.</p>
               </div>
               <span class="px-3 py-1 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded-full text-xs font-bold">
                 Audited Against Baselines
@@ -1439,23 +1449,23 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-center">
               <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800">
                 <span class="text-xs text-slate-400">Multiclass Log Loss</span>
-                <div class="text-3xl font-extrabold text-brand-400 metric-value">1.6448</div>
-                <span class="text-xs text-brand-500/80">Beats Baseline (1.6889)</span>
+                <div class="text-3xl font-extrabold text-brand-400 metric-value" id="eval-logloss">1.6345</div>
+                <span class="text-xs text-brand-500/80" id="eval-logloss-base">Beats Baseline (1.6889)</span>
               </div>
               <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800">
                 <span class="text-xs text-slate-400">Wicket Brier Score</span>
-                <div class="text-3xl font-extrabold text-blue-400 metric-value">0.04794</div>
-                <span class="text-xs text-blue-500/80">Beats Baseline (0.04823)</span>
+                <div class="text-3xl font-extrabold text-blue-400 metric-value" id="eval-wicket-brier">0.04795</div>
+                <span class="text-xs text-blue-500/80" id="eval-wicket-base">Beats Baseline (0.04823)</span>
               </div>
               <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800">
                 <span class="text-xs text-slate-400">Dot Ball Brier Score</span>
-                <div class="text-3xl font-extrabold text-brand-400 metric-value">0.18677</div>
-                <span class="text-xs text-brand-500/80">Beats Baseline (0.19501)</span>
+                <div class="text-3xl font-extrabold text-brand-400 metric-value" id="eval-dot-brier">0.18600</div>
+                <span class="text-xs text-brand-500/80" id="eval-dot-base">Beats Baseline (0.19501)</span>
               </div>
               <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800">
                 <span class="text-xs text-slate-400">Boundary Brier Score</span>
-                <div class="text-3xl font-extrabold text-purple-400 metric-value">0.16242</div>
-                <span class="text-xs text-purple-500/80">Beats Baseline (0.16602)</span>
+                <div class="text-3xl font-extrabold text-purple-400 metric-value" id="eval-boundary-brier">0.16092</div>
+                <span class="text-xs text-purple-500/80" id="eval-boundary-base">Beats Baseline (0.16602)</span>
               </div>
             </div>
 
@@ -1510,7 +1520,7 @@
               </div>
               <div class="bg-surface-900/80 rounded-xl p-4 border border-slate-800">
                 <span class="text-xs text-slate-400">Log-Loss Calibration</span>
-                <div class="text-3xl font-extrabold text-brand-400 metric-value mt-1" id="learn-logloss">1.6448</div>
+                <div class="text-3xl font-extrabold text-brand-400 metric-value mt-1" id="learn-logloss">1.6345</div>
                 <span class="text-[11px] text-brand-500/80">Beats Static Baseline</span>
               </div>
               <div class="bg-surface-900/80 rounded-xl p-4 border border-slate-800">
@@ -2684,18 +2694,77 @@
       renderRadarMatches();
     }
 
+    function _setRadarBanner(html, tone = 'slate') {
+      const banner = document.getElementById('radar-status-banner');
+      if (!banner) return;
+      banner.classList.remove('hidden');
+      const toneClass = tone === 'amber'
+        ? 'bg-amber-950/40 border-amber-500/40 text-amber-200'
+        : (tone === 'purple' ? 'bg-purple-950/40 border-purple-500/40 text-purple-200' : 'bg-surface-900 border-slate-700 text-slate-300');
+      banner.className = `p-3.5 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-2 ${toneClass}`;
+      banner.innerHTML = html;
+    }
+
     async function loadLiveDiscoveryMatches(force = false) {
       const grid = document.getElementById('radar-matches-grid');
+      const sourceBadge = document.getElementById('radar-source-badge');
       if (!grid) return;
       try {
-        const res = await fetch('/api/live/discover');
+        const res = await fetch('/api/live/discover' + (force ? '?force_refresh=true' : ''));
         const data = await res.json();
-        if (data.status === 'success') {
-          liveRadarMatches = data.matches || [];
-          renderRadarMatches();
+        liveRadarMatches = data.matches || [];
+        if (data.status === 'UNCONFIGURED') {
+          if (sourceBadge) sourceBadge.textContent = 'LIVE API: UNCONFIGURED';
+          _setRadarBanner(
+            `<span><strong>Live Providers Unconfigured:</strong> ${data.message || 'Set CRICAPI_KEY or RAPIDAPI_KEY in .env.'}</span>` +
+            `<button onclick="loadRadarDemoFixtures()" class="px-3 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-400/40 font-semibold">Load Simulated Demo</button>`,
+            'amber'
+          );
+        } else if (data.status === 'NO_LIVE_MATCHES') {
+          if (sourceBadge) sourceBadge.textContent = 'LIVE API: 0 ACTIVE';
+          _setRadarBanner(`<span>${data.message || 'Provider connected. No in-progress live matches right now.'}</span>`, 'slate');
+        } else {
+          if (sourceBadge) sourceBadge.textContent = `LIVE API: ${liveRadarMatches.length} ACTIVE`;
+          const banner = document.getElementById('radar-status-banner');
+          if (banner) banner.classList.add('hidden');
         }
+        renderRadarMatches();
       } catch (e) {
         console.error('Error fetching live discovered matches:', e);
+      }
+    }
+
+    async function loadRadarDemoFixtures() {
+      const sourceBadge = document.getElementById('radar-source-badge');
+      try {
+        const res = await fetch('/api/demo/fixtures');
+        const data = await res.json();
+        liveRadarMatches = data.matches || [];
+        if (sourceBadge) sourceBadge.textContent = 'MODE: SIMULATED_DEMO';
+        _setRadarBanner(
+          '<span><strong>SIMULATED_DEMO Mode:</strong> Static demonstration fixtures only. Scores and metrics below are synthetic examples, never real live feeds.</span>',
+          'purple'
+        );
+        renderRadarMatches();
+      } catch (e) {
+        console.error('Error loading simulated demo fixtures:', e);
+      }
+    }
+
+    async function loadRadarReplayFixtures() {
+      const sourceBadge = document.getElementById('radar-source-badge');
+      try {
+        const res = await fetch('/api/replay/fixtures');
+        const data = await res.json();
+        liveRadarMatches = data.matches || [];
+        if (sourceBadge) sourceBadge.textContent = 'MODE: HISTORICAL_REPLAY';
+        _setRadarBanner(
+          '<span><strong>HISTORICAL_REPLAY Mode:</strong> Genuine historical Cricsheet matches streamed from DuckDB for backtesting and analysis.</span>',
+          'slate'
+        );
+        renderRadarMatches();
+      } catch (e) {
+        console.error('Error loading replay fixtures:', e);
       }
     }
 
@@ -2704,38 +2773,47 @@
       if (!grid) return;
       grid.innerHTML = '';
 
-      const filtered = liveRadarMatches.filter(m => radarFilter === 'ALL' || m.format === radarFilter);
+      const filtered = liveRadarMatches.filter(m => radarFilter === 'ALL' || (m.format || 'T20') === radarFilter);
       if (filtered.length === 0) {
-        grid.innerHTML = '<div class="col-span-2 p-8 text-center text-slate-500 text-xs bg-surface-900 rounded-xl">No active matches found matching format filter.</div>';
+        grid.innerHTML = '<div class="col-span-2 p-8 text-center text-slate-500 text-xs bg-surface-900 rounded-xl">No matches available for the selected mode and format filter.</div>';
         return;
       }
 
       filtered.forEach(m => {
-        const formatColor = m.format === 'TEST' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : (m.format === 'ODI' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30');
+        const fmt = m.format || 'T20';
+        const formatColor = fmt === 'TEST' ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : (fmt === 'ODI' ? 'bg-blue-500/20 text-blue-300 border-blue-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30');
+        const badge = m.badge || (m.is_simulated ? 'SIMULATED' : 'LIVE');
+        const badgeClass = badge === 'SIMULATED' ? 'text-purple-300 bg-purple-500/15 border-purple-500/30' : (badge === 'REPLAY' ? 'text-blue-300 bg-blue-500/15 border-blue-500/30' : 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30');
+        const scoreText = (m.current_score !== undefined && m.wickets !== undefined) ? `${m.current_score}/${m.wickets}` : 'Connect';
+        const oversText = (m.over !== undefined && m.ball !== undefined) ? `(${m.over}.${m.ball} ov)` : (m.date || 'Feed Ready');
+        const crrText = m.crr !== undefined ? m.crr : '--';
+        const speedText = m.live_speed_kmh ? `${m.live_speed_kmh} km/h` : 'UNAVAILABLE';
+        const strikerText = m.striker || 'TBD';
+        const bowlerText = m.bowler || 'TBD';
+        const providerId = m.provider || '';
+
         const card = document.createElement('div');
         card.className = 'glass-card rounded-2xl p-5 border border-slate-800 hover:border-emerald-500/40 transition space-y-4';
         card.innerHTML = `
           <div class="flex items-center justify-between">
-            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${formatColor}">${m.format} MATCH</span>
-            <div class="flex items-center gap-1.5 text-xs text-rose-400 font-bold">
-              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> IN PLAY
-            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${formatColor}">${fmt} MATCH</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">${badge}</span>
           </div>
           <div>
-            <div class="text-[11px] text-slate-400">${m.series}</div>
+            <div class="text-[11px] text-slate-400">${m.series || m.competition || 'Cricket Fixture'}</div>
             <h3 class="text-base font-extrabold text-white mt-0.5">${m.team1} <span class="text-slate-500 font-normal">vs</span> ${m.team2}</h3>
-            <div class="text-[11px] text-slate-400 mt-0.5">${m.venue}</div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${m.venue || 'Venue TBD'}</div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
-              <span class="text-slate-500 text-[10px] block">Live Score</span>
-              <strong class="text-white text-sm font-mono">${m.current_score}/${m.wickets}</strong>
-              <span class="text-slate-400 text-[10px] block">(${m.over}.${m.ball} ov)</span>
+              <span class="text-slate-500 text-[10px] block">Score</span>
+              <strong class="text-white text-sm font-mono">${scoreText}</strong>
+              <span class="text-slate-400 text-[10px] block">${oversText}</span>
             </div>
             <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
               <span class="text-slate-500 text-[10px] block">Run Rate</span>
-              <strong class="text-brand-400 text-sm font-mono">${m.crr}</strong>
-              <span class="text-slate-400 text-[10px] block">Current CRR</span>
+              <strong class="text-brand-400 text-sm font-mono">${crrText}</strong>
+              <span class="text-slate-400 text-[10px] block">CRR</span>
             </div>
             <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
               <span class="text-slate-500 text-[10px] block">Target / RRR</span>
@@ -2743,22 +2821,22 @@
               <span class="text-slate-400 text-[10px] block">${m.rrr > 0 ? 'RRR: ' + m.rrr : '--'}</span>
             </div>
             <div class="bg-surface-950 p-2.5 rounded-xl border border-slate-800">
-              <span class="text-slate-500 text-[10px] block">Ball Speed</span>
-              <strong class="text-emerald-400 text-sm font-mono">${m.live_speed_kmh}</strong>
-              <span class="text-slate-400 text-[10px] block">km/h</span>
+              <span class="text-slate-500 text-[10px] block">Radar Speed</span>
+              <strong class="${m.live_speed_kmh ? 'text-emerald-400' : 'text-slate-500'} text-xs font-mono">${speedText}</strong>
+              <span class="text-slate-500 text-[10px] block">${m.live_speed_kmh ? 'Telemetry' : 'No Radar Feed'}</span>
             </div>
           </div>
           <div class="p-2.5 rounded-xl bg-surface-950 border border-slate-800 text-xs flex items-center justify-between">
             <div class="truncate">
-              <span class="text-slate-400">Striker: <strong class="text-white">${m.striker}</strong></span> •
-              <span class="text-slate-400">Bowler: <strong class="text-white">${m.bowler}</strong></span>
+              <span class="text-slate-400">Striker: <strong class="text-white">${strikerText}</strong></span> •
+              <span class="text-slate-400">Bowler: <strong class="text-white">${bowlerText}</strong></span>
             </div>
-            <span class="text-[11px] text-slate-400 italic shrink-0">${m.last_event}</span>
+            <span class="text-[11px] text-slate-400 italic shrink-0">${m.simulation_notice ? 'Demo Only' : (m.match_status || badge)}</span>
           </div>
           <div class="pt-2 flex items-center justify-between">
-            <span class="text-[11px] text-slate-500">Live feed ready</span>
-            <button onclick="connectLiveMatchFromRadar('${m.match_id}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
-              <i data-lucide="radio" class="w-3.5 h-3.5"></i> Connect Live Feed & Track
+            <span class="text-[11px] text-slate-500">Provider: ${providerId || badge}</span>
+            <button onclick="connectLiveMatchFromRadar('${m.match_id}', '${providerId}')" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
+              <i data-lucide="radio" class="w-3.5 h-3.5"></i> Connect Feed
             </button>
           </div>
         `;
@@ -2767,22 +2845,24 @@
       lucide.createIcons();
     }
 
-    async function connectLiveMatchFromRadar(matchId) {
+    async function connectLiveMatchFromRadar(matchId, providerId = '') {
       try {
         const res = await fetch('/api/live/connect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ match_id: matchId })
+          body: JSON.stringify({ match_id: matchId, provider_id: providerId || null })
         });
         const data = await res.json();
-        if (data.status === 'connected') {
+        if (data.success || data.status === 'CONNECTED' || data.status === 'connected') {
           openTool('match-centre');
-          if (data.match) {
-            const m = data.match;
-            document.getElementById('teams-header').textContent = `${m.team1} vs ${m.team2} (${m.format})`;
-            document.getElementById('venue-text').textContent = m.venue;
-            document.getElementById('active-feed-name').textContent = 'RADAR: ' + m.format;
+          const m = data.match_info || data.match;
+          if (m) {
+            document.getElementById('teams-header').textContent = `${m.team1} vs ${m.team2} (${m.format || 'T20'})`;
+            document.getElementById('venue-text').textContent = m.venue || 'Venue';
+            document.getElementById('active-feed-name').textContent = `${data.provenance_badge || 'FEED'}: ${m.format || 'T20'}`;
           }
+        } else {
+          alert(data.detail || data.error || 'Could not connect to match feed.');
         }
       } catch (e) {
         console.error('Error connecting live match:', e);
@@ -3933,6 +4013,29 @@
       });
     }
 
+    async function loadEvaluationMetrics() {
+      try {
+        const res = await fetch('/api/evaluation');
+        const data = await res.json();
+        const m = data && data.models && data.models.ball_outcome_multiclass;
+        if (!m) return;
+        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+        setTxt('eval-logloss', m.test_log_loss);
+        setTxt('eval-logloss-base', `Beats Baseline (${m.baseline_log_loss})`);
+        setTxt('learn-logloss', m.test_log_loss);
+        if (m.brier_scores) {
+          setTxt('eval-wicket-brier', m.brier_scores.wicket.model);
+          setTxt('eval-wicket-base', `Baseline (${m.brier_scores.wicket.baseline})`);
+          setTxt('eval-dot-brier', m.brier_scores.dot_ball.model);
+          setTxt('eval-dot-base', `Baseline (${m.brier_scores.dot_ball.baseline})`);
+          setTxt('eval-boundary-brier', m.brier_scores.boundary.model);
+          setTxt('eval-boundary-base', `Baseline (${m.brier_scores.boundary.baseline})`);
+        }
+      } catch (e) {
+        console.error('Error fetching evaluation metrics:', e);
+      }
+    }
+
     // Initial Studio Startup
     async function initPlatform() {
       try {
@@ -3941,7 +4044,7 @@
         availableMatches = data.matches || [];
         const select = document.getElementById('match-select');
         if (select) {
-          select.innerHTML = '<option value="">Load Simulated Match Demo...</option>';
+          select.innerHTML = '<option value="">Load Historical Replay Match...</option>';
           availableMatches.forEach(m => {
             const opt = document.createElement('option');
             opt.value = m.match_id;
@@ -3961,6 +4064,7 @@
       runNLQuery();
       loadResearchFilters();
       loadResearchMatches(0);
+      loadEvaluationMetrics();
     }
 
     window.addEventListener('DOMContentLoaded', initPlatform);

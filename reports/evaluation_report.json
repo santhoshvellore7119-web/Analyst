@@ -1,51 +1,56 @@
 {
-  "timestamp": "2026-11-29",
-  "dataset": "Cricsheet IPL Open Data (2008 - 2024)",
+  "timestamp": "2026-12-01",
+  "dataset": "Cricsheet IPL Open Data (2007 - 2026)",
+  "matches_total": 1243,
   "deliveries_total": 295732,
   "train_samples": 208042,
   "val_samples": 35775,
   "test_samples": 51915,
-  "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: 2024)",
+  "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: >=2024)",
+  "leakage_prevention": "All venue_par, batter_prior_*, bowler_prior_* features are strictly causal (shifted prior matches only); categorical encoders fit solely on <=2021 training rows.",
   "models": {
     "ball_outcome_multiclass": {
-      "algorithm": "LightGBM Multiclass GBDT with Early Stopping",
-      "test_log_loss": 1.6448,
+      "algorithm": "LightGBM Multiclass GBDT with Causal Player & Venue Skill Priors",
+      "model_scope": "IPL T20",
+      "num_features": 22,
+      "best_iteration": 85,
+      "test_log_loss": 1.6345,
       "baseline_log_loss": 1.6889,
-      "log_loss_improvement_pct": 2.61,
+      "log_loss_improvement_pct": 3.22,
       "brier_scores": {
         "wicket": {
-          "model": 0.04794,
+          "model": 0.04795,
           "baseline": 0.04823,
-          "improvement_pct": 0.6
+          "improvement_pct": 0.59
         },
         "dot_ball": {
-          "model": 0.18677,
+          "model": 0.186,
           "baseline": 0.19501,
-          "improvement_pct": 4.22
+          "improvement_pct": 4.62
         },
         "boundary": {
-          "model": 0.16242,
+          "model": 0.16092,
           "baseline": 0.16602,
-          "improvement_pct": 2.17
+          "improvement_pct": 3.07
         }
       },
       "calibration": {
         "dot_curve": {
           "mean_pred": [
-            0.08780637862620985,
-            0.17119016634921191,
-            0.24652444312149985,
-            0.34538383564326786,
-            0.4423151295201633,
-            0.5139682524431387
+            0.0886106811987728,
+            0.17144131818673242,
+            0.24590908783261448,
+            0.34383054242214167,
+            0.44350908509886106,
+            0.5219264322966078
           ],
           "fraction_positives": [
-            0.10344827586206896,
-            0.16053412462908012,
-            0.22542232068679036,
-            0.31703787086918067,
-            0.4000293599530241,
-            0.4878048780487805
+            0.1044776119402985,
+            0.16203308886235715,
+            0.22993670580277334,
+            0.3219222637827289,
+            0.40669776741086305,
+            0.4962192816635161
           ]
         }
       }

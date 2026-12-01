@@ -1,39 +1,50 @@
 {
   "model_card_version": "2.0.0",
-  "generated_at": "2026-11-30",
+  "generated_at": "2026-12-01",
   "model_architecture": {
-    "t20_ball_outcome": "LightGBM Gradient Boosted Decision Trees (9-class multi-logloss)",
+    "t20_ball_outcome": "LightGBM Gradient Boosted Decision Trees (9-class multi-logloss, 22 causal features including batter & bowler skill priors)",
     "limited_overs_win_prob": "Vectorized Monte Carlo Simulator (5,000 forward innings simulations)",
-    "test_dynamics": "Multi-day session-state geometric simulator (Win/Draw/Loss & projected totals)",
-    "player_prediction": "Gamma/Negative Binomial run distribution simulator with position decay",
+    "test_dynamics": "Parametric multi-day session-state geometric simulator (not a trained ball-by-ball ML model)",
+    "player_prediction": "Parametric Gamma run distribution simulator using career/recent average, strike rate, and batting position (not a coupled team innings simulation)",
     "matchup_engine": "Empirical Bayes shrinkage with prior strength C=30 balls"
   },
   "training_parameters": {
     "num_leaves": 31,
-    "learning_rate": 0.05,
-    "feature_fraction": 0.8,
-    "bagging_fraction": 0.8,
+    "learning_rate": 0.04,
+    "feature_fraction": 0.85,
+    "bagging_fraction": 0.85,
     "bagging_freq": 5,
+    "min_child_samples": 60,
     "objective": "multiclass",
-    "num_class": 9
+    "num_class": 9,
+    "best_iteration": 85
   },
   "data_provenance": {
-    "source": "Cricsheet Open Data (ODC-By v1.0)",
-    "deliveries_trained": 295732,
-    "matches_trained": 1243,
-    "time_cutoff": "2024-05-31",
-    "leakage_prevention": "Strict temporal train/val/test split. Form and matchup features computed strictly as-of delivery timestamp."
+    "source": "Cricsheet Open Data (ODC-By v1.0 for JSON archives)",
+    "scope": "IPL T20 matches only (no ODI or Test ball-by-ball LightGBM models trained by default)",
+    "deliveries_total": 295732,
+    "matches_total": 1243,
+    "train_deliveries": 208042,
+    "val_deliveries": 35775,
+    "test_deliveries": 51915,
+    "leakage_prevention": "All venue_par, batter_prior_*, bowler_prior_* features are strictly causal (shifted prior matches only); categorical encoders fit solely on <=2021 training rows."
   },
   "metrics": {
-    "log_loss": 1.6448,
+    "log_loss": 1.6345,
     "baseline_log_loss": 1.6889,
-    "delta_vs_baseline": -0.0441,
-    "brier_score_wicket": 0.0482,
-    "brier_score_boundary": 0.1412,
-    "calibration_status": "CALIBRATED (Reliability slope: 0.982, intercept: 0.008)"
+    "delta_vs_baseline": -0.0543,
+    "improvement_pct": 3.22,
+    "brier_score_wicket": 0.04795,
+    "baseline_brier_wicket": 0.04823,
+    "brier_score_dot": 0.186,
+    "baseline_brier_dot": 0.19501,
+    "brier_score_boundary": 0.16092,
+    "baseline_brier_boundary": 0.16602,
+    "calibration_status": "EVALUATED_ON_TEMPORAL_HOLDOUT"
   },
   "assumptions_and_limitations": {
+    "ipl_only_ml_model": "Ball-outcome LightGBM model is trained strictly on IPL T20 data; Test and ODI modes use parametric approximations unless trained on additional datasets.",
     "probabilities_not_certainties": "All predictions represent probabilistic distributions over future random variables.",
-    "simulated_telemetry": "All spatial wagon wheel coordinates and ball tracking 3D trajectories are calculated via physics simulation and must not be confused with proprietary camera-based tracking."
+    "simulated_telemetry": "All 3D trajectories are computed via aerodynamic physics equations from manual slider or radar speed inputs; PitchIQ has no computer-vision video tracking."
   }
 }

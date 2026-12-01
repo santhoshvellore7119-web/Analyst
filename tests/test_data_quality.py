@@ -12,8 +12,10 @@ import unittest
 import os
 import duckdb
 from pitchiq.data.pipeline import DUCKDB_PATH, download_cricsheet_data, extract_cricsheet_data
+from pitchiq.data.database import has_historical_dataset
 
 
+@unittest.skipUnless(has_historical_dataset(DUCKDB_PATH), "DuckDB dataset not populated yet; run 'pitchiq build-data' first.")
 class TestDataQuality(unittest.TestCase):
 
     @classmethod

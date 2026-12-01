@@ -12,6 +12,25 @@ from typing import Optional, Dict, Any, List
 DUCKDB_PATH = os.path.join(os.path.dirname(__file__), "pitchiq.duckdb")
 
 
+def has_historical_dataset(db_path: str = DUCKDB_PATH) -> bool:
+    """Returns True only if DuckDB exists and is populated with Cricsheet match data."""
+    if not os.path.exists(db_path):
+        return False
+    con = None
+    try:
+        con = duckdb.connect(db_path, read_only=True)
+        cnt = con.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+        return int(cnt) > 0
+    except Exception:
+        return False
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except Exception:
+                pass
+
+
 class DatabaseManager:
     """Manages DuckDB connections, transactions, and schema migrations."""
 

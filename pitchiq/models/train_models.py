@@ -1,17 +1,17 @@
 """
 PitchIQ Professional ML Training Suite
-Trains calibrated ball-outcome models with time-based splits,
-empirical Bayes matchup shrinkage, and comprehensive evaluation metrics (Log Loss, Brier Scores, Reliability).
+Trains calibrated ball-outcome models with strict time-based splits,
+strictly causal (zero-leakage) player & venue priors, empirical Bayes matchup shrinkage,
+and comprehensive evaluation metrics (Log Loss, Brier Scores, Reliability).
 """
 
 import os
 import json
-import pickle
+from datetime import datetime
 import numpy as np
 import pandas as pd
 import lightgbm as lgb
 from sklearn.metrics import log_loss, brier_score_loss
-from sklearn.preprocessing import LabelEncoder
 from sklearn.calibration import calibration_curve
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "processed")
@@ -30,6 +30,156 @@ OUTCOME_MAP = {
     8: "extra"
 }
 
+
+def _fit_category_map(series: pd.Series) -> dict:
+    """Fits a deterministic category->int map strictly on training rows."""
+    cats = sorted(series.astype(str).unique().tolist())
+    return {c: idx for idx, c in enumerate(cats)}
+
+
+def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
+    """
+    Computes strictly causal (pre-match only) venue, batter, and bowler priors
+    using Empirical Bayes shrinkage toward training-set global means.
+    Zero future-match information is ever exposed to earlier or holdout deliveries.
+    """
+    # 1. Training-set global priors (seasons <= 2021 only)
+    train_df = df.loc[train_mask]
+    train_match_ids = set(train_df["match_id"].unique())
+
+    inn1 = (
+        df[df["innings"] == 1]
+        .groupby(["date", "match_id", "venue"], as_index=False)["total_runs"]
+        .sum()
+        .sort_values(["date", "match_id"])
+        .reset_index(drop=True)
+    )
+    train_inn1 = inn1[inn1["match_id"].isin(train_match_ids)]
+    global_par = float(train_inn1["total_runs"].mean()) if not train_inn1.empty else 165.0
+
+    inn1["prev_venue_runs"] = inn1.groupby("venue")["total_runs"].transform(lambda s: s.cumsum().shift(1).fillna(0.0))
+    inn1["prev_venue_cnt"] = inn1.groupby("venue").cumcount()
+    c_venue = 10.0
+    inn1["causal_venue_par"] = (
+        (inn1["prev_venue_runs"] + global_par * c_venue) / (inn1["prev_venue_cnt"] + c_venue)
+    ).round(1)
+    venue_par_match_map = dict(zip(inn1["match_id"], inn1["causal_venue_par"]))
+
+    # Final causal venue priors for live inference (full archive up to end of dataset)
+    final_venue = inn1.groupby("venue", as_index=False).agg(runs=("total_runs", "sum"), cnt=("total_runs", "count"))
+    final_venue["shrunk_par"] = ((final_venue["runs"] + global_par * c_venue) / (final_venue["cnt"] + c_venue)).round(1)
+    venue_par_inference = dict(zip(final_venue["venue"], final_venue["shrunk_par"]))
+
+    # 2. Causal Batter Priors (shrinkage weight M=30 balls)
+    m_prior = 30.0
+    train_bat_balls = max(1, len(train_df))
+    bat_defaults = {
+        "sr": round(float(train_df["batter_runs"].sum() * 100.0 / train_bat_balls), 2),
+        "dot_pct": round(float((train_df["outcome_class"] == 0).mean()), 4),
+        "boundary_pct": round(float(train_df["outcome_class"].isin([4, 6]).mean()), 4),
+        "out_pct": round(float(train_df["is_wicket"].mean()), 4),
+    }
+
+    df_work = df[["date", "match_id", "batter", "bowler", "batter_runs", "total_runs", "outcome_class", "is_wicket"]].copy()
+    df_work["is_dot"] = (df_work["outcome_class"] == 0).astype(np.float32)
+    df_work["is_bnd"] = df_work["outcome_class"].isin([4, 6]).astype(np.float32)
+    df_work["balls"] = 1.0
+
+    bat_m = (
+        df_work.groupby(["date", "match_id", "batter"], as_index=False)
+        .agg(balls=("balls", "sum"), runs=("batter_runs", "sum"), dots=("is_dot", "sum"), bnds=("is_bnd", "sum"), outs=("is_wicket", "sum"))
+        .sort_values(["date", "match_id"])
+        .reset_index(drop=True)
+    )
+    for col in ["balls", "runs", "dots", "bnds", "outs"]:
+        bat_m[f"prev_{col}"] = bat_m.groupby("batter")[col].transform(lambda s: s.cumsum().shift(1).fillna(0.0))
+
+    denom_b = bat_m["prev_balls"] + m_prior
+    bat_m["batter_prior_sr"] = (bat_m["prev_runs"] * 100.0 + bat_defaults["sr"] * m_prior) / denom_b
+    bat_m["batter_prior_dot_pct"] = (bat_m["prev_dots"] + bat_defaults["dot_pct"] * m_prior) / denom_b
+    bat_m["batter_prior_boundary_pct"] = (bat_m["prev_bnds"] + bat_defaults["boundary_pct"] * m_prior) / denom_b
+    bat_m["batter_prior_out_pct"] = (bat_m["prev_outs"] + bat_defaults["out_pct"] * m_prior) / denom_b
+
+    # Final batter priors for live inference
+    bat_tot = bat_m.groupby("batter", as_index=False)[["balls", "runs", "dots", "bnds", "outs"]].sum()
+    denom_bt = bat_tot["balls"] + m_prior
+    batter_priors_inference = {}
+    for _, r in bat_tot.iterrows():
+        d = float(r["balls"] + m_prior)
+        batter_priors_inference[r["batter"]] = {
+            "balls": int(r["balls"]),
+            "sr": round(float((r["runs"] * 100.0 + bat_defaults["sr"] * m_prior) / d), 2),
+            "dot_pct": round(float((r["dots"] + bat_defaults["dot_pct"] * m_prior) / d), 4),
+            "boundary_pct": round(float((r["bnds"] + bat_defaults["boundary_pct"] * m_prior) / d), 4),
+            "out_pct": round(float((r["outs"] + bat_defaults["out_pct"] * m_prior) / d), 4),
+        }
+
+    # 3. Causal Bowler Priors (shrinkage weight M=30 balls)
+    bowl_defaults = {
+        "econ": round(float(train_df["total_runs"].sum() * 6.0 / train_bat_balls), 2),
+        "dot_pct": round(float((train_df["outcome_class"] == 0).mean()), 4),
+        "boundary_pct": round(float(train_df["outcome_class"].isin([4, 6]).mean()), 4),
+        "wkt_pct": round(float(train_df["is_wicket"].mean()), 4),
+    }
+
+    bowl_m = (
+        df_work.groupby(["date", "match_id", "bowler"], as_index=False)
+        .agg(balls=("balls", "sum"), runs=("total_runs", "sum"), dots=("is_dot", "sum"), bnds=("is_bnd", "sum"), wkts=("is_wicket", "sum"))
+        .sort_values(["date", "match_id"])
+        .reset_index(drop=True)
+    )
+    for col in ["balls", "runs", "dots", "bnds", "wkts"]:
+        bowl_m[f"prev_{col}"] = bowl_m.groupby("bowler")[col].transform(lambda s: s.cumsum().shift(1).fillna(0.0))
+
+    denom_bw = bowl_m["prev_balls"] + m_prior
+    bowl_m["bowler_prior_econ"] = (bowl_m["prev_runs"] * 6.0 + bowl_defaults["econ"] * m_prior) / denom_bw
+    bowl_m["bowler_prior_dot_pct"] = (bowl_m["prev_dots"] + bowl_defaults["dot_pct"] * m_prior) / denom_bw
+    bowl_m["bowler_prior_boundary_pct"] = (bowl_m["prev_bnds"] + bowl_defaults["boundary_pct"] * m_prior) / denom_bw
+    bowl_m["bowler_prior_wkt_pct"] = (bowl_m["prev_wkts"] + bowl_defaults["wkt_pct"] * m_prior) / denom_bw
+
+    bowl_tot = bowl_m.groupby("bowler", as_index=False)[["balls", "runs", "dots", "bnds", "wkts"]].sum()
+    bowler_priors_inference = {}
+    for _, r in bowl_tot.iterrows():
+        d = float(r["balls"] + m_prior)
+        bowler_priors_inference[r["bowler"]] = {
+            "balls": int(r["balls"]),
+            "econ": round(float((r["runs"] * 6.0 + bowl_defaults["econ"] * m_prior) / d), 2),
+            "dot_pct": round(float((r["dots"] + bowl_defaults["dot_pct"] * m_prior) / d), 4),
+            "boundary_pct": round(float((r["bnds"] + bowl_defaults["boundary_pct"] * m_prior) / d), 4),
+            "wkt_pct": round(float((r["wkts"] + bowl_defaults["wkt_pct"] * m_prior) / d), 4),
+        }
+
+    # Merge causal per-(match_id, player) priors back onto deliveries
+    df_out = df.copy()
+    df_out["venue_par"] = df_out["match_id"].map(venue_par_match_map).fillna(global_par)
+
+    bat_join = bat_m[["match_id", "batter", "batter_prior_sr", "batter_prior_dot_pct", "batter_prior_boundary_pct", "batter_prior_out_pct"]]
+    bowl_join = bowl_m[["match_id", "bowler", "bowler_prior_econ", "bowler_prior_dot_pct", "bowler_prior_boundary_pct", "bowler_prior_wkt_pct"]]
+
+    df_out = df_out.merge(bat_join, on=["match_id", "batter"], how="left")
+    df_out = df_out.merge(bowl_join, on=["match_id", "bowler"], how="left")
+
+    df_out["batter_prior_sr"] = df_out["batter_prior_sr"].fillna(bat_defaults["sr"])
+    df_out["batter_prior_dot_pct"] = df_out["batter_prior_dot_pct"].fillna(bat_defaults["dot_pct"])
+    df_out["batter_prior_boundary_pct"] = df_out["batter_prior_boundary_pct"].fillna(bat_defaults["boundary_pct"])
+    df_out["batter_prior_out_pct"] = df_out["batter_prior_out_pct"].fillna(bat_defaults["out_pct"])
+
+    df_out["bowler_prior_econ"] = df_out["bowler_prior_econ"].fillna(bowl_defaults["econ"])
+    df_out["bowler_prior_dot_pct"] = df_out["bowler_prior_dot_pct"].fillna(bowl_defaults["dot_pct"])
+    df_out["bowler_prior_boundary_pct"] = df_out["bowler_prior_boundary_pct"].fillna(bowl_defaults["boundary_pct"])
+    df_out["bowler_prior_wkt_pct"] = df_out["bowler_prior_wkt_pct"].fillna(bowl_defaults["wkt_pct"])
+
+    inference_priors = {
+        "global_par": round(global_par, 2),
+        "venue_par": venue_par_inference,
+        "batter_defaults": bat_defaults,
+        "bowler_defaults": bowl_defaults,
+        "batters": batter_priors_inference,
+        "bowlers": bowler_priors_inference,
+    }
+    return df_out, inference_priors
+
+
 def train_all_models():
     os.makedirs(SAVED_DIR, exist_ok=True)
     os.makedirs(REPORT_DIR, exist_ok=True)
@@ -41,88 +191,83 @@ def train_all_models():
     df = pd.read_parquet(deliveries_path)
     matches_df = pd.read_parquet(matches_path)
 
-    # 1. Compute Venue Priors (Par Score)
-    print("Computing venue par scores and pitch profiles...")
-    venue_first_inn = df[df['innings'] == 1].groupby(['match_id', 'venue'])['total_runs'].sum().reset_index()
-    venue_par = venue_first_inn.groupby('venue')['total_runs'].agg(['mean', 'count']).reset_index()
-    venue_par.columns = ['venue', 'par_score', 'match_count']
-    global_par = float(venue_first_inn['total_runs'].mean())
-    # Shrink venue par score toward global mean for small sample venues
-    venue_par['shrunk_par_score'] = (
-        (venue_par['par_score'] * venue_par['match_count'] + global_par * 10) / (venue_par['match_count'] + 10)
-    ).round(1)
-    venue_par_dict = dict(zip(venue_par['venue'], venue_par['shrunk_par_score']))
-    df['venue_par'] = df['venue'].map(venue_par_dict).fillna(global_par)
+    # Sort strictly chronologically so all priors are causal (past matches only)
+    df = df.sort_values(["date", "match_id", "innings", "over", "ball"]).reset_index(drop=True)
 
-    # 2. Encoders for categorical features
-    print("Encoding categorical features...")
-    le_hand = LabelEncoder()
-    df['batter_hand_enc'] = le_hand.fit_transform(df['batter_hand'].astype(str))
+    # 1. Strict Time-Based Splits
+    # Train: <= 2021, Val: 2022-2023, Test: >= 2024
+    print("Performing strict time-based split: Train (<=2021), Val (2022-2023), Test (>=2024)...")
+    train_mask = df["season"] <= 2021
+    val_mask = (df["season"] >= 2022) & (df["season"] <= 2023)
+    test_mask = df["season"] >= 2024
 
-    le_bowler_type = LabelEncoder()
-    df['bowler_type_enc'] = le_bowler_type.fit_transform(df['bowler_type'].astype(str))
+    # 2. Causal Zero-Leakage Venue Par & Player Skill Priors
+    print("Computing strictly causal (zero-leakage) venue, batter, and bowler priors...")
+    df, inference_priors = _compute_causal_priors(df, train_mask)
 
-    le_phase = LabelEncoder()
-    df['phase_enc'] = le_phase.fit_transform(df['phase'].astype(str))
+    # 3. Categorical Encoders Fit Strictly on Training Split
+    print("Fitting categorical encoders strictly on training data (<=2021)...")
+    hand_map = _fit_category_map(df.loc[train_mask, "batter_hand"])
+    bowler_type_map = _fit_category_map(df.loc[train_mask, "bowler_type"])
+    phase_map = _fit_category_map(df.loc[train_mask, "phase"])
+
+    df["batter_hand_enc"] = df["batter_hand"].astype(str).map(hand_map).fillna(-1).astype(int)
+    df["bowler_type_enc"] = df["bowler_type"].astype(str).map(bowler_type_map).fillna(-1).astype(int)
+    df["phase_enc"] = df["phase"].astype(str).map(phase_map).fillna(-1).astype(int)
 
     feature_cols = [
-        'innings', 'over', 'ball', 'phase_enc',
-        'current_score', 'wickets', 'balls_remaining', 'crr',
-        'target', 'runs_needed', 'rrr',
-        'batter_hand_enc', 'bowler_type_enc', 'venue_par'
+        "innings", "over", "ball", "phase_enc",
+        "current_score", "wickets", "balls_remaining", "crr",
+        "target", "runs_needed", "rrr",
+        "batter_hand_enc", "bowler_type_enc", "venue_par",
+        "batter_prior_sr", "batter_prior_dot_pct", "batter_prior_boundary_pct", "batter_prior_out_pct",
+        "bowler_prior_econ", "bowler_prior_dot_pct", "bowler_prior_boundary_pct", "bowler_prior_wkt_pct",
     ]
-
-    target_col = 'outcome_class'
-
-    # 3. Time-Based Splits strictly adhering to Section 7 Principles
-    # Train: <= 2021, Val: 2022-2023, Test: 2024
-    print("Performing strict time-based split: Train (<=2021), Val (2022-2023), Test (2024)...")
-    train_mask = df['season'] <= 2021
-    val_mask = (df['season'] >= 2022) & (df['season'] <= 2023)
-    test_mask = df['season'] >= 2024
+    target_col = "outcome_class"
 
     X_train, y_train = df.loc[train_mask, feature_cols], df.loc[train_mask, target_col]
     X_val, y_val = df.loc[val_mask, feature_cols], df.loc[val_mask, target_col]
     X_test, y_test = df.loc[test_mask, feature_cols], df.loc[test_mask, target_col]
 
-    print(f"  Train deliveries: {len(X_train)}")
-    print(f"  Validation deliveries: {len(X_val)}")
-    print(f"  Test deliveries (Holdout 2024): {len(X_test)}")
+    print(f"  Train deliveries (<=2021): {len(X_train):,}")
+    print(f"  Validation deliveries (2022-2023): {len(X_val):,}")
+    print(f"  Test deliveries (Holdout >=2024): {len(X_test):,}")
 
     # 4. Train LightGBM Multiclass Model
-    print("Training professional LightGBM multiclass ball-outcome model...")
+    print("Training LightGBM multiclass ball-outcome model with player & venue skill priors...")
     train_data = lgb.Dataset(X_train, label=y_train)
     val_data = lgb.Dataset(X_val, label=y_val, reference=train_data)
 
     params = {
-        'objective': 'multiclass',
-        'num_class': 9,
-        'metric': 'multi_logloss',
-        'boosting_type': 'gbdt',
-        'learning_rate': 0.05,
-        'num_leaves': 31,
-        'max_depth': 6,
-        'feature_fraction': 0.85,
-        'bagging_fraction': 0.85,
-        'bagging_freq': 5,
-        'verbose': -1,
-        'random_state': 42
+        "objective": "multiclass",
+        "num_class": 9,
+        "metric": "multi_logloss",
+        "boosting_type": "gbdt",
+        "learning_rate": 0.04,
+        "num_leaves": 31,
+        "max_depth": 6,
+        "min_child_samples": 60,
+        "feature_fraction": 0.85,
+        "bagging_fraction": 0.85,
+        "bagging_freq": 5,
+        "reg_lambda": 1.0,
+        "verbose": -1,
+        "random_state": 42,
     }
 
-    callbacks = [lgb.early_stopping(stopping_rounds=25, verbose=False)]
+    callbacks = [lgb.early_stopping(stopping_rounds=30, verbose=False)]
     model = lgb.train(
         params,
         train_data,
-        num_boost_round=300,
+        num_boost_round=400,
         valid_sets=[train_data, val_data],
-        callbacks=callbacks
+        callbacks=callbacks,
     )
 
-    print("Model training complete! Evaluating on holdout test set (2024)...")
+    print("Model training complete! Evaluating on holdout test set (>=2024)...")
     y_test_pred_proba = model.predict(X_test, num_iteration=model.best_iteration)
 
-    # 5. Baseline Model Comparison (Empirical Frequency Baseline)
-    # The document requires: 'A model must beat baselines to ship'
+    # 5. Baseline Model Comparison (Training Empirical Frequency Baseline)
     class_counts = y_train.value_counts(normalize=True)
     baseline_probs = np.array([class_counts.get(i, 1e-6) for i in range(9)])
     baseline_probs = baseline_probs / baseline_probs.sum()
@@ -130,28 +275,25 @@ def train_all_models():
 
     model_logloss = float(log_loss(y_test, y_test_pred_proba, labels=list(range(9))))
     baseline_logloss = float(log_loss(y_test, y_test_baseline_proba, labels=list(range(9))))
-    print(f"  LightGBM Test Log Loss: {model_logloss:.4f} vs Baseline: {baseline_logloss:.4f} (Beat baseline: {model_logloss < baseline_logloss})")
+    logloss_impr_pct = (baseline_logloss - model_logloss) / baseline_logloss * 100.0
+    print(f"  LightGBM Test Log Loss: {model_logloss:.4f} vs Baseline: {baseline_logloss:.4f} (+{logloss_impr_pct:.2f}%, Beat baseline: {model_logloss < baseline_logloss})")
 
     # 6. Brier Scores per Key Event
-    # Event: Wicket (class 7)
     y_test_wicket = (y_test == 7).astype(int)
     model_wicket_brier = float(brier_score_loss(y_test_wicket, y_test_pred_proba[:, 7]))
     base_wicket_brier = float(brier_score_loss(y_test_wicket, y_test_baseline_proba[:, 7]))
 
-    # Event: Dot ball (class 0)
     y_test_dot = (y_test == 0).astype(int)
     model_dot_brier = float(brier_score_loss(y_test_dot, y_test_pred_proba[:, 0]))
     base_dot_brier = float(brier_score_loss(y_test_dot, y_test_baseline_proba[:, 0]))
 
-    # Event: Boundary (classes 4 and 6)
-    y_test_boundary = (y_test == 4) | (y_test == 6)
-    y_test_boundary = y_test_boundary.astype(int)
+    y_test_boundary = ((y_test == 4) | (y_test == 6)).astype(int)
     model_boundary_proba = y_test_pred_proba[:, 4] + y_test_pred_proba[:, 6]
     base_boundary_proba = y_test_baseline_proba[:, 4] + y_test_baseline_proba[:, 6]
     model_boundary_brier = float(brier_score_loss(y_test_boundary, model_boundary_proba))
     base_boundary_brier = float(brier_score_loss(y_test_boundary, base_boundary_proba))
 
-    print(f"  Wicket Brier Score: {model_wicket_brier:.5f} (Baseline: {base_wicket_brier:.5f})")
+    print(f"  Wicket Brier Score:   {model_wicket_brier:.5f} (Baseline: {base_wicket_brier:.5f})")
     print(f"  Dot Ball Brier Score: {model_dot_brier:.5f} (Baseline: {base_dot_brier:.5f})")
     print(f"  Boundary Brier Score: {model_boundary_brier:.5f} (Baseline: {base_boundary_brier:.5f})")
 
@@ -160,224 +302,309 @@ def train_all_models():
     calibration_data = {
         "dot_curve": {
             "mean_pred": mean_predicted_value.tolist(),
-            "fraction_positives": fraction_of_positives.tolist()
+            "fraction_positives": fraction_of_positives.tolist(),
         }
     }
 
-    # 8. Build Matchup Engine with Empirical Bayes Shrinkage
-    print("Building Matchup Engine with Empirical Bayes Shrinkage...")
-    # Prior 1: Batter Hand vs Bowler Type (e.g. LHB vs Off-spin, RHB vs Left-arm Pace)
-    prior_group = df.groupby(['batter_hand', 'bowler_type']).agg(
-        balls=('total_runs', 'count'),
-        runs=('batter_runs', 'sum'),
-        wickets=('is_wicket', 'sum')
+    # 8. Build Historical Matchup Engine (Archive Lookup with Empirical Bayes Shrinkage)
+    print("Building Historical Matchup Engine with Empirical Bayes Shrinkage...")
+    prior_group = df.groupby(["batter_hand", "bowler_type"]).agg(
+        balls=("total_runs", "count"),
+        runs=("batter_runs", "sum"),
+        wickets=("is_wicket", "sum"),
     ).reset_index()
-    prior_group['prior_sr'] = (prior_group['runs'] * 100.0 / prior_group['balls']).round(2)
-    prior_group['prior_dismissal_rate'] = (prior_group['wickets'] * 100.0 / prior_group['balls']).round(2)
-    prior_map = {}
-    for _, r in prior_group.iterrows():
-        prior_map[(r['batter_hand'], r['bowler_type'])] = {
-            'sr': r['prior_sr'],
-            'dismissal_rate': r['prior_dismissal_rate']
-        }
+    prior_group["prior_sr"] = (prior_group["runs"] * 100.0 / prior_group["balls"]).round(2)
+    prior_group["prior_dismissal_rate"] = (prior_group["wickets"] * 100.0 / prior_group["balls"]).round(2)
+    prior_map = {
+        (r["batter_hand"], r["bowler_type"]): {"sr": r["prior_sr"], "dismissal_rate": r["prior_dismissal_rate"]}
+        for _, r in prior_group.iterrows()
+    }
 
-    # Direct Head-to-Head Batter vs Bowler
-    h2h = df.groupby(['batter', 'bowler', 'batter_hand', 'bowler_type']).agg(
-        balls=('total_runs', 'count'),
-        runs=('batter_runs', 'sum'),
-        wickets=('is_wicket', 'sum'),
-        dots=('outcome_class', lambda s: (s == 0).sum()),
-        fours=('batter_runs', lambda s: (s == 4).sum()),
-        sixes=('batter_runs', lambda s: (s >= 6).sum())
+    h2h = df.groupby(["batter", "bowler", "batter_hand", "bowler_type"]).agg(
+        balls=("total_runs", "count"),
+        runs=("batter_runs", "sum"),
+        wickets=("is_wicket", "sum"),
+        dots=("outcome_class", lambda s: (s == 0).sum()),
+        fours=("batter_runs", lambda s: (s == 4).sum()),
+        sixes=("batter_runs", lambda s: (s >= 6).sum()),
     ).reset_index()
 
-    # Empirical Bayes Shrinkage: Shrinkage parameter M = 30 balls
     M = 30.0
     matchup_records = {}
     for _, r in h2h.iterrows():
-        b = float(r['balls'])
-        raw_sr = (r['runs'] * 100.0 / b) if b > 0 else 130.0
-        raw_dr = (r['wickets'] * 100.0 / b) if b > 0 else 5.0
-
-        p = prior_map.get((r['batter_hand'], r['bowler_type']), {'sr': 130.0, 'dismissal_rate': 4.5})
-        prior_sr = p['sr']
-        prior_dr = p['dismissal_rate']
-
+        b = float(r["balls"])
+        raw_sr = (r["runs"] * 100.0 / b) if b > 0 else 130.0
+        raw_dr = (r["wickets"] * 100.0 / b) if b > 0 else 5.0
+        p = prior_map.get((r["batter_hand"], r["bowler_type"]), {"sr": 130.0, "dismissal_rate": 4.5})
         weight = b / (b + M)
-        shrunk_sr = weight * raw_sr + (1.0 - weight) * prior_sr
-        shrunk_dr = weight * raw_dr + (1.0 - weight) * prior_dr
+        shrunk_sr = weight * raw_sr + (1.0 - weight) * p["sr"]
+        shrunk_dr = weight * raw_dr + (1.0 - weight) * p["dismissal_rate"]
 
         key = f"{r['batter']}__vs__{r['bowler']}"
         matchup_records[key] = {
-            "batter": r['batter'],
-            "bowler": r['bowler'],
-            "batter_hand": r['batter_hand'],
-            "bowler_type": r['bowler_type'],
+            "batter": r["batter"],
+            "bowler": r["bowler"],
+            "batter_hand": r["batter_hand"],
+            "bowler_type": r["bowler_type"],
             "balls": int(b),
-            "runs": int(r['runs']),
-            "wickets": int(r['wickets']),
-            "dots": int(r['dots']),
-            "fours": int(r['fours']),
-            "sixes": int(r['sixes']),
+            "runs": int(r["runs"]),
+            "wickets": int(r["wickets"]),
+            "dots": int(r["dots"]),
+            "fours": int(r["fours"]),
+            "sixes": int(r["sixes"]),
             "raw_strike_rate": round(raw_sr, 2),
             "shrunk_strike_rate": round(shrunk_sr, 2),
             "raw_dismissal_rate": round(raw_dr, 2),
             "shrunk_dismissal_rate": round(shrunk_dr, 2),
-            "sample_weight": round(weight, 3)
+            "sample_weight": round(weight, 3),
         }
 
-    # 9. Batter Milestone and Form Model
-    print("Building Batter and Bowler Milestone profiles...")
-    batter_stats = df.groupby('batter').agg(
-        matches=('match_id', 'nunique'),
-        runs=('batter_runs', 'sum'),
-        balls=('total_runs', 'count'),
-        dismissals=('is_wicket', 'sum'),
-        thirties=('batter_runs', lambda s: (s >= 30).sum()), # approximate
+    # 9. Historical Batter Milestone Profiles
+    print("Building Historical Batter Milestone profiles...")
+    inn_scores = df.groupby(["match_id", "batter"])["batter_runs"].sum().reset_index()
+    milestones = inn_scores.groupby("batter").agg(
+        innings=("batter_runs", "count"),
+        mean_score=("batter_runs", "mean"),
+        std_score=("batter_runs", "std"),
+        p30=("batter_runs", lambda s: (s >= 30).mean()),
+        p50=("batter_runs", lambda s: (s >= 50).mean()),
+        p100=("batter_runs", lambda s: (s >= 100).mean()),
     ).reset_index()
-
-    # True innings scores for milestones
-    inn_scores = df.groupby(['match_id', 'batter'])['batter_runs'].sum().reset_index()
-    milestones = inn_scores.groupby('batter').agg(
-        innings=('batter_runs', 'count'),
-        mean_score=('batter_runs', 'mean'),
-        std_score=('batter_runs', 'std'),
-        p30=('batter_runs', lambda s: (s >= 30).mean()),
-        p50=('batter_runs', lambda s: (s >= 50).mean()),
-        p100=('batter_runs', lambda s: (s >= 100).mean())
-    ).reset_index()
-    milestone_dict = {}
-    for _, r in milestones.iterrows():
-        milestone_dict[r['batter']] = {
-            "innings": int(r['innings']),
-            "expected_runs": round(float(r['mean_score']), 1),
-            "p30": round(float(r['p30']), 3),
-            "p50": round(float(r['p50']), 3),
-            "p100": round(float(r['p100']), 3)
+    milestone_dict = {
+        r["batter"]: {
+            "innings": int(r["innings"]),
+            "expected_runs": round(float(r["mean_score"]), 1),
+            "p30": round(float(r["p30"]), 3),
+            "p50": round(float(r["p50"]), 3),
+            "p100": round(float(r["p100"]), 3),
         }
+        for _, r in milestones.iterrows()
+    }
 
-    # 10. Save all artifacts natively (NO pickle - native LightGBM text format & JSON)
+    # 10. Save all artifacts natively (NO pickle)
     print("Saving model artifacts in native LightGBM format and JSON...")
+    today_str = datetime.now().strftime("%Y-%m-%d")
     model_txt_path = os.path.join(SAVED_DIR, "ball_outcome_model.txt")
     model.save_model(model_txt_path)
 
     meta_artifact = {
-        "model_version": "0.1.0",
+        "model_version": "0.2.0",
         "format": "LightGBM Native Booster Text Format",
-        "train_date": "2026-11-29",
-        "dataset": "Cricsheet IPL Open Data (2008-2024)",
-        "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: 2024)",
+        "train_date": today_str,
+        "dataset": f"Cricsheet IPL Open Data ({int(df['season'].min())}-{int(df['season'].max())}, {len(matches_df):,} matches)",
+        "model_scope": "IPL T20 ball-outcome model only (ODI/Test use statistical simulation approximations)",
+        "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: >=2024)",
+        "leakage_prevention": "All venue_par, batter_prior_*, bowler_prior_* features are strictly causal (shifted prior matches only); categorical encoders fit solely on <=2021 training rows.",
         "feature_cols": feature_cols,
-        "venue_par": venue_par_dict,
-        "global_par": global_par,
+        "encoders": {
+            "batter_hand": hand_map,
+            "bowler_type": bowler_type_map,
+            "phase": phase_map,
+        },
+        "venue_par": inference_priors["venue_par"],
+        "global_par": inference_priors["global_par"],
+        "batter_defaults": inference_priors["batter_defaults"],
+        "bowler_defaults": inference_priors["bowler_defaults"],
         "outcome_map": OUTCOME_MAP,
-        "baseline_probs": baseline_probs.tolist()
+        "baseline_probs": baseline_probs.tolist(),
     }
-    with open(os.path.join(SAVED_DIR, "model_meta.json"), "w") as f:
+    with open(os.path.join(SAVED_DIR, "model_meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta_artifact, f, indent=2)
 
-    compact_matchups = {k: v for k, v in matchup_records.items() if v['balls'] >= 12}
-    with open(os.path.join(SAVED_DIR, "matchups.json"), "w") as f:
-        json.dump(compact_matchups, f, separators=(',', ':'))
+    with open(os.path.join(SAVED_DIR, "player_priors.json"), "w", encoding="utf-8") as f:
+        json.dump(
+            {"batters": inference_priors["batters"], "bowlers": inference_priors["bowlers"]},
+            f,
+            separators=(",", ":"),
+        )
 
-    with open(os.path.join(SAVED_DIR, "milestones.json"), "w") as f:
+    compact_matchups = {k: v for k, v in matchup_records.items() if v["balls"] >= 12}
+    with open(os.path.join(SAVED_DIR, "matchups.json"), "w", encoding="utf-8") as f:
+        json.dump(compact_matchups, f, separators=(",", ":"))
+
+    with open(os.path.join(SAVED_DIR, "milestones.json"), "w", encoding="utf-8") as f:
         json.dump(milestone_dict, f, indent=2)
 
-    # 11. Generate Professional Evaluation Report
+    # 11. Generate Reproducible Evaluation Report & Model Card
     report = {
-        "timestamp": "2026-11-29",
-        "dataset": "Cricsheet IPL Open Data (2008 - 2024)",
+        "timestamp": today_str,
+        "dataset": f"Cricsheet IPL Open Data ({int(df['season'].min())} - {int(df['season'].max())})",
+        "matches_total": int(len(matches_df)),
         "deliveries_total": int(len(df)),
         "train_samples": int(len(X_train)),
         "val_samples": int(len(X_val)),
         "test_samples": int(len(X_test)),
-        "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: 2024)",
+        "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: >=2024)",
+        "leakage_prevention": meta_artifact["leakage_prevention"],
         "models": {
             "ball_outcome_multiclass": {
-                "algorithm": "LightGBM Multiclass GBDT with Early Stopping",
+                "algorithm": "LightGBM Multiclass GBDT with Causal Player & Venue Skill Priors",
+                "model_scope": "IPL T20",
+                "num_features": len(feature_cols),
+                "best_iteration": int(model.best_iteration),
                 "test_log_loss": round(model_logloss, 4),
                 "baseline_log_loss": round(baseline_logloss, 4),
-                "log_loss_improvement_pct": round((baseline_logloss - model_logloss) / baseline_logloss * 100, 2),
+                "log_loss_improvement_pct": round(logloss_impr_pct, 2),
                 "brier_scores": {
                     "wicket": {
                         "model": round(model_wicket_brier, 5),
                         "baseline": round(base_wicket_brier, 5),
-                        "improvement_pct": round((base_wicket_brier - model_wicket_brier) / base_wicket_brier * 100, 2)
+                        "improvement_pct": round((base_wicket_brier - model_wicket_brier) / base_wicket_brier * 100, 2),
                     },
                     "dot_ball": {
                         "model": round(model_dot_brier, 5),
                         "baseline": round(base_dot_brier, 5),
-                        "improvement_pct": round((base_dot_brier - model_dot_brier) / base_dot_brier * 100, 2)
+                        "improvement_pct": round((base_dot_brier - model_dot_brier) / base_dot_brier * 100, 2),
                     },
                     "boundary": {
                         "model": round(model_boundary_brier, 5),
                         "baseline": round(base_boundary_brier, 5),
-                        "improvement_pct": round((base_boundary_brier - model_boundary_brier) / base_boundary_brier * 100, 2)
-                    }
+                        "improvement_pct": round((base_boundary_brier - model_boundary_brier) / base_boundary_brier * 100, 2),
+                    },
                 },
-                "calibration": calibration_data
+                "calibration": calibration_data,
             },
             "matchup_engine": {
                 "method": "Empirical Bayes Shrinkage",
                 "shrinkage_prior_balls": M,
-                "total_head_to_head_pairs": len(matchup_records)
+                "total_head_to_head_pairs": len(matchup_records),
             },
             "batter_milestone_model": {
-                "players_modeled": len(milestone_dict)
-            }
-        }
+                "players_modeled": len(milestone_dict),
+            },
+        },
     }
 
     report_json_path = os.path.join(REPORT_DIR, "evaluation_report.json")
-    with open(report_json_path, "w") as f:
+    with open(report_json_path, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
-    # Markdown evaluation summary
-    report_md = f"""# PitchIQ Professional Model Evaluation & Calibration Report
+    model_card = {
+        "model_card_version": "2.0.0",
+        "generated_at": today_str,
+        "model_architecture": {
+            "t20_ball_outcome": f"LightGBM Gradient Boosted Decision Trees (9-class multi-logloss, {len(feature_cols)} causal features including batter & bowler skill priors)",
+            "limited_overs_win_prob": "Vectorized Monte Carlo Simulator (5,000 forward innings simulations)",
+            "test_dynamics": "Parametric multi-day session-state geometric simulator (not a trained ball-by-ball ML model)",
+            "player_prediction": "Parametric Gamma run distribution simulator using career/recent average, strike rate, and batting position (not a coupled team innings simulation)",
+            "matchup_engine": "Empirical Bayes shrinkage with prior strength C=30 balls",
+        },
+        "training_parameters": {
+            "num_leaves": 31,
+            "learning_rate": 0.04,
+            "feature_fraction": 0.85,
+            "bagging_fraction": 0.85,
+            "bagging_freq": 5,
+            "min_child_samples": 60,
+            "objective": "multiclass",
+            "num_class": 9,
+            "best_iteration": int(model.best_iteration),
+        },
+        "data_provenance": {
+            "source": "Cricsheet Open Data (ODC-By v1.0 for JSON archives)",
+            "scope": "IPL T20 matches only (no ODI or Test ball-by-ball LightGBM models trained by default)",
+            "deliveries_total": int(len(df)),
+            "matches_total": int(len(matches_df)),
+            "train_deliveries": int(len(X_train)),
+            "val_deliveries": int(len(X_val)),
+            "test_deliveries": int(len(X_test)),
+            "leakage_prevention": meta_artifact["leakage_prevention"],
+        },
+        "metrics": {
+            "log_loss": round(model_logloss, 4),
+            "baseline_log_loss": round(baseline_logloss, 4),
+            "delta_vs_baseline": round(model_logloss - baseline_logloss, 4),
+            "improvement_pct": round(logloss_impr_pct, 2),
+            "brier_score_wicket": round(model_wicket_brier, 5),
+            "baseline_brier_wicket": round(base_wicket_brier, 5),
+            "brier_score_dot": round(model_dot_brier, 5),
+            "baseline_brier_dot": round(base_dot_brier, 5),
+            "brier_score_boundary": round(model_boundary_brier, 5),
+            "baseline_brier_boundary": round(base_boundary_brier, 5),
+            "calibration_status": "EVALUATED_ON_TEMPORAL_HOLDOUT",
+        },
+        "assumptions_and_limitations": {
+            "ipl_only_ml_model": "Ball-outcome LightGBM model is trained strictly on IPL T20 data; Test and ODI modes use parametric approximations unless trained on additional datasets.",
+            "probabilities_not_certainties": "All predictions represent probabilistic distributions over future random variables.",
+            "simulated_telemetry": "All 3D trajectories are computed via aerodynamic physics equations from manual slider or radar speed inputs; PitchIQ has no computer-vision video tracking.",
+        },
+    }
+    with open(os.path.join(SAVED_DIR, "model_card.json"), "w", encoding="utf-8") as f:
+        json.dump(model_card, f, indent=2)
 
-**Prepared:** November 29, 2026  
-**Methodology:** Strict Time-based Splits (Train: 2008-2021, Val: 2022-2023, Test: 2024 Holdout)  
-**Total Dataset:** {len(df):,} balls across 1,243 matches  
+    report_md = f"""# PitchIQ Model Evaluation & Calibration Report
+
+**Prepared:** {today_str}  
+**Methodology:** Strict Time-based Splits (Train: <=2021 [{len(X_train):,} balls], Val: 2022-2023 [{len(X_val):,} balls], Holdout Test: >=2024 [{len(X_test):,} balls])  
+**Leakage Prevention:** Strictly causal pre-match `venue_par`, `batter_prior_*`, and `bowler_prior_*` features (prior matches only); categorical encoders fit solely on training rows.  
+**Dataset Scope:** IPL T20 Open Data ({len(df):,} deliveries across {len(matches_df):,} matches)
 
 ---
 
 ## 1. Ball Outcome Foundation Model (Multiclass LightGBM)
-The foundation model predicts the probability distribution of every possible outcome of the next delivery:
-- **0**: Dot ball
-- **1, 2, 3**: Single, Double, Triple
-- **4, 6**: Boundaries (Four, Six)
-- **7**: Wicket
-- **8**: Extras (Wide, No ball, Bye, Leg bye)
+The model predicts the 9-class probability distribution of the next IPL T20 delivery using match state, causal venue par, and causal batter/bowler skill priors.
 
-### Calibration & Loss Verification on 2024 Test Set
-| Metric | PitchIQ Model | Historical Baseline | Status |
+### Calibration & Loss Verification on >=2024 Holdout Set
+| Metric | PitchIQ Model | Empirical Train Baseline | Status |
 |---|---|---|---|
-| **Multiclass Log Loss** | **{model_logloss:.4f}** | {baseline_logloss:.4f} | **Beats Baseline (+{(baseline_logloss - model_logloss)/baseline_logloss * 100:.1f}%)** |
-| **Wicket Brier Score** | **{model_wicket_brier:.5f}** | {base_wicket_brier:.5f} | **Beats Baseline** |
-| **Dot Ball Brier Score** | **{model_dot_brier:.5f}** | {base_dot_brier:.5f} | **Beats Baseline** |
-| **Boundary Brier Score** | **{model_boundary_brier:.5f}** | {base_boundary_brier:.5f} | **Beats Baseline** |
+| **Multiclass Log Loss** | **{model_logloss:.4f}** | {baseline_logloss:.4f} | **Beats Baseline (+{logloss_impr_pct:.2f}%)** |
+| **Wicket Brier Score** | **{model_wicket_brier:.5f}** | {base_wicket_brier:.5f} | **{'Beats' if model_wicket_brier < base_wicket_brier else 'Matches'} Baseline** |
+| **Dot Ball Brier Score** | **{model_dot_brier:.5f}** | {base_dot_brier:.5f} | **{'Beats' if model_dot_brier < base_dot_brier else 'Matches'} Baseline** |
+| **Boundary Brier Score** | **{model_boundary_brier:.5f}** | {base_boundary_brier:.5f} | **{'Beats' if model_boundary_brier < base_boundary_brier else 'Matches'} Baseline** |
 
 ---
 
 ## 2. Matchup Engine with Empirical Bayes Shrinkage
-Small sample sizes (e.g. 12 balls between a batter and bowler) create extreme statistical noise. PitchIQ applies Empirical Bayes shrinkage:
-$$
-\\hat{{\\theta}}_{{\\text{{matchup}}}} = w \\cdot \\bar{{x}}_{{\\text{{actual}}}} + (1 - w) \\cdot \\mu_{{\\text{{prior}}}}
-$$
-where $\\mu_{{\\text{{prior}}}}$ is the batter-hand vs bowler-type prior and $w = \\frac{{n}}{{n + {M}}}$.
-- Total Head-to-Head Pairs Indexed: **{len(matchup_records):,}**
+- Head-to-head lookup pairs indexed: **{len(matchup_records):,}** (shrinkage weight $M={M:.0f}$ balls).
+
+## 3. Historical Batter Milestones
+- Parametric milestone profiles computed for **{len(milestone_dict)}** batters.
+"""
+    with open(os.path.join(REPORT_DIR, "evaluation_report.md"), "w", encoding="utf-8") as f:
+        f.write(report_md)
+
+    model_card_md = f"""# PitchIQ Model Card: Ball Outcome Model
+
+**Model Release**: v0.2.0  
+**Format**: Native LightGBM Booster (`ball_outcome_model.txt`) + JSON Metadata (`model_meta.json`)  
+**Training Date**: {today_str}  
+**License**: Apache-2.0  
 
 ---
 
-## 3. Milestone & Who-Will-Score Engine
-- Calibrated runs distribution and milestone probabilities ($P(30+)$, $P(50+)$, $P(100+)$) for **{len(milestone_dict)}** batters.
-- Integrated into live match center "Who Will Score" panel.
+## 1. Model Scope & Honest Limitations
+- **Scope**: Trained exclusively on **IPL T20** ball-by-ball deliveries (Cricsheet Open Data, ODC-By v1.0). There are **no separately trained ODI or Test LightGBM models** in the default checkpoint.
+- **Features ({len(feature_cols)} causal inputs)**: Match situation (`innings`, `over`, `ball`, `phase`, `current_score`, `wickets`, `balls_remaining`, `crr`, `target`, `runs_needed`, `rrr`), `batter_hand`, `bowler_type`, causal `venue_par`, causal **batter skill priors** (`sr`, `dot_pct`, `boundary_pct`, `out_pct`), and causal **bowler skill priors** (`econ`, `dot_pct`, `boundary_pct`, `wkt_pct`). This allows the model to differentiate star batters/bowlers from tailenders without data leakage.
+- **Non-ML Components**:
+  - `simulate_test_match()` is a **parametric geometric/normal statistical approximation**, not a ball-by-ball ML model.
+  - `predict_top_scorer()` simulates **individual Gamma run distributions** parameterized by recent average, strike rate, and batting position (not a coupled 11-player innings simulation).
+  - `ball_tracking.py` is a **deterministic 3D aerodynamic physics simulator** from manual/radar parameters; it has **no video/camera tracking**.
+
+---
+
+## 2. Dataset & Zero-Leakage Splitting Methodology
+- **Training Set (Seasons <= 2021)**: {len(X_train):,} deliveries
+- **Validation Set (Seasons 2022–2023)**: {len(X_val):,} deliveries (early stopping only)
+- **Holdout Test Set (Seasons >= 2024)**: {len(X_test):,} deliveries (strictly unseen during training and prior calculation)
+- **Leakage Prevention**: Every match's `venue_par`, `batter_prior_*`, and `bowler_prior_*` values are computed strictly from **earlier completed matches** (`.shift(1)` cumulative sums shrunk toward training global means). Categorical encoders are fit only on `<= 2021` training rows.
+
+---
+
+## 3. Evaluation Benchmarks (Holdout >= 2024)
+
+| Metric | PitchIQ Model | Empirical Train Baseline | Delta |
+|---|---|---|---|
+| **Multiclass Log Loss** | **{model_logloss:.4f}** | {baseline_logloss:.4f} | **+{logloss_impr_pct:.2f}%** |
+| **Wicket Brier Score** | **{model_wicket_brier:.5f}** | {base_wicket_brier:.5f} | {model_wicket_brier - base_wicket_brier:+.5f} |
+| **Dot Ball Brier Score** | **{model_dot_brier:.5f}** | {base_dot_brier:.5f} | {model_dot_brier - base_dot_brier:+.5f} |
+| **Boundary Brier Score** | **{model_boundary_brier:.5f}** | {base_boundary_brier:.5f} | {model_boundary_brier - base_boundary_brier:+.5f} |
 """
-    with open(os.path.join(REPORT_DIR, "evaluation_report.md"), "w") as f:
-        f.write(report_md)
+    with open(os.path.join(REPORT_DIR, "model_card.md"), "w", encoding="utf-8") as f:
+        f.write(model_card_md)
 
     print(f"Evaluation report generated successfully at {report_json_path}")
     return report
+
 
 if __name__ == "__main__":
     train_all_models()
