@@ -1,0 +1,391 @@
+{
+  "generated_at": "2026-12-01T13:10:13.664575",
+  "walk_forward_ipl": {
+    "generated_at": "2026-12-01T12:58:48.672131",
+    "seasons_evaluated": 5,
+    "seasons_passed": 5,
+    "folds": [
+      {
+        "test_season": 2022,
+        "train_seasons_max": 2020,
+        "val_season": 2021,
+        "train_deliveries": 193617,
+        "val_deliveries": 14425,
+        "test_deliveries": 17912,
+        "test_matches": 74,
+        "model_logloss": 1.59,
+        "baseline_logloss": 1.6438,
+        "logloss_impr_pct": 3.27,
+        "bootstrap_vs_baseline": {
+          "mean_delta": -0.0537,
+          "ci_95_low": -0.05956,
+          "ci_95_high": -0.04853,
+          "excludes_zero": true,
+          "matches": 74,
+          "n_boot": 300
+        },
+        "ece_mean_pct": 0.71,
+        "max_slice_ece_pct": 1.3,
+        "gates": {
+          "beats_baseline_ci_excludes_zero": true,
+          "overall_ece_under_2_pct": true,
+          "every_slice_ece_under_4_pct": true,
+          "max_slice_ece_pct": 1.3,
+          "all_passed": true
+        }
+      },
+      {
+        "test_season": 2023,
+        "train_seasons_max": 2021,
+        "val_season": 2022,
+        "train_deliveries": 208042,
+        "val_deliveries": 17912,
+        "test_deliveries": 17863,
+        "test_matches": 74,
+        "model_logloss": 1.5987,
+        "baseline_logloss": 1.6554,
+        "logloss_impr_pct": 3.42,
+        "bootstrap_vs_baseline": {
+          "mean_delta": -0.05655,
+          "ci_95_low": -0.06171,
+          "ci_95_high": -0.05129,
+          "excludes_zero": true,
+          "matches": 74,
+          "n_boot": 300
+        },
+        "ece_mean_pct": 0.98,
+        "max_slice_ece_pct": 1.48,
+        "gates": {
+          "beats_baseline_ci_excludes_zero": true,
+          "overall_ece_under_2_pct": true,
+          "every_slice_ece_under_4_pct": true,
+          "max_slice_ece_pct": 1.48,
+          "all_passed": true
+        }
+      },
+      {
+        "test_season": 2024,
+        "train_seasons_max": 2022,
+        "val_season": 2023,
+        "train_deliveries": 225954,
+        "val_deliveries": 17863,
+        "test_deliveries": 17103,
+        "test_matches": 71,
+        "model_logloss": 1.6317,
+        "baseline_logloss": 1.6902,
+        "logloss_impr_pct": 3.46,
+        "bootstrap_vs_baseline": {
+          "mean_delta": -0.05846,
+          "ci_95_low": -0.06402,
+          "ci_95_high": -0.05199,
+          "excludes_zero": true,
+          "matches": 71,
+          "n_boot": 300
+        },
+        "ece_mean_pct": 1.45,
+        "max_slice_ece_pct": 2.1,
+        "gates": {
+          "beats_baseline_ci_excludes_zero": true,
+          "overall_ece_under_2_pct": true,
+          "every_slice_ece_under_4_pct": true,
+          "max_slice_ece_pct": 2.1,
+          "all_passed": true
+        }
+      },
+      {
+        "test_season": 2025,
+        "train_seasons_max": 2023,
+        "val_season": 2024,
+        "train_deliveries": 243817,
+        "val_deliveries": 17103,
+        "test_deliveries": 17285,
+        "test_matches": 74,
+        "model_logloss": 1.6254,
+        "baseline_logloss": 1.6773,
+        "logloss_impr_pct": 3.09,
+        "bootstrap_vs_baseline": {
+          "mean_delta": -0.05187,
+          "ci_95_low": -0.05801,
+          "ci_95_high": -0.04671,
+          "excludes_zero": true,
+          "matches": 74,
+          "n_boot": 300
+        },
+        "ece_mean_pct": 1.08,
+        "max_slice_ece_pct": 1.58,
+        "gates": {
+          "beats_baseline_ci_excludes_zero": true,
+          "overall_ece_under_2_pct": true,
+          "every_slice_ece_under_4_pct": true,
+          "max_slice_ece_pct": 1.58,
+          "all_passed": true
+        }
+      },
+      {
+        "test_season": 2026,
+        "train_seasons_max": 2024,
+        "val_season": 2025,
+        "train_deliveries": 260920,
+        "val_deliveries": 17285,
+        "test_deliveries": 17527,
+        "test_matches": 74,
+        "model_logloss": 1.6384,
+        "baseline_logloss": 1.6926,
+        "logloss_impr_pct": 3.2,
+        "bootstrap_vs_baseline": {
+          "mean_delta": -0.054,
+          "ci_95_low": -0.05953,
+          "ci_95_high": -0.04837,
+          "excludes_zero": true,
+          "matches": 74,
+          "n_boot": 300
+        },
+        "ece_mean_pct": 0.67,
+        "max_slice_ece_pct": 1.61,
+        "gates": {
+          "beats_baseline_ci_excludes_zero": true,
+          "overall_ece_under_2_pct": true,
+          "every_slice_ece_under_4_pct": true,
+          "max_slice_ece_pct": 1.61,
+          "all_passed": true
+        }
+      }
+    ]
+  },
+  "t20i_transfer_ablation": {
+    "status": "EVALUATED",
+    "t20i_train_deliveries": 398536,
+    "t20i_matches": 5907,
+    "ipl_only": {
+      "test_logloss": 1.6345,
+      "ece_mean_pct": 1.48,
+      "gates_passed": true
+    },
+    "pooled_t20i_ipl": {
+      "test_logloss": 1.6314,
+      "bootstrap_vs_ipl_only": {
+        "mean_delta": -0.00308,
+        "ci_95_low": -0.00403,
+        "ci_95_high": -0.00222,
+        "excludes_zero": true,
+        "matches": 219,
+        "n_boot": 300
+      },
+      "improves_significantly": true
+    },
+    "pretrained_t20i_finetuned_ipl": {
+      "test_logloss": 1.6334,
+      "bootstrap_vs_ipl_only": {
+        "mean_delta": -0.00108,
+        "ci_95_low": -0.00225,
+        "ci_95_high": -8e-05,
+        "excludes_zero": true,
+        "matches": 219,
+        "n_boot": 300
+      },
+      "improves_significantly": true
+    },
+    "deploy_ipl_default_changed": false
+  },
+  "formats": {
+    "ODI": {
+      "format": "ODI",
+      "status": "GATES_PASSED",
+      "ui_enabled": true,
+      "artifact": "ball_outcome_model_odi.txt",
+      "matches_total": 3246,
+      "deliveries_total": 1717732,
+      "train_deliveries": 1198079,
+      "val_deliveries": 245689,
+      "test_deliveries": 273964,
+      "test_matches": 528,
+      "model_logloss": 1.3056,
+      "baseline_logloss": 1.3544,
+      "logloss_impr_pct": 3.61,
+      "bootstrap_vs_baseline": {
+        "mean_delta": -0.04882,
+        "ci_95_low": -0.05084,
+        "ci_95_high": -0.04643,
+        "excludes_zero": true,
+        "matches": 528,
+        "n_boot": 300
+      },
+      "ece_mean_pct": 0.26,
+      "gates": {
+        "beats_baseline_ci_excludes_zero": true,
+        "overall_ece_under_2_pct": true,
+        "every_slice_ece_under_4_pct": true,
+        "max_slice_ece_pct": 0.43,
+        "all_passed": true
+      },
+      "slices": {
+        "phase": {
+          "powerplay_1": {
+            "deliveries": 65040,
+            "model_logloss": 1.2386,
+            "baseline_logloss": 1.3116,
+            "ece_mean_pct": 0.37
+          },
+          "powerplay_2": {
+            "deliveries": 173448,
+            "model_logloss": 1.2864,
+            "baseline_logloss": 1.3091,
+            "ece_mean_pct": 0.42
+          },
+          "powerplay_3": {
+            "deliveries": 35476,
+            "model_logloss": 1.5225,
+            "baseline_logloss": 1.6549,
+            "ece_mean_pct": 0.43
+          }
+        },
+        "innings": {
+          "1": {
+            "deliveries": 149485,
+            "model_logloss": 1.3041,
+            "baseline_logloss": 1.3601,
+            "ece_mean_pct": 0.27
+          },
+          "2": {
+            "deliveries": 124444,
+            "model_logloss": 1.3071,
+            "baseline_logloss": 1.3473,
+            "ece_mean_pct": 0.39
+          }
+        },
+        "venue_group": {
+          "top_6_venues": {
+            "deliveries": 58147,
+            "model_logloss": 1.2866,
+            "baseline_logloss": 1.3357,
+            "ece_mean_pct": 0.32
+          },
+          "other_venues": {
+            "deliveries": 215817,
+            "model_logloss": 1.3107,
+            "baseline_logloss": 1.3595,
+            "ece_mean_pct": 0.37
+          }
+        }
+      }
+    },
+    "TEST": {
+      "format": "TEST",
+      "status": "GATES_PASSED",
+      "ui_enabled": true,
+      "artifact": "ball_outcome_model_test.txt",
+      "matches_total": 929,
+      "deliveries_total": 1788188,
+      "train_deliveries": 1427859,
+      "val_deliveries": 148756,
+      "test_deliveries": 211573,
+      "test_matches": 125,
+      "model_logloss": 1.0718,
+      "baseline_logloss": 1.0937,
+      "logloss_impr_pct": 2.01,
+      "bootstrap_vs_baseline": {
+        "mean_delta": -0.02203,
+        "ci_95_low": -0.02452,
+        "ci_95_high": -0.0198,
+        "excludes_zero": true,
+        "matches": 125,
+        "n_boot": 300
+      },
+      "ece_mean_pct": 0.46,
+      "gates": {
+        "beats_baseline_ci_excludes_zero": true,
+        "overall_ece_under_2_pct": true,
+        "every_slice_ece_under_4_pct": true,
+        "max_slice_ece_pct": 0.58,
+        "all_passed": true
+      },
+      "slices": {
+        "phase": {
+          "session_1": {
+            "deliveries": 99554,
+            "model_logloss": 1.0617,
+            "baseline_logloss": 1.0787,
+            "ece_mean_pct": 0.47
+          },
+          "session_2": {
+            "deliveries": 72127,
+            "model_logloss": 1.0781,
+            "baseline_logloss": 1.1012,
+            "ece_mean_pct": 0.55
+          },
+          "session_3": {
+            "deliveries": 39892,
+            "model_logloss": 1.0856,
+            "baseline_logloss": 1.1178,
+            "ece_mean_pct": 0.5
+          }
+        },
+        "innings": {
+          "1": {
+            "deliveries": 66729,
+            "model_logloss": 1.0618,
+            "baseline_logloss": 1.0829,
+            "ece_mean_pct": 0.46
+          },
+          "2": {
+            "deliveries": 63815,
+            "model_logloss": 1.076,
+            "baseline_logloss": 1.0994,
+            "ece_mean_pct": 0.47
+          },
+          "3": {
+            "deliveries": 53044,
+            "model_logloss": 1.0827,
+            "baseline_logloss": 1.1063,
+            "ece_mean_pct": 0.5
+          },
+          "4": {
+            "deliveries": 27985,
+            "model_logloss": 1.0651,
+            "baseline_logloss": 1.0826,
+            "ece_mean_pct": 0.45
+          }
+        },
+        "venue_group": {
+          "top_6_venues": {
+            "deliveries": 46444,
+            "model_logloss": 1.0649,
+            "baseline_logloss": 1.0877,
+            "ece_mean_pct": 0.58
+          },
+          "other_venues": {
+            "deliveries": 165129,
+            "model_logloss": 1.0737,
+            "baseline_logloss": 1.0954,
+            "ece_mean_pct": 0.43
+          }
+        }
+      }
+    }
+  },
+  "format_registry": {
+    "updated_at": "2026-12-01T13:10:13.662574",
+    "formats": {
+      "IPL": {
+        "ui_enabled": true,
+        "artifact": "ball_outcome_model.txt",
+        "status": "GATES_PASSED"
+      },
+      "T20": {
+        "ui_enabled": true,
+        "artifact": "ball_outcome_model.txt",
+        "status": "GATES_PASSED"
+      },
+      "ODI": {
+        "ui_enabled": true,
+        "artifact": "ball_outcome_model_odi.txt",
+        "status": "GATES_PASSED"
+      },
+      "TEST": {
+        "ui_enabled": true,
+        "artifact": "ball_outcome_model_test.txt",
+        "status": "GATES_PASSED"
+      }
+    }
+  }
+}

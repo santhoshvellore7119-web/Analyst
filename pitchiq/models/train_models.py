@@ -145,7 +145,7 @@ def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
     train_inn1 = inn1[inn1["match_id"].isin(train_match_ids)]
     global_par = float(train_inn1["total_runs"].mean()) if not train_inn1.empty else 165.0
 
-    inn1["prev_venue_runs"] = inn1.groupby("venue")["total_runs"].transform(lambda s: s.cumsum().shift(1).fillna(0.0))
+    inn1["prev_venue_runs"] = inn1.groupby("venue")["total_runs"].cumsum() - inn1["total_runs"]
     inn1["prev_venue_cnt"] = inn1.groupby("venue").cumcount()
     c_venue = 10.0
     inn1["causal_venue_par"] = (
@@ -180,7 +180,7 @@ def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
         .reset_index(drop=True)
     )
     for col in ["balls", "runs", "dots", "bnds", "outs"]:
-        bat_m[f"prev_{col}"] = bat_m.groupby("batter")[col].transform(lambda s: s.cumsum().shift(1).fillna(0.0))
+        bat_m[f"prev_{col}"] = bat_m.groupby("batter")[col].cumsum() - bat_m[col]
 
     denom_b = bat_m["prev_balls"] + m_prior
     bat_m["batter_prior_sr"] = (bat_m["prev_runs"] * 100.0 + bat_defaults["sr"] * m_prior) / denom_b
@@ -217,7 +217,7 @@ def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
         .reset_index(drop=True)
     )
     for col in ["balls", "runs", "dots", "bnds", "wkts"]:
-        bowl_m[f"prev_{col}"] = bowl_m.groupby("bowler")[col].transform(lambda s: s.cumsum().shift(1).fillna(0.0))
+        bowl_m[f"prev_{col}"] = bowl_m.groupby("bowler")[col].cumsum() - bowl_m[col]
 
     denom_bw = bowl_m["prev_balls"] + m_prior
     bowl_m["bowler_prior_econ"] = (bowl_m["prev_runs"] * 6.0 + bowl_defaults["econ"] * m_prior) / denom_bw
@@ -266,6 +266,155 @@ def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
         "bowlers": bowler_priors_inference,
     }
     return df_out, inference_priors
+
+
+DEFAULT_FEATURE_COLS = [
+    "innings", "over", "ball", "phase_enc",
+    "current_score", "wickets", "balls_remaining", "crr",
+    "target", "runs_needed", "rrr",
+    "batter_hand_enc", "bowler_type_enc", "venue_par",
+    "batter_prior_sr", "batter_prior_dot_pct", "batter_prior_boundary_pct", "batter_prior_out_pct",
+    "bowler_prior_econ", "bowler_prior_dot_pct", "bowler_prior_boundary_pct", "bowler_prior_wkt_pct",
+]
+
+DEFAULT_LGB_PARAMS = {
+    "objective": "multiclass",
+    "num_class": 9,
+    "metric": "multi_logloss",
+    "boosting_type": "gbdt",
+    "learning_rate": 0.04,
+    "num_leaves": 31,
+    "max_depth": 6,
+    "min_child_samples": 60,
+    "feature_fraction": 0.85,
+    "bagging_fraction": 0.85,
+    "bagging_freq": 5,
+    "reg_lambda": 1.0,
+    "verbose": -1,
+    "random_state": RANDOM_SEED,
+    "deterministic": True,
+    "force_row_wise": True,
+}
+
+
+def evaluate_and_gate_split(
+    df: pd.DataFrame,
+    train_mask: pd.Series,
+    val_mask: pd.Series,
+    test_mask: pd.Series,
+    init_model=None,
+    num_boost_round: int = 400,
+    learning_rate: float = 0.04,
+) -> dict:
+    """
+    Runs a strictly causal temporal train/val/test evaluation + release gates on any format dataframe.
+    Returns model, priors, encoders, metrics, bootstrap CI, slices, gates, and per-ball test losses.
+    """
+    df_sorted = df.sort_values(["date", "match_id", "innings", "over", "ball"]).reset_index(drop=True)
+    # Re-align masks to sorted index
+    idx_map = df.sort_values(["date", "match_id", "innings", "over", "ball"]).index
+    tr_m = train_mask.loc[idx_map].reset_index(drop=True)
+    va_m = val_mask.loc[idx_map].reset_index(drop=True)
+    te_m = test_mask.loc[idx_map].reset_index(drop=True)
+
+    df_feat, inference_priors = _compute_causal_priors(df_sorted, tr_m)
+    hand_map = _fit_category_map(df_feat.loc[tr_m, "batter_hand"])
+    bowler_type_map = _fit_category_map(df_feat.loc[tr_m, "bowler_type"])
+    phase_map = _fit_category_map(df_feat.loc[tr_m, "phase"])
+
+    df_feat["batter_hand_enc"] = df_feat["batter_hand"].astype(str).map(hand_map).fillna(-1).astype(int)
+    df_feat["bowler_type_enc"] = df_feat["bowler_type"].astype(str).map(bowler_type_map).fillna(-1).astype(int)
+    df_feat["phase_enc"] = df_feat["phase"].astype(str).map(phase_map).fillna(-1).astype(int)
+
+    X_tr, y_tr = df_feat.loc[tr_m, DEFAULT_FEATURE_COLS], df_feat.loc[tr_m, "outcome_class"]
+    X_va, y_va = df_feat.loc[va_m, DEFAULT_FEATURE_COLS], df_feat.loc[va_m, "outcome_class"]
+    X_te, y_te = df_feat.loc[te_m, DEFAULT_FEATURE_COLS], df_feat.loc[te_m, "outcome_class"]
+
+    params = DEFAULT_LGB_PARAMS.copy()
+    params["learning_rate"] = learning_rate
+    tr_ds = lgb.Dataset(X_tr, label=y_tr)
+    va_ds = lgb.Dataset(X_va, label=y_va, reference=tr_ds)
+    model = lgb.train(
+        params,
+        tr_ds,
+        num_boost_round=num_boost_round,
+        valid_sets=[tr_ds, va_ds],
+        init_model=init_model,
+        callbacks=[lgb.early_stopping(stopping_rounds=30, verbose=False)],
+    )
+
+    y_pred = model.predict(X_te, num_iteration=model.best_iteration)
+    class_counts = y_tr.value_counts(normalize=True)
+    base_probs = np.array([class_counts.get(i, 1e-6) for i in range(9)])
+    base_probs = base_probs / base_probs.sum()
+    y_base = np.tile(base_probs, (len(y_te), 1))
+
+    m_ll = float(log_loss(y_te, y_pred, labels=list(range(9))))
+    b_ll = float(log_loss(y_te, y_base, labels=list(range(9))))
+    impr_pct = (b_ll - m_ll) / b_ll * 100.0
+
+    y_te_arr = y_te.values.astype(int)
+    eps = 1e-15
+    m_losses = -np.log(np.clip(y_pred[np.arange(len(y_te_arr)), y_te_arr], eps, 1.0))
+    b_losses = -np.log(np.clip(y_base[np.arange(len(y_te_arr)), y_te_arr], eps, 1.0))
+
+    meta_te = df_feat.loc[te_m, ["match_id", "phase", "innings", "target", "venue"]].copy()
+    boot_base = _match_clustered_bootstrap_ci(meta_te["match_id"].values, m_losses, b_losses, n_boot=300, seed=RANDOM_SEED)
+
+    ece_dot = _expected_calibration_error((y_te_arr == 0).astype(int), y_pred[:, 0], n_bins=10)
+    ece_wkt = _expected_calibration_error((y_te_arr == 7).astype(int), y_pred[:, 7], n_bins=10)
+    ece_bnd = _expected_calibration_error(np.isin(y_te_arr, [4, 6]).astype(int), y_pred[:, 4] + y_pred[:, 6], n_bins=10)
+    ece_mean_pct = round(((ece_dot + ece_wkt + ece_bnd) / 3.0) * 100.0, 2)
+
+    slices = {"phase": {}, "innings": {}, "venue_group": {}}
+    for ph in sorted(meta_te["phase"].astype(str).unique().tolist()):
+        m_ph = meta_te["phase"].astype(str).values == ph
+        if int(np.sum(m_ph)) >= 200:
+            slices["phase"][ph] = _slice_eval(m_ph, y_te_arr, y_pred, m_losses, b_losses)
+    for inn in sorted(meta_te["innings"].unique().tolist()):
+        m_in = meta_te["innings"].values == inn
+        if int(np.sum(m_in)) >= 200:
+            slices["innings"][str(int(inn))] = _slice_eval(m_in, y_te_arr, y_pred, m_losses, b_losses)
+    top_venues = set(df_feat["venue"].value_counts().head(6).index.tolist())
+    v_top = meta_te["venue"].isin(top_venues).values
+    v_oth = ~v_top
+    if int(np.sum(v_top)) >= 200:
+        slices["venue_group"]["top_6_venues"] = _slice_eval(v_top, y_te_arr, y_pred, m_losses, b_losses)
+    if int(np.sum(v_oth)) >= 200:
+        slices["venue_group"]["other_venues"] = _slice_eval(v_oth, y_te_arr, y_pred, m_losses, b_losses)
+
+    slice_eces = [sm["ece_mean_pct"] for grp in slices.values() for sm in grp.values()]
+    max_slice_ece = max(slice_eces) if slice_eces else ece_mean_pct
+    gates = {
+        "beats_baseline_ci_excludes_zero": bool(m_ll < b_ll and boot_base["excludes_zero"]),
+        "overall_ece_under_2_pct": bool(ece_mean_pct < 2.0),
+        "every_slice_ece_under_4_pct": bool(max_slice_ece < 4.0),
+        "max_slice_ece_pct": round(float(max_slice_ece), 2),
+    }
+    gates["all_passed"] = bool(
+        gates["beats_baseline_ci_excludes_zero"]
+        and gates["overall_ece_under_2_pct"]
+        and gates["every_slice_ece_under_4_pct"]
+    )
+    return {
+        "model": model,
+        "priors": inference_priors,
+        "encoders": {"batter_hand": hand_map, "bowler_type": bowler_type_map, "phase": phase_map},
+        "baseline_probs": base_probs.tolist(),
+        "train_deliveries": int(len(X_tr)),
+        "val_deliveries": int(len(X_va)),
+        "test_deliveries": int(len(X_te)),
+        "test_matches": int(meta_te["match_id"].nunique()),
+        "model_logloss": round(m_ll, 4),
+        "baseline_logloss": round(b_ll, 4),
+        "logloss_impr_pct": round(impr_pct, 2),
+        "ece_mean_pct": ece_mean_pct,
+        "bootstrap_vs_baseline": boot_base,
+        "slices": slices,
+        "gates": gates,
+        "test_ball_losses": m_losses,
+        "test_match_ids": meta_te["match_id"].values,
+    }
 
 
 def train_all_models():

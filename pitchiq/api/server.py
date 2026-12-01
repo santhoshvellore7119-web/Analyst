@@ -359,9 +359,20 @@ async def get_matchup(req: MatchupRequest):
 @app.get("/api/evaluation")
 async def get_evaluation_report():
     if os.path.exists(REPORT_PATH):
-        with open(REPORT_PATH, "r") as f:
-            return json.load(f)
+        with open(REPORT_PATH, "r", encoding="utf-8") as f:
+            report = json.load(f)
+        wf_path = os.path.join(REPO_ROOT, "reports", "walk_forward_report.json")
+        if os.path.exists(wf_path):
+            with open(wf_path, "r", encoding="utf-8") as wf:
+                report["walk_forward"] = json.load(wf)
+        report["format_registry"] = simulator.format_registry
+        return report
     return {"message": "Report not yet generated"}
+
+@app.get("/api/models/formats")
+async def get_format_registry():
+    """Returns release-gate eligibility per format (only formats passing gates are ui_enabled)."""
+    return {"formats": simulator.format_registry}
 
 # Historical Match Research Endpoints
 @app.get("/api/research/filters")

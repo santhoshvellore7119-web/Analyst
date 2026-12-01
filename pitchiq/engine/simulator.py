@@ -14,6 +14,7 @@ SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "
 MODEL_TXT = os.path.join(SAVED_DIR, "ball_outcome_model.txt")
 META_JSON = os.path.join(SAVED_DIR, "model_meta.json")
 PRIORS_JSON = os.path.join(SAVED_DIR, "player_priors.json")
+FORMAT_REGISTRY_JSON = os.path.join(SAVED_DIR, "format_registry.json")
 
 class PitchIQSimulator:
     def __init__(self):
@@ -30,6 +31,12 @@ class PitchIQSimulator:
         self.bowler_defaults = {"econ": 8.0, "dot_pct": 0.35, "boundary_pct": 0.16, "wkt_pct": 0.048}
         self.batter_priors = {}
         self.bowler_priors = {}
+        self.format_registry = {
+            "IPL": {"ui_enabled": True, "status": "GATES_PASSED"},
+            "T20": {"ui_enabled": True, "status": "GATES_PASSED"},
+            "ODI": {"ui_enabled": False, "status": "UNVALIDATED"},
+            "TEST": {"ui_enabled": False, "status": "UNVALIDATED"},
+        }
         self.baseline_probs = np.array([0.30, 0.37, 0.06, 0.005, 0.11, 1e-6, 0.05, 0.05, 0.054])
         self.load_model()
 
@@ -57,8 +64,17 @@ class PitchIQSimulator:
                         priors = json.load(f)
                         self.batter_priors = priors.get("batters", {})
                         self.bowler_priors = priors.get("bowlers", {})
+                if os.path.exists(FORMAT_REGISTRY_JSON):
+                    with open(FORMAT_REGISTRY_JSON, "r", encoding="utf-8") as f:
+                        reg = json.load(f)
+                        if isinstance(reg.get("formats"), dict):
+                            self.format_registry = reg["formats"]
             except Exception as e:
                 print(f"Warning loading LightGBM native model: {e}")
+
+    def is_format_enabled(self, fmt: str) -> bool:
+        entry = self.format_registry.get(str(fmt).upper(), {})
+        return bool(entry.get("ui_enabled", False))
 
     def _predict_batch_probs(self, states_mat: np.ndarray) -> np.ndarray:
         """Predicts 9-class ball outcome probabilities for a batch of state feature rows."""

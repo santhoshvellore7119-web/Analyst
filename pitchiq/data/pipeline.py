@@ -139,7 +139,13 @@ def classify_batter_hand_fallback(batter_name: str, lookup: dict) -> str:
         return "LHB"
     return "RHB"
 
-def extract_cricsheet_data(zip_path: str = None, format_override: str = None, max_matches: int = None, incremental: bool = True):
+def extract_cricsheet_data(
+    zip_path: str = None,
+    format_override: str = None,
+    max_matches: int = None,
+    incremental: bool = True,
+    sync_duckdb: bool = True,
+):
     """
     Parses Cricsheet JSON matches from ZIP.
     Extracts matches table, deliveries table, and point-in-time features with multi-format support.
@@ -249,7 +255,13 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
                 )
                 inn_scores[inn_num] = {"team": batting_team, "score": tot}
 
-            target_runs = (inn_scores.get(1, {}).get("score", 0) + 1) if len(innings_list) > 1 else 0
+            if fmt == "TEST":
+                if len(innings_list) >= 4:
+                    target_runs = max(0, (inn_scores.get(1, {}).get("score", 0) + inn_scores.get(3, {}).get("score", 0)) - inn_scores.get(2, {}).get("score", 0) + 1)
+                else:
+                    target_runs = 0
+            else:
+                target_runs = (inn_scores.get(1, {}).get("score", 0) + 1) if len(innings_list) > 1 else 0
 
             matches.append({
                 "match_id": match_id,
@@ -312,9 +324,14 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
                         balls_remaining = max(0, max_balls - legal_balls)
                         crr = (current_score / (legal_balls / 6.0)) if legal_balls > 0 else 0.0
                         
-                        target = target_runs if inn_num == 2 else 0
-                        runs_needed = max(0, target - current_score) if inn_num == 2 else 0
-                        rrr = (runs_needed / (balls_remaining / 6.0)) if (inn_num == 2 and balls_remaining > 0) else 0.0
+                        if fmt == "TEST":
+                            target = target_runs if inn_num == 4 else 0
+                            runs_needed = max(0, target - current_score) if inn_num == 4 else 0
+                            rrr = 0.0
+                        else:
+                            target = target_runs if inn_num == 2 else 0
+                            runs_needed = max(0, target - current_score) if inn_num == 2 else 0
+                            rrr = (runs_needed / (balls_remaining / 6.0)) if (inn_num == 2 and balls_remaining > 0) else 0.0
 
                         b_hand = classify_batter_hand_fallback(batter, player_lookup)
                         bw_type = classify_bowler_type_fallback(bowler, player_lookup)
@@ -388,66 +405,67 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
             deliveries_df.to_parquet(os.path.join(PROCESSED_DIR, "deliveries.parquet"), index=False)
 
         # Append or merge into DuckDB database
-        print(f"Syncing records into DuckDB ({DUCKDB_PATH})...")
-        con = duckdb.connect(DUCKDB_PATH)
-        tbls = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
+        if sync_duckdb:
+            print(f"Syncing records into DuckDB ({DUCKDB_PATH})...")
+            con = duckdb.connect(DUCKDB_PATH)
+            tbls = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
 
-        def _upsert_by_match_id(table_name: str, src_df: pd.DataFrame):
-            con.register("_tmp_src", src_df)
-            try:
-                if table_name not in tbls:
-                    con.execute(f"CREATE TABLE {table_name} AS SELECT * FROM _tmp_src")
-                    return
-                existing_cols = {r[0] for r in con.execute(f"DESCRIBE {table_name}").fetchall()}
-                common_cols = [c for c in src_df.columns if c in existing_cols]
-                col_list = ", ".join(common_cols)
-                ids = src_df["match_id"].astype(str).unique().tolist()
-                if ids:
-                    placeholders = ",".join(["?"] * len(ids))
-                    con.execute(f"DELETE FROM {table_name} WHERE match_id IN ({placeholders})", ids)
-                con.execute(f"INSERT INTO {table_name} ({col_list}) SELECT {col_list} FROM _tmp_src")
-            finally:
-                con.unregister("_tmp_src")
+            def _upsert_by_match_id(table_name: str, src_df: pd.DataFrame):
+                con.register("_tmp_src", src_df)
+                try:
+                    if table_name not in tbls:
+                        con.execute(f"CREATE TABLE {table_name} AS SELECT * FROM _tmp_src")
+                        return
+                    existing_cols = {r[0] for r in con.execute(f"DESCRIBE {table_name}").fetchall()}
+                    common_cols = [c for c in src_df.columns if c in existing_cols]
+                    col_list = ", ".join(common_cols)
+                    ids = src_df["match_id"].astype(str).unique().tolist()
+                    if ids:
+                        placeholders = ",".join(["?"] * len(ids))
+                        con.execute(f"DELETE FROM {table_name} WHERE match_id IN ({placeholders})", ids)
+                    con.execute(f"INSERT INTO {table_name} ({col_list}) SELECT {col_list} FROM _tmp_src")
+                finally:
+                    con.unregister("_tmp_src")
 
-        _upsert_by_match_id("matches", matches_df)
-        _upsert_by_match_id("deliveries", deliveries_df)
+            _upsert_by_match_id("matches", matches_df)
+            _upsert_by_match_id("deliveries", deliveries_df)
 
-        # Create/refresh aggregate analytical views
-        con.execute("""
-            CREATE OR REPLACE VIEW player_batting_summary AS
-            SELECT 
-                batter,
-                COUNT(DISTINCT match_id) as matches,
-                SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as balls_faced,
-                SUM(batter_runs) as total_runs,
-                ROUND(SUM(batter_runs) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as strike_rate,
-                SUM(is_wicket) as dismissals,
-                ROUND(SUM(batter_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as average,
-                SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
-                SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
-            FROM deliveries
-            GROUP BY batter
-        """)
+            # Create/refresh aggregate analytical views
+            con.execute("""
+                CREATE OR REPLACE VIEW player_batting_summary AS
+                SELECT 
+                    batter,
+                    COUNT(DISTINCT match_id) as matches,
+                    SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as balls_faced,
+                    SUM(batter_runs) as total_runs,
+                    ROUND(SUM(batter_runs) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as strike_rate,
+                    SUM(is_wicket) as dismissals,
+                    ROUND(SUM(batter_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as average,
+                    SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
+                    SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
+                FROM deliveries
+                GROUP BY batter
+            """)
 
-        con.execute("""
-            CREATE OR REPLACE VIEW player_bowling_summary AS
-            SELECT 
-                bowler,
-                bowler_type,
-                COUNT(DISTINCT match_id) as matches,
-                SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as legal_balls,
-                ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) / 6.0, 1) as overs,
-                SUM(total_runs) as runs_conceded,
-                SUM(is_wicket) as wickets,
-                ROUND(SUM(total_runs) * 6.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as economy,
-                ROUND(SUM(total_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as bowling_average,
-                ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as strike_rate
-            FROM deliveries
-            GROUP BY bowler, bowler_type
-        """)
+            con.execute("""
+                CREATE OR REPLACE VIEW player_bowling_summary AS
+                SELECT 
+                    bowler,
+                    bowler_type,
+                    COUNT(DISTINCT match_id) as matches,
+                    SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) as legal_balls,
+                    ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) / 6.0, 1) as overs,
+                    SUM(total_runs) as runs_conceded,
+                    SUM(is_wicket) as wickets,
+                    ROUND(SUM(total_runs) * 6.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as economy,
+                    ROUND(SUM(total_runs) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as bowling_average,
+                    ROUND(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END) * 1.0 / NULLIF(SUM(is_wicket), 0), 2) as strike_rate
+                FROM deliveries
+                GROUP BY bowler, bowler_type
+            """)
 
-        con.close()
-        print("DuckDB multi-format sync and views complete!")
+            con.close()
+            print("DuckDB multi-format sync and views complete!")
 
     return matches_df, deliveries_df
 
