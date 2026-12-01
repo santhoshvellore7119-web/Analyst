@@ -8,7 +8,7 @@ import os
 import json
 import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
@@ -23,6 +23,9 @@ from pitchiq.engine.research_engine import research_engine
 from pitchiq.engine.live_feed import live_feed
 from pitchiq.engine.live_discovery import live_scanner
 from pitchiq.engine.adapters import adapter_registry, ReplayAdapter, ManualScorerAdapter
+from pitchiq.engine.commentary_parser import commentary_parser
+from pitchiq.engine.arbitrator import cross_check_arbitrator
+from pitchiq.engine.recorder import feed_recorder
 from pitchiq.models.continuous_learner import continuous_learner
 from pitchiq.data.schema import CanonicalDelivery
 from pitchiq.engine.ai_copilot import ai_copilot
@@ -31,6 +34,8 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "st
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REPORT_PATH = os.path.join(REPO_ROOT, "reports", "evaluation_report.json")
+API_AUDIT_LOGS: List[Dict[str, Any]] = []
+REGISTERED_WEBHOOKS: List[Dict[str, Any]] = []
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -52,6 +57,23 @@ app = FastAPI(
 # Mount static files
 if os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+@app.middleware("http")
+async def audit_log_middleware(request: Request, call_next):
+    """Logs every API call with latency and status code for auditability."""
+    t0 = time.time()
+    response = await call_next(request)
+    if request.url.path.startswith("/v1") or request.url.path.startswith("/api"):
+        API_AUDIT_LOGS.append({
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "latency_ms": round((time.time() - t0) * 1000.0, 2),
+            "timestamp": time.time(),
+        })
+        if len(API_AUDIT_LOGS) > 500:
+            API_AUDIT_LOGS.pop(0)
+    return response
 
 # Request Models
 class ManualBallRequest(BaseModel):
@@ -510,3 +532,177 @@ class MatchBriefRequest(BaseModel):
 async def generate_match_brief(req: MatchBriefRequest):
     """Synthesizes executive tactical summary and match dossier for analysts."""
     return ai_copilot.synthesize_match_brief(req.match_details)
+
+
+# =========================================================================
+# VERSIONED PLATFORM API (/v1/*) — PRODUCTION CONTRACT & AUDIT LOGGING
+# =========================================================================
+
+class V1SimulateRequest(BaseModel):
+    state: Dict[str, Any] = Field(default_factory=dict)
+    n_sims: int = Field(5000, ge=100, le=20000)
+    seed: Optional[int] = None
+    lineup: Optional[List[Dict[str, Any]]] = None
+
+class V1DlsRequest(BaseModel):
+    team1_score: int = Field(..., ge=0)
+    overs_team1_max: float = Field(20.0, gt=0)
+    overs_team2_max: float = Field(20.0, gt=0)
+    wickets_lost: int = Field(0, ge=0, le=10)
+    overs_left_after_stop: Optional[float] = None
+    format: str = "T20"
+
+class V1WebhookRequest(BaseModel):
+    url: str
+    events: List[str] = Field(default_factory=lambda: ["WICKET", "WIN_PROB_SWING", "MILESTONE"])
+    min_wpa_swing_pts: float = 5.0
+
+class V1CommentaryRequest(BaseModel):
+    text: str
+
+class V1FieldEfficiencyRequest(BaseModel):
+    fielders: List[Dict[str, Any]]
+    phase: str = "middle"
+
+
+@app.get("/v1/matches")
+async def v1_list_matches(limit: int = 25):
+    """Lists historical replay matches and currently discovered live matches."""
+    live = await live_scanner.discover_live_matches_async()
+    return {
+        "api_version": "v1",
+        "live_discovery": live,
+        "historical_matches": replay_engine.get_available_matches(limit=limit),
+    }
+
+
+@app.get("/v1/matches/{match_id}/state")
+async def v1_match_state(match_id: str):
+    """Returns current live match state snapshot with provenance, age, and staleness."""
+    snap = live_feed.get_current_snapshot()
+    return {"api_version": "v1", "match_id": match_id, **snap}
+
+
+@app.get("/v1/matches/{match_id}/deliveries")
+async def v1_match_deliveries(match_id: str, limit: int = 100):
+    """Returns recorded or historical deliveries for a match."""
+    recorded = feed_recorder.load_recording(match_id)
+    if recorded:
+        return {
+            "api_version": "v1",
+            "source": "RECORDED_FEED",
+            "match_id": match_id,
+            "deliveries": [r.get("canonical_delivery") for r in recorded[-limit:]],
+        }
+    details = research_engine.get_match_details(match_id)
+    if details:
+        return {
+            "api_version": "v1",
+            "source": "HISTORICAL_DUCKDB",
+            "match_id": match_id,
+            "deliveries": details.get("deliveries", [])[-limit:],
+        }
+    return {"api_version": "v1", "source": "NONE", "match_id": match_id, "deliveries": []}
+
+
+@app.get("/v1/players/{batter}/matchups")
+async def v1_player_matchups(batter: str, bowler: str = "JJ Bumrah"):
+    """Returns Empirical Bayes shrunk matchup statistics with sample sizes."""
+    res = research_engine.get_empirical_bayes_matchup(batter, bowler)
+    return {"api_version": "v1", "batter": batter, "bowler": bowler, "matchup": res}
+
+
+@app.post("/v1/simulate")
+async def v1_simulate(req: V1SimulateRequest):
+    """Deterministic what-if Monte Carlo simulation over batting order, state, and seed."""
+    t0 = time.time()
+    sim = simulator.simulate_innings(
+        state=req.state,
+        n_sims=req.n_sims,
+        seed=req.seed,
+        lineup=req.lineup,
+    )
+    return {
+        "api_version": "v1",
+        "model_version": "0.2.0",
+        "seed": req.seed,
+        "elapsed_ms": round((time.time() - t0) * 1000.0, 2),
+        "result": sim,
+    }
+
+
+@app.post("/v1/dls")
+async def v1_dls_reset(req: V1DlsRequest):
+    """Computes DLS-style resource target reset for rain-interrupted ODI/T20 matches."""
+    return {
+        "api_version": "v1",
+        **simulator.compute_dls_target(
+            team1_score=req.team1_score,
+            overs_team1_max=req.overs_team1_max,
+            overs_team2_max=req.overs_team2_max,
+            wickets_lost=req.wickets_lost,
+            overs_left_after_stop=req.overs_left_after_stop,
+            format_name=req.format,
+        ),
+    }
+
+
+@app.post("/v1/commentary/parse")
+async def v1_parse_commentary(req: V1CommentaryRequest):
+    """Extracts shot zone, shot type, pitch length/line, and dismissal from commentary text."""
+    return {"api_version": "v1", **commentary_parser.parse(req.text)}
+
+
+@app.post("/v1/field/efficiency")
+async def v1_field_efficiency(req: V1FieldEfficiencyRequest):
+    """Computes theoretical field classification and efficiency metrics."""
+    return {"api_version": "v1", **field_optimizer.estimate_field_efficiency(req.fielders, phase=req.phase)}
+
+
+@app.post("/v1/webhooks")
+async def v1_register_webhook(req: V1WebhookRequest):
+    """Registers an alert webhook subscription for wickets, milestones, and WPA swings."""
+    hook = {
+        "webhook_id": f"wh_{len(REGISTERED_WEBHOOKS) + 1}",
+        "url": req.url,
+        "events": req.events,
+        "min_wpa_swing_pts": req.min_wpa_swing_pts,
+        "created_at": time.time(),
+    }
+    REGISTERED_WEBHOOKS.append(hook)
+    live_feed.webhooks = REGISTERED_WEBHOOKS
+    return {"api_version": "v1", "registered": True, "webhook": hook}
+
+
+@app.get("/v1/webhooks")
+async def v1_list_webhooks():
+    return {"api_version": "v1", "webhooks": REGISTERED_WEBHOOKS, "recent_alerts": live_feed.alert_history}
+
+
+@app.get("/v1/models")
+async def v1_models():
+    """Returns active model versions, published calibration/ECE, and release-gate metrics."""
+    card = await get_model_card()
+    eval_rep = await get_evaluation_report()
+    return {"api_version": "v1", "model_card": card, "evaluation": eval_rep}
+
+
+@app.get("/v1/audit-logs")
+async def v1_audit_logs(limit: int = 50):
+    """Returns audit log entries for recent API calls."""
+    return {"api_version": "v1", "count": len(API_AUDIT_LOGS), "logs": API_AUDIT_LOGS[-limit:]}
+
+
+@app.get("/api/live/discrepancies")
+async def get_feed_discrepancies(match_id: Optional[str] = None):
+    """Returns dual-provider arbitration discrepancies and late-event corrections."""
+    return {
+        "discrepancies": cross_check_arbitrator.get_discrepancies(match_id=match_id),
+        "corrections_count": len(cross_check_arbitrator.corrections_stream),
+    }
+
+
+@app.websocket("/v1/matches/{match_id}/stream")
+async def v1_websocket_stream(websocket: WebSocket, match_id: str):
+    """Versioned v1 WebSocket live stream endpoint."""
+    await websocket_live_endpoint(websocket)

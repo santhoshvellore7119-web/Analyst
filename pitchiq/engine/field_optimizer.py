@@ -5,7 +5,7 @@ and suggests optimal field adjustments for batter and bowler matchups.
 """
 
 import math
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 # Standard cricket ground dimensions (meters)
 INNER_RING_RADIUS = 27.4  # 30 yards
@@ -125,6 +125,68 @@ class FieldOptimizer:
                     "risk": "High" if diff > 65 else "Medium"
                 })
         return gaps
+
+    def classify_field_setting(self, fielders: List[Dict[str, Any]], phase: str = "middle") -> Dict[str, Any]:
+        """Classifies field layout into cricket taxonomy (slips, deep boundary, sweeper, off/leg split)."""
+        if not fielders:
+            return {
+                "label": "Unobserved Field",
+                "slips_cordon": 0,
+                "deep_boundary": 0,
+                "off_side": 0,
+                "leg_side": 0,
+                "posture": "UNKNOWN",
+                "tracking_source": "THEORETICAL_MODEL",
+            }
+        slips = sum(1 for f in fielders if 185 <= f.get("angle", 0) <= 225 and f.get("distance", 0) <= 22)
+        deep = sum(1 for f in fielders if f.get("distance", 0) > INNER_RING_RADIUS)
+        off_side = sum(1 for f in fielders if f.get("angle", 0) > 180 and f.get("name") not in ("Bowler", "Wicketkeeper"))
+        leg_side = sum(1 for f in fielders if 0 < f.get("angle", 0) < 180 and f.get("name") not in ("Bowler", "Wicketkeeper"))
+        posture = "ATTACKING" if deep <= 2 else ("DEFENSIVE" if deep >= 5 else "BALANCED")
+        label = f"{slips} slip{'s' if slips != 1 else ''}, {deep} deep ({off_side}-{leg_side} split)"
+        return {
+            "label": label,
+            "slips_cordon": slips,
+            "deep_boundary": deep,
+            "off_side": off_side,
+            "leg_side": leg_side,
+            "posture": posture,
+            "tracking_source": "THEORETICAL_MODEL",
+        }
+
+    def estimate_field_efficiency(
+        self,
+        fielders: List[Dict[str, Any]],
+        phase: str = "middle",
+        batter_wagon: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """
+        Theoretical sector-interception coverage score vs a neutral reference field.
+        Clearly marks output as theoretical coverage approximation (not camera-tracked fielder positions).
+        """
+        if not fielders:
+            return {
+                "status": "WITHHELD_LOW_SAMPLE",
+                "reason": "No fielder coordinates supplied",
+                "tracking_source": "THEORETICAL_MODEL",
+            }
+
+        gaps = self.detect_gaps(fielders, batter_wagon)
+        wide_gaps = sum(1 for g in gaps if g.get("gap_width_deg", 0) > 65)
+        deep_count = sum(1 for f in fielders if f.get("distance", 0) > INNER_RING_RADIUS)
+        ref_deep = 2 if phase == "powerplay" else (5 if phase == "death" else 4)
+
+        runs_saved_per_over = round((deep_count - ref_deep) * 0.45 - wide_gaps * 0.55, 2)
+        wicket_delta_pct = round((ref_deep - deep_count) * 0.35, 2)
+        return {
+            "status": "ESTIMATED",
+            "tracking_source": "THEORETICAL_MODEL",
+            "classification": self.classify_field_setting(fielders, phase),
+            "runs_saved_vs_neutral_per_over": runs_saved_per_over,
+            "wicket_prob_delta_pct": wicket_delta_pct,
+            "gap_count": len(gaps),
+            "confidence_note": "Theoretical geometric coverage estimate; relies on user/template coordinates rather than optical player tracking.",
+        }
 
     def _angle_to_zone_name(self, angle: float) -> str:
         # 0 is straight down the ground (bowler end)

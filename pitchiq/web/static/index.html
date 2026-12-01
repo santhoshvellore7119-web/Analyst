@@ -171,6 +171,12 @@
         <strong id="latency-display" class="text-brand-400 font-mono">18 ms</strong>
       </div>
 
+      <!-- Feed Freshness / Staleness Status Bar -->
+      <div id="feed-freshness-pill" class="hidden lg:flex items-center gap-1.5 px-2 py-0.5 bg-slate-900 border border-slate-800 rounded text-[11px]">
+        <span class="text-slate-500">Age:</span>
+        <strong id="feed-age-display" class="text-emerald-400 font-mono">--</strong>
+      </div>
+
       <!-- Status Indicator -->
       <div id="ws-status-badge" class="flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-brand-950/60 border border-brand-500/40 text-brand-400 font-medium">
         <span class="relative flex h-2 w-2">
@@ -735,8 +741,8 @@
                 </div>
               </div>
 
-              <!-- Match Pressure Gauge -->
-              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2">
+              <!-- Match Pressure Gauge + Why Drivers -->
+              <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-2.5">
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-slate-400 font-medium flex items-center gap-1.5">
                     <i data-lucide="gauge" class="w-3.5 h-3.5 text-rose-400"></i> Match Pressure Index
@@ -748,7 +754,13 @@
                 </div>
                 <div class="flex justify-between text-[10px] text-slate-500">
                   <span>Balanced Phase</span>
-                  <span class="text-rose-400 font-semibold">Tense Over</span>
+                  <span id="wpa-badge" class="text-brand-400 font-mono">WPA: +0.0 pts</span>
+                </div>
+                <div class="pt-2 border-t border-slate-800/80 space-y-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Why Probabilities Moved</span>
+                  <ul id="why-drivers-list" class="text-[11px] text-slate-300 space-y-0.5 list-disc list-inside">
+                    <li>Awaiting ball delivery...</li>
+                  </ul>
                 </div>
               </div>
             </div>
@@ -2092,12 +2104,29 @@
 
       if (sim) {
         const wp = (sim.win_probability * 100).toFixed(1);
-        document.getElementById('win-prob-display').textContent = `${wp}%`;
+        const iv = Array.isArray(sim.win_prob_interval_80) ? ` (80% CI: ${(sim.win_prob_interval_80[0]*100).toFixed(0)}-${(sim.win_prob_interval_80[1]*100).toFixed(0)}%)` : '';
+        document.getElementById('win-prob-display').textContent = `${wp}%${iv}`;
         document.getElementById('win-bar-bat').style.width = `${wp}%`;
         document.getElementById('win-bar-bowl').style.width = `${(100 - wp).toFixed(1)}%`;
         document.getElementById('projected-display').textContent = sim.p50;
         document.getElementById('band-display').textContent = `80% Band: ${sim.p10} - ${sim.p90}`;
         document.getElementById('grid-win-prob').textContent = `${wp}%`;
+
+        const wpaBadge = document.getElementById('wpa-badge');
+        if (wpaBadge && sim.wpa !== undefined) {
+          const wpaPts = (sim.wpa * 100).toFixed(1);
+          wpaBadge.textContent = `WPA: ${sim.wpa >= 0 ? '+' : ''}${wpaPts} pts`;
+          wpaBadge.className = `font-mono ${sim.wpa >= 0 ? 'text-brand-400' : 'text-rose-400'}`;
+        }
+        const driversList = document.getElementById('why-drivers-list');
+        if (driversList && Array.isArray(sim.drivers) && sim.drivers.length > 0) {
+          driversList.innerHTML = sim.drivers.map(d => `<li>${d}</li>`).join('');
+        }
+        const ageEl = document.getElementById('feed-age-display');
+        if (ageEl) {
+          ageEl.textContent = '0s (FRESH)';
+          ageEl.className = 'text-emerald-400 font-mono';
+        }
 
         const pressure = Math.min(100, Math.max(10, Math.round(Math.abs(sim.win_probability - 0.5) * 140 + 30)));
         document.getElementById('pressure-index-display').textContent = `${pressure} / 100`;

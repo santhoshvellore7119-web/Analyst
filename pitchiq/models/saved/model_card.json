@@ -5,7 +5,7 @@
     "t20_ball_outcome": "LightGBM Gradient Boosted Decision Trees (9-class multi-logloss, 22 causal features including batter & bowler skill priors)",
     "limited_overs_win_prob": "Vectorized Monte Carlo Simulator (5,000 forward innings simulations)",
     "test_dynamics": "Parametric multi-day session-state geometric simulator (not a trained ball-by-ball ML model)",
-    "player_prediction": "Parametric Gamma run distribution simulator using career/recent average, strike rate, and batting position (not a coupled team innings simulation)",
+    "player_prediction": "Coupled ball-by-ball Monte Carlo lineup simulator (T20/ODI) and parametric session distribution (Test)",
     "matchup_engine": "Empirical Bayes shrinkage with prior strength C=30 balls"
   },
   "training_parameters": {
@@ -40,6 +40,12 @@
     "baseline_brier_dot": 0.19501,
     "brier_score_boundary": 0.16092,
     "baseline_brier_boundary": 0.16602,
+    "ece_mean_pct": 1.48,
+    "bootstrap_vs_baseline_ci_95": [
+      -0.05774,
+      -0.05145
+    ],
+    "state_only_ablation_log_loss": 1.6455,
     "calibration_status": "EVALUATED_ON_TEMPORAL_HOLDOUT"
   },
   "assumptions_and_limitations": {

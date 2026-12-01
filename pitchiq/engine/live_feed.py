@@ -33,6 +33,9 @@ from pitchiq.engine.simulator import simulator
 from pitchiq.engine.ball_tracking import ball_tracker
 from pitchiq.engine.field_optimizer import field_optimizer
 from pitchiq.engine.ai_copilot import ai_copilot
+from pitchiq.engine.commentary_parser import commentary_parser
+from pitchiq.engine.arbitrator import cross_check_arbitrator, ServiceTier
+from pitchiq.engine.recorder import feed_recorder
 
 
 class OperatingMode(str, Enum):
@@ -69,6 +72,10 @@ class LiveFeedManager:
         self.task: Optional[asyncio.Task] = None
         self.event_counter: int = 0
         self.start_time: float = time.time()
+        self.last_event_timestamp: Optional[float] = None
+        self.last_win_prob: float = 0.5
+        self.webhooks: List[Dict[str, Any]] = []
+        self.alert_history: List[Dict[str, Any]] = []
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
@@ -378,6 +385,22 @@ class LiveFeedManager:
             "venue": venue_name
         }
 
+        # Record raw event if recording is active
+        feed_recorder.record_raw(
+            match_id=delivery.match_id,
+            provider_id=self.adapter_type,
+            raw_payload=deliv_dict,
+            source_timestamp=deliv_dict.get("timestamp"),
+            delivery=delivery,
+        )
+
+        # Parse commentary intelligence if commentary text exists
+        comm_text = deliv_dict.get("commentary") or ""
+        commentary_intel = commentary_parser.parse(comm_text)
+
+        # Cross-check / idempotent arbitration tracking
+        arb_result = cross_check_arbitrator.ingest_event(delivery, role="primary")
+
         # Offload CPU-heavy Monte Carlo simulations off the asyncio event loop
         sim_res = await asyncio.to_thread(simulator.simulate_innings, situation, n_sims=3000)
 
@@ -386,12 +409,22 @@ class LiveFeedManager:
         prob_labels = ["Dot", "1 Run", "2 Runs", "3 Runs", "4 Runs", "5 Runs", "6 Runs", "Wicket", "Extra"]
         probs_dict = {label: round(float(p), 4) for label, p in zip(prob_labels, outcome_probs)}
 
+        # Compute WPA & plain-language explanation drivers
+        curr_win_frac = float(sim_res.get("win_probability", 0.5))
+        wpa = round(curr_win_frac - self.last_win_prob, 4)
+        sim_res["wpa"] = wpa
+        par_val = simulator.venue_par.get(venue_name, simulator.global_par)
+        sim_res["drivers"] = simulator.explain_prediction_drivers(
+            situation, outcome_probs, curr_win_frac, par_val, prev_win_prob=self.last_win_prob
+        )
+        self.last_win_prob = curr_win_frac
+
         # Honest 3D Ball tracking trajectory physics
         # Only simulate when genuine radar speed telemetry is present
         speed = delivery.speed_kmh
         if speed is not None and speed > 0:
             is_spin = "Spin" in delivery.bowler_type
-            pitch_y = 16.4 if is_spin else 15.3
+            pitch_y = commentary_intel.get("pitch_y_est_m") or (16.4 if is_spin else 15.3)
             traj = ball_tracker.simulate_delivery(
                 speed_kmh=speed,
                 pitch_y=pitch_y,
@@ -401,6 +434,15 @@ class LiveFeedManager:
             traj["telemetry_source"] = "RADAR_TELEMETRY"
             traj["is_simulated"] = True
             traj["badge"] = "SIMULATED"
+        elif commentary_intel.get("pitch_length") or commentary_intel.get("pitch_line"):
+            traj = {
+                "status": "FROM_COMMENTARY_CLUES",
+                "length_label": commentary_intel.get("pitch_length") or "Unknown",
+                "line_label": commentary_intel.get("pitch_line") or "Unknown",
+                "telemetry_source": "FROM_COMMENTARY",
+                "is_simulated": False,
+                "badge": "FROM COMMENTARY",
+            }
         else:
             # Honest labeling: Live radar speed was not provided by feed provider
             traj = {
@@ -413,7 +455,7 @@ class LiveFeedManager:
 
         # Field setting analysis labeled as theoretical model based on ICC Playing Conditions
         field_state = field_optimizer.optimize_field(
-            current_fielders=field_optimizer.detect_gaps([]),
+            current_fielders=[],
             phase=delivery.phase,
             batter_hand=delivery.batter_hand,
             bowler_type=delivery.bowler_type
@@ -426,13 +468,25 @@ class LiveFeedManager:
         if len(self.latency_samples) > 200:
             self.latency_samples.pop(0)
 
-        win_p = round(float(sim_res.get("win_probability", 0.5)) * 100, 1)
+        win_p = round(curr_win_frac * 100, 1)
         self.win_prob_history.append(win_p)
         if len(self.win_prob_history) > 60:
             self.win_prob_history.pop(0)
 
+        now_ts = time.time()
         self.event_counter += 1
+        self.last_event_timestamp = now_ts
         self.last_delivery = deliv_dict
+
+        # Evaluate alert triggers (Wicket / >=5pt WPA swing)
+        alerts_triggered = []
+        if delivery.is_wicket:
+            alerts_triggered.append({"event": "WICKET", "player": delivery.dismissed_player or delivery.batter, "timestamp": now_ts})
+        if abs(wpa) >= 0.05:
+            alerts_triggered.append({"event": "WIN_PROB_SWING", "wpa_pts": round(wpa * 100.0, 1), "timestamp": now_ts})
+        if alerts_triggered:
+            self.alert_history.extend(alerts_triggered)
+            self.alert_history = self.alert_history[-100:]
 
         # Persist delivery into DuckDB repository with deduplication
         try:
@@ -443,19 +497,32 @@ class LiveFeedManager:
         # Dispatch non-blocking AI commentary task
         asyncio.create_task(self._async_commentary_broadcast(deliv_dict, sim_res))
 
+        service_tier = cross_check_arbitrator.compute_service_tier(
+            has_ball_by_ball=True,
+            has_radar_speed=bool(speed is not None and speed > 0),
+            has_live_field=False,
+            last_update_age_s=0.0,
+            connection_status=self.connection_status,
+        ).value
+
         packet = {
             "type": "LIVE_DELIVERY",
             "operating_mode": self.operating_mode.value,
             "provenance_badge": self.provenance_badge,
             "adapter_type": self.adapter_type,
+            "service_tier": service_tier,
+            "model_version": "0.2.0",
             "match_id": delivery.match_id,
             "delivery": deliv_dict,
+            "commentary_intel": commentary_intel,
+            "arbitration": arb_result,
             "simulation": sim_res,
             "next_ball_probabilities": probs_dict,
             "ball_tracking": traj,
             "field_analysis": field_state,
+            "alerts_triggered": alerts_triggered,
             "pipeline_latency_ms": pipeline_latency_ms,
-            "timestamp": time.time(),
+            "timestamp": now_ts,
             "win_prob_history": self.win_prob_history
         }
 
@@ -537,6 +604,13 @@ class LiveFeedManager:
         }
 
     def get_current_snapshot(self) -> Dict[str, Any]:
+        now_ts = time.time()
+        age_s = round(now_ts - self.last_event_timestamp, 1) if self.last_event_timestamp else None
+        is_stale = bool(
+            self.operating_mode == OperatingMode.REAL_LIVE
+            and age_s is not None
+            and age_s > 30.0
+        )
         return {
             "operating_mode": self.operating_mode.value,
             "provenance_badge": self.provenance_badge,
@@ -545,7 +619,10 @@ class LiveFeedManager:
             "last_error": self.last_error,
             "is_running": self.is_running,
             "events_processed": self.event_counter,
-            "uptime_seconds": round(time.time() - self.start_time, 1),
+            "last_update_age_s": age_s,
+            "is_stale": is_stale,
+            "model_version": "0.2.0",
+            "uptime_seconds": round(now_ts - self.start_time, 1),
             "latency": self.get_latency_stats(),
             "latest_delivery": self.last_delivery,
             "win_prob_history": self.win_prob_history

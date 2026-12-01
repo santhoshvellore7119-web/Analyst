@@ -35,6 +35,10 @@
         }
       },
       "calibration": {
+        "ece_mean_pct": 1.48,
+        "ece_dot": 0.0185,
+        "ece_wicket": 0.00481,
+        "ece_boundary": 0.02096,
         "dot_curve": {
           "mean_pred": [
             0.0886106811987728,
@@ -52,6 +56,76 @@
             0.40669776741086305,
             0.4962192816635161
           ]
+        }
+      },
+      "bootstrap_vs_baseline": {
+        "mean_delta": -0.0544,
+        "ci_95_low": -0.05774,
+        "ci_95_high": -0.05145,
+        "excludes_zero": true,
+        "matches": 219,
+        "n_boot": 300
+      },
+      "ablation_study": {
+        "state_only_features": 13,
+        "state_only_log_loss": 1.6455,
+        "full_causal_features": 22,
+        "full_causal_log_loss": 1.6345,
+        "bootstrap_vs_state_only": {
+          "mean_delta": -0.01099,
+          "ci_95_low": -0.01269,
+          "ci_95_high": -0.00934,
+          "excludes_zero": true,
+          "matches": 219,
+          "n_boot": 300
+        }
+      },
+      "slice_metrics": {
+        "phase": {
+          "powerplay": {
+            "deliveries": 16322,
+            "model_logloss": 1.6419,
+            "baseline_logloss": 1.7009
+          },
+          "middle": {
+            "deliveries": 23959,
+            "model_logloss": 1.5716,
+            "baseline_logloss": 1.6061
+          },
+          "death": {
+            "deliveries": 11634,
+            "model_logloss": 1.754,
+            "baseline_logloss": 1.8425
+          }
+        },
+        "innings": {
+          "1": {
+            "deliveries": 27129,
+            "model_logloss": 1.6363,
+            "baseline_logloss": 1.6935
+          },
+          "2": {
+            "deliveries": 24772,
+            "model_logloss": 1.6324,
+            "baseline_logloss": 1.6835
+          }
+        },
+        "chase_size": {
+          "<160": {
+            "deliveries": 3745,
+            "model_logloss": 1.5803,
+            "baseline_logloss": 1.6117
+          },
+          "160-190": {
+            "deliveries": 6760,
+            "model_logloss": 1.5893,
+            "baseline_logloss": 1.6329
+          },
+          ">190": {
+            "deliveries": 14267,
+            "model_logloss": 1.6665,
+            "baseline_logloss": 1.7263
+          }
         }
       }
     },

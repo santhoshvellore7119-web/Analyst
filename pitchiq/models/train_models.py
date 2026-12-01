@@ -37,6 +37,57 @@ def _fit_category_map(series: pd.Series) -> dict:
     return {c: idx for idx, c in enumerate(cats)}
 
 
+def _expected_calibration_error(y_true_bin: np.ndarray, y_prob: np.ndarray, n_bins: int = 10) -> float:
+    """Computes Expected Calibration Error (ECE) weighted across probability bins."""
+    bins = np.linspace(0.0, 1.0, n_bins + 1)
+    ece = 0.0
+    n = max(1, len(y_true_bin))
+    for i in range(n_bins):
+        lo, hi = bins[i], bins[i + 1]
+        mask = (y_prob >= lo) & (y_prob <= hi if i == n_bins - 1 else y_prob < hi)
+        if np.any(mask):
+            ece += (np.sum(mask) / n) * abs(float(np.mean(y_true_bin[mask])) - float(np.mean(y_prob[mask])))
+    return round(float(ece), 5)
+
+
+def _match_clustered_bootstrap_ci(
+    match_ids: np.ndarray,
+    model_ball_losses: np.ndarray,
+    ref_ball_losses: np.ndarray,
+    n_boot: int = 300,
+    seed: int = 42,
+) -> dict:
+    """Match-clustered paired bootstrap 95% CI on (model_logloss - ref_logloss)."""
+    rng = np.random.default_rng(seed)
+    unique_matches, inverse = np.unique(match_ids, return_inverse=True)
+    n_matches = len(unique_matches)
+    if n_matches == 0:
+        return {"mean_delta": 0.0, "ci_95_low": 0.0, "ci_95_high": 0.0, "excludes_zero": False, "matches": 0}
+
+    m_sum = np.bincount(inverse, weights=model_ball_losses)
+    r_sum = np.bincount(inverse, weights=ref_ball_losses)
+    m_cnt = np.bincount(inverse)
+
+    deltas = []
+    for _ in range(n_boot):
+        idx = rng.integers(0, n_matches, size=n_matches)
+        tot_b = float(np.sum(m_cnt[idx]))
+        mean_m = float(np.sum(m_sum[idx])) / max(1.0, tot_b)
+        mean_r = float(np.sum(r_sum[idx])) / max(1.0, tot_b)
+        deltas.append(mean_m - mean_r)
+
+    lo = float(np.percentile(deltas, 2.5))
+    hi = float(np.percentile(deltas, 97.5))
+    return {
+        "mean_delta": round(float(np.mean(deltas)), 5),
+        "ci_95_low": round(lo, 5),
+        "ci_95_high": round(hi, 5),
+        "excludes_zero": bool(hi < 0.0 or lo > 0.0),
+        "matches": int(n_matches),
+        "n_boot": n_boot,
+    }
+
+
 def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
     """
     Computes strictly causal (pre-match only) venue, batter, and bowler priors
@@ -297,13 +348,77 @@ def train_all_models():
     print(f"  Dot Ball Brier Score: {model_dot_brier:.5f} (Baseline: {base_dot_brier:.5f})")
     print(f"  Boundary Brier Score: {model_boundary_brier:.5f} (Baseline: {base_boundary_brier:.5f})")
 
-    # 7. Reliability / Calibration Curves Calculation
+    # 7. Calibration Curves, Expected Calibration Error (ECE), Bootstrap CI, Ablation & Slices
     fraction_of_positives, mean_predicted_value = calibration_curve(y_test_dot, y_test_pred_proba[:, 0], n_bins=10)
+    ece_dot = _expected_calibration_error(y_test_dot.values, y_test_pred_proba[:, 0], n_bins=10)
+    ece_wicket = _expected_calibration_error(y_test_wicket.values, y_test_pred_proba[:, 7], n_bins=10)
+    ece_boundary = _expected_calibration_error(y_test_boundary.values, model_boundary_proba, n_bins=10)
+    ece_mean_pct = round(((ece_dot + ece_wicket + ece_boundary) / 3.0) * 100.0, 2)
+
+    eps = 1e-15
+    y_test_arr = y_test.values.astype(int)
+    model_ball_losses = -np.log(np.clip(y_test_pred_proba[np.arange(len(y_test_arr)), y_test_arr], eps, 1.0))
+    base_ball_losses = -np.log(np.clip(y_test_baseline_proba[np.arange(len(y_test_arr)), y_test_arr], eps, 1.0))
+
+    test_df_meta = df.loc[test_mask, ["match_id", "phase", "innings", "target"]].copy()
+    bootstrap_vs_baseline = _match_clustered_bootstrap_ci(
+        test_df_meta["match_id"].values, model_ball_losses, base_ball_losses, n_boot=300
+    )
+
+    # Ablation: State-Only (13 features without venue_par or causal player priors)
+    state_only_cols = feature_cols[:13]
+    so_train = lgb.Dataset(X_train[state_only_cols], label=y_train)
+    so_val = lgb.Dataset(X_val[state_only_cols], label=y_val, reference=so_train)
+    so_model = lgb.train(params, so_train, num_boost_round=400, valid_sets=[so_train, so_val], callbacks=callbacks)
+    so_pred = so_model.predict(X_test[state_only_cols], num_iteration=so_model.best_iteration)
+    so_logloss = float(log_loss(y_test, so_pred, labels=list(range(9))))
+    so_ball_losses = -np.log(np.clip(so_pred[np.arange(len(y_test_arr)), y_test_arr], eps, 1.0))
+    bootstrap_vs_state_only = _match_clustered_bootstrap_ci(
+        test_df_meta["match_id"].values, model_ball_losses, so_ball_losses, n_boot=300
+    )
+    print(f"  ECE Mean: {ece_mean_pct:.2f}% (dot={ece_dot*100:.2f}%, wkt={ece_wicket*100:.2f}%, bnd={ece_boundary*100:.2f}%)")
+    print(f"  Ablation vs State-Only: {model_logloss:.4f} vs {so_logloss:.4f} (CI={bootstrap_vs_state_only['ci_95_low']}..{bootstrap_vs_state_only['ci_95_high']})")
+
+    # Slice Breakdown
+    slices = {"phase": {}, "innings": {}, "chase_size": {}}
+    for ph in ["powerplay", "middle", "death"]:
+        m_ph = (test_df_meta["phase"].values == ph)
+        if np.any(m_ph):
+            slices["phase"][ph] = {
+                "deliveries": int(np.sum(m_ph)),
+                "model_logloss": round(float(np.mean(model_ball_losses[m_ph])), 4),
+                "baseline_logloss": round(float(np.mean(base_ball_losses[m_ph])), 4),
+            }
+    for inn in [1, 2]:
+        m_in = (test_df_meta["innings"].values == inn)
+        if np.any(m_in):
+            slices["innings"][str(inn)] = {
+                "deliveries": int(np.sum(m_in)),
+                "model_logloss": round(float(np.mean(model_ball_losses[m_in])), 4),
+                "baseline_logloss": round(float(np.mean(base_ball_losses[m_in])), 4),
+            }
+    chase_masks = {
+        "<160": (test_df_meta["innings"].values == 2) & (test_df_meta["target"].values > 0) & (test_df_meta["target"].values < 160),
+        "160-190": (test_df_meta["innings"].values == 2) & (test_df_meta["target"].values >= 160) & (test_df_meta["target"].values <= 190),
+        ">190": (test_df_meta["innings"].values == 2) & (test_df_meta["target"].values > 190),
+    }
+    for label_c, m_c in chase_masks.items():
+        if np.any(m_c):
+            slices["chase_size"][label_c] = {
+                "deliveries": int(np.sum(m_c)),
+                "model_logloss": round(float(np.mean(model_ball_losses[m_c])), 4),
+                "baseline_logloss": round(float(np.mean(base_ball_losses[m_c])), 4),
+            }
+
     calibration_data = {
+        "ece_mean_pct": ece_mean_pct,
+        "ece_dot": ece_dot,
+        "ece_wicket": ece_wicket,
+        "ece_boundary": ece_boundary,
         "dot_curve": {
             "mean_pred": mean_predicted_value.tolist(),
             "fraction_positives": fraction_of_positives.tolist(),
-        }
+        },
     }
 
     # 8. Build Historical Matchup Engine (Archive Lookup with Empirical Bayes Shrinkage)
@@ -463,6 +578,15 @@ def train_all_models():
                     },
                 },
                 "calibration": calibration_data,
+                "bootstrap_vs_baseline": bootstrap_vs_baseline,
+                "ablation_study": {
+                    "state_only_features": len(state_only_cols),
+                    "state_only_log_loss": round(so_logloss, 4),
+                    "full_causal_features": len(feature_cols),
+                    "full_causal_log_loss": round(model_logloss, 4),
+                    "bootstrap_vs_state_only": bootstrap_vs_state_only,
+                },
+                "slice_metrics": slices,
             },
             "matchup_engine": {
                 "method": "Empirical Bayes Shrinkage",
@@ -486,7 +610,7 @@ def train_all_models():
             "t20_ball_outcome": f"LightGBM Gradient Boosted Decision Trees (9-class multi-logloss, {len(feature_cols)} causal features including batter & bowler skill priors)",
             "limited_overs_win_prob": "Vectorized Monte Carlo Simulator (5,000 forward innings simulations)",
             "test_dynamics": "Parametric multi-day session-state geometric simulator (not a trained ball-by-ball ML model)",
-            "player_prediction": "Parametric Gamma run distribution simulator using career/recent average, strike rate, and batting position (not a coupled team innings simulation)",
+            "player_prediction": "Coupled ball-by-ball Monte Carlo lineup simulator (T20/ODI) and parametric session distribution (Test)",
             "matchup_engine": "Empirical Bayes shrinkage with prior strength C=30 balls",
         },
         "training_parameters": {
@@ -521,6 +645,9 @@ def train_all_models():
             "baseline_brier_dot": round(base_dot_brier, 5),
             "brier_score_boundary": round(model_boundary_brier, 5),
             "baseline_brier_boundary": round(base_boundary_brier, 5),
+            "ece_mean_pct": ece_mean_pct,
+            "bootstrap_vs_baseline_ci_95": [bootstrap_vs_baseline["ci_95_low"], bootstrap_vs_baseline["ci_95_high"]],
+            "state_only_ablation_log_loss": round(so_logloss, 4),
             "calibration_status": "EVALUATED_ON_TEMPORAL_HOLDOUT",
         },
         "assumptions_and_limitations": {

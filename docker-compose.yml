@@ -1,0 +1,12 @@
+services:
+  pitchiq:
+    build: .
+    container_name: pitchiq-platform
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.example
+    volumes:
+      - ./pitchiq/data:/app/pitchiq/data
+      - ./reports:/app/reports
+    restart: unless-stopped
