@@ -1,5 +1,5 @@
 """
-PitchIQ Commentary Intelligence Parser (Work Package 3)
+PitchIQ Commentary Intelligence Parser (Work Package 3 / Task 2)
 Extracts structured cricket events (shot direction zone, angle, shot type, pitch length,
 pitch line, dismissal detail, fielder involved) from ball-by-ball commentary text.
 All outputs carry explicit source='FROM_COMMENTARY' and extraction confidence.
@@ -9,7 +9,7 @@ import re
 from typing import Dict, Any, Optional, List, Tuple
 
 
-# Ordered longest/most-specific first to avoid partial matches (e.g., "deep extra cover" before "cover")
+# Ordered longest/most-specific first to avoid partial matches
 ZONE_RULES: List[Tuple[str, str, float]] = [
     (r"\bdeep extra cover\b", "Deep Extra Cover", 308.0),
     (r"\bextra cover\b", "Extra Cover", 308.0),
@@ -20,10 +20,12 @@ ZONE_RULES: List[Tuple[str, str, float]] = [
     (r"\bdeep point\b", "Deep Point", 262.0),
     (r"\bpoint\b", "Point", 262.0),
     (r"\bgully\b", "Gully", 218.0),
-    (r"\bdeep third man\b|\bthird man\b|\bthird\b", "Third Man", 205.0),
-    (r"\bslips?\b|\bfirst slip\b|\bsecond slip\b", "Slip", 192.0),
+    (r"\bdeep third man\b|\bthird man\b", "Third Man", 205.0),
+    # Bare "third" only in batting/fielding location prepositions, never "third umpire/ball/over/review"
+    (r"(?:\bto|\btowards|\bpast|\bover|\bthrough)\s+third\b(?!\s+(?:umpire|ball|over|wicket|stump|slip|man|time|day|session))", "Third Man", 205.0),
+    (r"\bslips?\b|\bfirst slip\b|\bsecond slip\b|\bthird slip\b", "Slip", 192.0),
     (r"\bwicket[- ]?keeper\b|\bkeeper\b", "Wicketkeeper", 180.0),
-    (r"\bfine leg\b|\blong leg\b|\bshort fine leg\b", "Fine Leg", 132.0),
+    (r"\bfine leg\b|\blong leg\b|\bshort fine leg\b|\bdeep fine leg\b", "Fine Leg", 132.0),
     (r"\bdeep backward square leg\b|\bbackward square leg\b", "Backward Square Leg", 112.0),
     (r"\bdeep square leg\b|\bsquare leg\b", "Square Leg", 90.0),
     (r"\bcow corner\b", "Cow Corner", 58.0),
@@ -36,17 +38,20 @@ ZONE_RULES: List[Tuple[str, str, float]] = [
 ]
 
 SHOT_TYPE_RULES: List[Tuple[str, str]] = [
-    (r"\breverse[- ]?sweep\b|\bswitch[- ]?hit\b", "Reverse Sweep"),
-    (r"\bslog[- ]?sweep\b", "Slog Sweep"),
-    (r"\bpaddle[- ]?sweep\b|\bscoop\b|\bramp\b|\bdilscoop\b", "Scoop / Ramp"),
-    (r"\bsweep\b", "Sweep"),
-    (r"\bcover drive\b", "Cover Drive"),
-    (r"\bstraight drive\b|\bon drive\b|\boff drive\b|\bdrives?\b|\bdriven\b", "Drive"),
+    (r"\breverse[- ]?swept\b|\breverse[- ]?sweeps?\b|\bswitch[- ]?hit\b", "Reverse Sweep"),
+    (r"\bslog[- ]?swept\b|\bslog[- ]?sweeps?\b", "Slog Sweep"),
+    (r"\bpaddled\b|\bpaddles?\b|\bpaddle[- ]?sweeps?\b|\bpaddle[- ]?swept\b|\bscoop(?:ed|s)?\b|\bramp(?:ed|s)?\b|\bdilscoop\b", "Scoop / Paddle"),
+    (r"\bswept\b|\bsweeps?\b", "Sweep"),
+    (r"\bcover[- ]?drive\b|\bcover[- ]?driven\b", "Cover Drive"),
+    (r"\bstraight drive\b|\bon drive\b|\boff drive\b|\bdrives?\b|\bdriven\b|\bdrove\b", "Drive"),
     (r"\bupper[- ]?cut\b|\blate[- ]?cut\b|\bsquare cut\b|\bcuts?\b", "Cut"),
-    (r"\bhook\b", "Hook"),
+    (r"\bhook(?:ed|s)?\b", "Hook"),
     (r"\bpulls?\b|\bpulled\b", "Pull"),
-    (r"\bflicks?\b|\bflicked\b|\bwhips?\b|\bglances?\b", "Flick / Glance"),
-    (r"\blofts?\b|\blofted\b|\bslogs?\b|\bheaves?\b|\bsmash\b|\bhammers?\b", "Lofted Hit"),
+    (r"\bflicks?\b|\bflicked\b|\bclipped\b|\bclips?\b|\bwhips?\b|\bwhipped\b|\bglances?\b|\bglanced\b", "Flick / Clip"),
+    (r"\bdug out\b|\bdig(?:s)? out\b", "Dug Out"),
+    (r"\bpushed\b|\bpushes\b", "Push"),
+    (r"\bnudged\b|\bnudges\b|\btucked\b|\btucks\b|\bworked\b|\bdabbed\b|\bguided\b", "Nudge / Tuck"),
+    (r"\blofts?\b|\blofted\b|\bslogs?\b|\bslogged\b|\bheaves?\b|\bsmash(?:ed|es)?\b|\bhammers?\b|\bhammered\b", "Lofted Hit"),
     (r"\bnick(?:ed|s)?\b|\bedge(?:d|s)?\b|\boutside edge\b|\binside edge\b", "Edge"),
     (r"\bdefends?\b|\bdefended\b|\bblocks?\b|\bblocked\b|\bforward defensive\b", "Defensive"),
     (r"\bleft alone\b|\bleaves?\b|\bshouldered arms\b", "Leave"),
@@ -79,9 +84,16 @@ DISMISSAL_RULES: List[Tuple[str, str]] = [
     (r"\bcaught\b|\bc &\s*b\b|\btaken at\b|\bheld at\b", "caught"),
 ]
 
+NEGATIVE_REVIEW_CONTEXT = re.compile(
+    r"\b(?:third umpire|drs|ball[- ]?tracking|ultra[- ]?edge|snicko|replays?\s+confirm|checking\s+for|upstairs\s+to|tv\s+umpire)\b",
+    re.IGNORECASE,
+)
+
 
 class CommentaryIntelligenceParser:
     """Extracts structured tracking-like clues from ball commentary text."""
+
+    MIN_ZONE_CONFIDENCE = 0.40
 
     def parse(self, commentary_text: Optional[str]) -> Dict[str, Any]:
         if not commentary_text or not isinstance(commentary_text, str):
@@ -102,20 +114,42 @@ class CommentaryIntelligenceParser:
 
         txt = commentary_text.strip()
         lower = txt.lower()
+        is_umpire_review_only = bool(NEGATIVE_REVIEW_CONTEXT.search(lower))
 
-        shot_zone = None
-        shot_angle = None
-        for pattern, zone, angle in ZONE_RULES:
-            if re.search(pattern, lower):
-                shot_zone = zone
-                shot_angle = angle
-                break
+        # Remove negative review/third-umpire clauses before extracting shot zone
+        zone_text = re.sub(
+            r"\b(?:the\s+)?third umpire[^.!?;]*",
+            " ",
+            lower,
+        )
+        zone_text = re.sub(
+            r"\b(?:third ball|third over|third six|third four|third boundary|third wicket|third wicketkeeper)[^,.;!?]*",
+            " ",
+            zone_text,
+        )
 
         shot_type = None
         for pattern, stype in SHOT_TYPE_RULES:
             if re.search(pattern, lower):
                 shot_type = stype
                 break
+
+        shot_zone = None
+        shot_angle = None
+        # Prefer explicit destination clauses ("to deep third man", "into deep cover") over bypassed inner fielders ("past gully")
+        for prep in (r"\b(?:to|towards|into|down to)\s+", ""):
+            for pattern, zone, angle in ZONE_RULES:
+                if re.search(prep + pattern if prep else pattern, zone_text):
+                    shot_zone = zone
+                    shot_angle = angle
+                    break
+            if shot_zone is not None:
+                break
+
+        # Treat bare "fine" after sweep/glance/flick/clip/paddle as Fine Leg
+        if shot_zone is None and re.search(r"\b(?:swept|sweep|glance|glanced|flick|flicked|clipped|clip|paddled|paddle|tickle|tickled)\b[^.!?;]*\bfine\b", zone_text):
+            shot_zone = "Fine Leg"
+            shot_angle = 132.0
 
         pitch_length = None
         pitch_y = None
@@ -134,22 +168,36 @@ class CommentaryIntelligenceParser:
                 break
 
         dismissal_kind = None
-        for pattern, dkind in DISMISSAL_RULES:
-            if re.search(pattern, lower):
-                dismissal_kind = dkind
-                break
+        if not re.search(r"\bnot out\b|\bchecking for\b|\bappeals?\s+for\b", lower):
+            for pattern, dkind in DISMISSAL_RULES:
+                if re.search(pattern, lower):
+                    dismissal_kind = dkind
+                    break
 
         fielder = None
-        m_caught = re.search(r"\bcaught(?:\s+by)?\s+([A-Z][a-zA-Z\-']+(?:\s+[A-Z][a-zA-Z\-']+)?)", txt)
-        if m_caught:
+        m_caught = re.search(
+            r"\bcaught(?:\s+by)?\s+([A-Z][a-zA-Z\-']+(?:\s+[A-Z][a-zA-Z\-']+)?)(?=\s+at\b|\s+on\b|[,.!;\s]|$)",
+            txt,
+        )
+        if m_caught and not re.search(r"\bnot out\b|\bchecking for\b", lower):
             fielder = m_caught.group(1)
         elif re.search(r"\bc\s*&\s*b\b", lower):
             fielder = "Bowler (c&b)"
+
+        #Suppress speculative zone when commentary is an umpire review notice without a shot action
+        if is_umpire_review_only and shot_type is None and shot_zone in ("Slip", "Wicketkeeper", "Third Man", "Cover", "Point"):
+            shot_zone = None
+            shot_angle = None
 
         signals_found = sum(
             1 for v in (shot_zone, shot_type, pitch_length, pitch_line, dismissal_kind) if v is not None
         )
         confidence = round(min(0.95, 0.20 + signals_found * 0.20), 2) if signals_found > 0 else 0.0
+
+        # Confidence threshold: return None rather than a low-confidence wrong zone
+        if shot_zone is not None and confidence < self.MIN_ZONE_CONFIDENCE:
+            shot_zone = None
+            shot_angle = None
 
         return {
             "source": "FROM_COMMENTARY",

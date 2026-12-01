@@ -54,6 +54,31 @@ class TestCommentaryGeometryAndField(unittest.TestCase):
             self.assertEqual(res["source"], "FROM_COMMENTARY")
             self.assertIn("confidence", res)
 
+    def test_02b_negative_contexts_and_shot_types(self):
+        """Verifies Task 2 fixes: third umpire/DRS/third ball yield None zone; swept fine & new shot verbs work."""
+        for no_zone_txt in [
+            "the third umpire is checking for a stumping decision",
+            "third ball of the over, defended back solidly",
+            "DRS review taken, ball-tracking confirms umpire call",
+        ]:
+            res = commentary_parser.parse(no_zone_txt)
+            self.assertIsNone(res["shot_zone"], f"Expected None zone for: {no_zone_txt}")
+
+        r_fine = commentary_parser.parse("swept fine for four")
+        self.assertEqual(r_fine["shot_zone"], "Fine Leg")
+        self.assertEqual(r_fine["shot_type"], "Sweep")
+
+        verbs = [
+            ("reverse-swept cleanly over backward point", "Reverse Sweep"),
+            ("yorker on middle, dug out cleanly", "Dug Out"),
+            ("good length outside off, pushed to cover", "Push"),
+            ("on the pads, nudged to square leg", "Nudge / Tuck"),
+            ("full on middle, clipped past midwicket", "Flick / Clip"),
+            ("tossed up outside off, paddled to fine leg", "Scoop / Paddle"),
+        ]
+        for txt, expected_shot in verbs:
+            self.assertEqual(commentary_parser.parse(txt)["shot_type"], expected_shot)
+
     def test_03_pitch_homography_metric_recovery(self):
         """Verifies planar homography maps perspective pitch pixels back within <5cm of metric ground truth."""
         # Known ground-truth projective transform from pitch meters -> image pixels
