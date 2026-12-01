@@ -525,6 +525,133 @@ async def discover_live_matches(force_refresh: bool = False):
     """
     return await live_scanner.discover_live_matches_async(force_refresh=force_refresh)
 
+@app.get("/api/live/public-rss")
+async def discover_public_rss_scores():
+    """
+    Zero-key live score discovery via public ESPNcricinfo RSS (static.cricinfo.com/rss/livescores.xml).
+    Honest scope: returns real-world live match scores and teams only (no ball-by-ball commentary).
+    """
+    matches = await adapter_registry.discover_public_rss_matches()
+    return {
+        "status": "RSS_SCORE_ONLY" if matches else "EMPTY",
+        "message": (
+            "Public ESPNcricinfo RSS live scores active (match scores only; "
+            "ball-by-ball commentary requires CRICAPI_KEY, SPORTMONKS_TOKEN, RAPIDAPI_KEY, or ENTITY_SPORTS_TOKEN)."
+        ),
+        "active_count": len(matches),
+        "matches": [
+            {
+                "match_id": m.match_id,
+                "provider": m.provider,
+                "provider_match_id": m.provider_match_id,
+                "format": m.format,
+                "team1": m.team1,
+                "team2": m.team2,
+                "venue": m.venue,
+                "series": m.series_name or m.competition,
+                "status": m.match_status,
+                "badge": "RSS_SCORE_ONLY",
+                "is_simulated": False,
+                "date": m.date,
+            }
+            for m in matches
+        ],
+    }
+
+class CommentaryIngestRequest(BaseModel):
+    text: str
+    batter: Optional[str] = None
+    bowler: Optional[str] = None
+    target: int = 0
+    format: str = "T20"
+
+@app.post("/api/live/ingest-commentary")
+async def ingest_live_commentary_stream(req: CommentaryIngestRequest):
+    """
+    Parses one or more live ball-by-ball commentary lines (e.g. '14.3 Bumrah to Kohli, FOUR! ...'),
+    extracts outcomes and FROM_COMMENTARY fields, and triggers live LightGBM + Monte Carlo updates.
+    """
+    import re as _re
+
+    if live_feed.adapter_type != "MANUAL":
+        await live_feed.switch_adapter("MANUAL", match_id=getattr(live_feed.manual_scorer, "match_id", "LIVE_COMMENTARY"))
+    if req.target and req.target > 0:
+        live_feed.manual_scorer.state_mgr.target = req.target
+        live_feed.manual_scorer.target = req.target
+
+    raw_lines = [ln.strip() for ln in req.text.splitlines() if ln.strip()]
+    if not raw_lines:
+        raise HTTPException(status_code=400, detail="Provide at least one non-empty commentary line.")
+
+    packets = []
+    for line in raw_lines:
+        intel = commentary_parser.parse(line)
+        upper = line.upper()
+
+        # Extract 'Bowler to Batter' if present
+        m_pair = _re.search(r"(?:^|\d+\.\d+\s+)([A-Za-z][A-Za-z .'-]{1,40}?)\s+to\s+([A-Za-z][A-Za-z .'-]{1,40}?)(?:,|:|$)", line)
+        bowler_name = (m_pair.group(1).strip() if m_pair else None) or req.bowler or live_feed.manual_scorer.state_mgr.current_bowler or "Bowler"
+        batter_name = (m_pair.group(2).strip() if m_pair else None) or req.batter or live_feed.manual_scorer.state_mgr.striker or "Striker"
+
+        runs_batter = 0
+        extra_runs = 0
+        extra_type = None
+        is_wicket = False
+        wicket_kind = intel.get("dismissal_kind") or ""
+
+        if "WIDE" in upper:
+            extra_runs = 1
+            extra_type = "wide"
+        elif "NO BALL" in upper or "NO-BALL" in upper:
+            extra_runs = 1
+            extra_type = "noball"
+        elif any(w in upper for w in ["OUT!", "WICKET", "BOWLED!", "CAUGHT!", "LBW!", "RUN OUT", "STUMPED"]):
+            is_wicket = True
+            wicket_kind = wicket_kind or "caught"
+        elif "SIX" in upper or " 6 " in f" {upper} ":
+            runs_batter = 6
+        elif "FOUR" in upper or " 4 " in f" {upper} ":
+            runs_batter = 4
+        else:
+            m_runs = _re.search(r"\b([1-3])\s+RUNS?\b", upper)
+            if m_runs:
+                runs_batter = int(m_runs.group(1))
+            elif "SINGLE" in upper:
+                runs_batter = 1
+            elif "LEG BYE" in upper:
+                extra_runs = 1
+                extra_type = "legbye"
+            elif "BYE" in upper and "GOODBYE" not in upper:
+                extra_runs = 1
+                extra_type = "bye"
+
+        deliv = live_feed.manual_scorer.submit_ball(
+            batter=batter_name,
+            bowler=bowler_name,
+            runs_batter=runs_batter,
+            extra_runs=extra_runs,
+            extra_type=extra_type,
+            is_wicket=is_wicket,
+            wicket_kind=wicket_kind,
+            dismissed_player=batter_name if is_wicket else "",
+        )
+        deliv.commentary = line
+        deliv.shot_type = intel.get("shot_type")
+        deliv.shot_zone = intel.get("shot_zone")
+        deliv.pitch_length = intel.get("pitch_length")
+        deliv.pitch_line = intel.get("pitch_line")
+        if intel.get("fielder_involved"):
+            deliv.fielders_involved = [intel["fielder_involved"]]
+        packet = await live_feed.process_delivery(deliv)
+        packets.append(packet)
+
+    return {
+        "success": True,
+        "provenance_badge": "FROM_COMMENTARY",
+        "lines_processed": len(packets),
+        "latest_packet": packets[-1],
+    }
+
 @app.get("/api/live/status")
 async def get_live_status():
     """Returns current feed source, freshness age, staleness warning, and provider telemetry."""
@@ -575,12 +702,16 @@ async def connect_live_match(req: ConnectLiveMatchRequest):
             provider = "CRICBUZZ"
         elif req.match_id.startswith("sm_"):
             provider = "SPORTMONKS"
+        elif req.match_id.startswith("ent_"):
+            provider = "ENTITY_SPORTS"
+        elif req.match_id.startswith("rss_"):
+            provider = "PUBLIC_RSS"
         elif req.match_id.startswith("DEMO_") or req.match_id.startswith("LIVE_"):
             provider = "SIMULATED"
         else:
             provider = "REPLAY"
 
-    if provider in ["CRICDATA", "CRICBUZZ", "SPORTMONKS"]:
+    if provider in ["CRICDATA", "CRICBUZZ", "SPORTMONKS", "ENTITY_SPORTS", "PUBLIC_RSS"]:
         try:
             res = await live_feed.connect_live_match(provider_id=provider, match_id=req.match_id)
             return res

@@ -80,11 +80,13 @@ class TestFeedAdapters(unittest.TestCase):
         """Tests AdapterRegistry health report and provider fallback."""
         from pitchiq.engine.adapters import adapter_registry, CricketDataOrgAdapter
         status = adapter_registry.get_status_report()
-        self.assertEqual(len(status), 5)
+        self.assertGreaterEqual(len(status), 7)
         provider_ids = [s["provider_id"] for s in status]
         self.assertIn("CRICDATA", provider_ids)
         self.assertIn("SPORTMONKS", provider_ids)
         self.assertIn("CRICBUZZ", provider_ids)
+        self.assertIn("ENTITY_SPORTS", provider_ids)
+        self.assertIn("PUBLIC_RSS", provider_ids)
         self.assertIn("MANUAL", provider_ids)
         self.assertIn("REPLAY", provider_ids)
 

@@ -20,6 +20,8 @@ from pitchiq.engine.adapters import (
     CricketDataOrgAdapter,
     SportmonksAdapter,
     RapidApiCricbuzzAdapter,
+    EntitySportsAdapter,
+    CricinfoRssAdapter,
     HttpPollAdapter,
     ReplayAdapter,
     ManualScorerAdapter,
@@ -290,6 +292,7 @@ class TestRealApiIntegration(unittest.TestCase):
                 return self.cricdata_bbb_json
             return None
 
+        orig_cricdata = adapter_registry.get_adapter("CRICDATA")
         mock_adapter = CricketDataOrgAdapter(api_key="TEST_8STEP_KEY", mock_client=mock_client)
         adapter_registry.register_adapter("CRICDATA", mock_adapter)
 
@@ -306,7 +309,11 @@ class TestRealApiIntegration(unittest.TestCase):
             mgr.stop()
             return res
 
-        result = asyncio.run(run_connect())
+        try:
+            result = asyncio.run(run_connect())
+        finally:
+            if orig_cricdata is not None:
+                adapter_registry.register_adapter("CRICDATA", orig_cricdata)
 
         # Step 1 & 2: Provider selection and connection
         self.assertTrue(result["success"])
@@ -530,6 +537,59 @@ class TestRealApiIntegration(unittest.TestCase):
             self.assertGreater(stale_resp["last_update_age_s"], 60.0)
         finally:
             live_feed.last_event_timestamp = orig_ts
+
+    def test_13_cricinfo_rss_entity_sports_and_commentary_ingest(self):
+        """Verifies zero-key CricinfoRssAdapter, EntitySportsAdapter, and /api/live/ingest-commentary."""
+        sample_xml = """<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0"><channel><title>Cricinfo Live Scores</title>
+<item>
+  <title>New Zealand 307/5 &amp; 356/10 v India 246/10 &amp; 150/1 *</title>
+  <link>http://www.cricinfo.com/ci/engine/match/1539443.html?CMP=OTC-RSS</link>
+  <guid>http://www.cricinfo.com/ci/engine/match/1539443.html</guid>
+</item>
+</channel></rss>"""
+        rss = CricinfoRssAdapter(mock_xml=sample_xml)
+        asyncio.run(rss.connect())
+        rss_matches = asyncio.run(rss.discover_live_matches())
+        self.assertEqual(len(rss_matches), 1)
+        self.assertEqual(rss_matches[0].match_id, "rss_1539443")
+        self.assertEqual(rss_matches[0].team1, "New Zealand")
+        self.assertEqual(rss_matches[0].team2, "India")
+        sc = asyncio.run(rss.fetch_scorecard("rss_1539443"))
+        self.assertEqual(sc["totals"]["R"], 150)
+        self.assertEqual(sc["totals"]["W"], 1)
+
+        def ent_mock(endpoint: str, params=None):
+            if endpoint == "matches":
+                return {"status": "ok", "response": {"items": [{"match_id": 7711, "format_str": "T20", "competition": {"title": "IPL"}, "venue": {"name": "Wankhede"}, "teama": {"name": "MI"}, "teamb": {"name": "CSK"}}]}}
+            if "commentary" in endpoint:
+                return {"status": "ok", "response": {"commentaries": [{"event": "ball", "innings": 1, "over": 4, "ball": 2, "run": 4, "batsman_name": "V Kohli", "bowler_name": "JJ Bumrah", "commentary": "Bumrah to Kohli, FOUR! Slashed wide past backward point"}]}}
+            return None
+
+        ent = EntitySportsAdapter(api_token="ENT_TEST", mock_client=ent_mock)
+        asyncio.run(ent.connect())
+        ent_matches = asyncio.run(ent.discover_live_matches())
+        self.assertEqual(ent_matches[0].match_id, "ent_7711")
+        ent_balls = asyncio.run(ent.fetch_ball_by_ball("ent_7711"))
+        self.assertEqual(len(ent_balls), 1)
+        self.assertEqual(ent_balls[0].runs_batter, 4)
+        self.assertEqual(ent_balls[0].shot_zone, "Backward Point")
+
+        from fastapi.testclient import TestClient
+        from pitchiq.api.server import app
+        client = TestClient(app)
+        res = client.post("/api/live/ingest-commentary", json={
+            "text": "14.3 Bumrah to Kohli, FOUR! Driven firmly through extra cover",
+            "target": 185,
+        })
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertEqual(body["provenance_badge"], "FROM_COMMENTARY")
+        self.assertEqual(body["lines_processed"], 1)
+        pkt = body["latest_packet"]
+        self.assertEqual(pkt["delivery"]["runs_batter"], 4)
+        self.assertEqual(pkt["commentary_intel"]["shot_zone"], "Extra Cover")
+        self.assertIn("win_probability", pkt["simulation"])
 
 
 if __name__ == "__main__":

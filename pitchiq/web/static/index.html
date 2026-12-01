@@ -993,6 +993,9 @@
                 <button onclick="loadLiveDiscoveryMatches(true)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
                   <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Discover Live API Matches
                 </button>
+                <button onclick="loadPublicRssMatches()" class="px-3.5 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="rss" class="w-3.5 h-3.5"></i> Public Live RSS (Free Scores)
+                </button>
                 <button onclick="loadRadarDemoFixtures()" class="px-3.5 py-2 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/30 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
                   <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Simulated Demo Fixtures
                 </button>
@@ -1172,6 +1175,21 @@
                   NO BALL
                 </button>
               </div>
+            </div>
+
+            <!-- Live Commentary Stream Parser Box -->
+            <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-300">Live Commentary Stream Input (FROM_COMMENTARY)</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-bold">Auto-Parses Shots, Zones &amp; Outcomes</span>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <textarea id="commentary-ingest-input" rows="2" placeholder="Paste live commentary line(s), e.g. 14.3 Bumrah to Kohli, FOUR! Slashed wide past backward point" class="flex-1 bg-surface-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500 font-mono"></textarea>
+                <button onclick="submitLiveCommentaryLines()" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition shrink-0">
+                  Ingest &amp; Analyze
+                </button>
+              </div>
+              <div id="commentary-ingest-status" class="text-[11px] text-slate-400"></div>
             </div>
           </div>
         </section>
@@ -2757,8 +2775,11 @@
         if (data.status === 'UNCONFIGURED') {
           if (sourceBadge) sourceBadge.textContent = 'LIVE API: UNCONFIGURED';
           _setRadarBanner(
-            `<span><strong>Live Providers Unconfigured:</strong> ${data.message || 'Set CRICAPI_KEY or RAPIDAPI_KEY in .env.'}</span>` +
-            `<button onclick="loadRadarDemoFixtures()" class="px-3 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-400/40 font-semibold">Load Simulated Demo</button>`,
+            `<span><strong>Live Providers Unconfigured:</strong> ${data.message || 'Set CRICAPI_KEY, SPORTMONKS_TOKEN, RAPIDAPI_KEY, or ENTITY_SPORTS_TOKEN in .env.'}</span>` +
+            `<div class="flex items-center gap-2">` +
+            `<button onclick="loadPublicRssMatches()" class="px-3 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600/50 text-amber-200 border border-amber-400/40 font-semibold">Load Public Live RSS</button>` +
+            `<button onclick="loadRadarDemoFixtures()" class="px-3 py-1 rounded-lg bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-400/40 font-semibold">Load Simulated Demo</button>` +
+            `</div>`,
             'amber'
           );
         } else if (data.status === 'NO_LIVE_MATCHES') {
@@ -2772,6 +2793,53 @@
         renderRadarMatches();
       } catch (e) {
         console.error('Error fetching live discovered matches:', e);
+      }
+    }
+
+    async function loadPublicRssMatches() {
+      const sourceBadge = document.getElementById('radar-source-badge');
+      try {
+        const res = await fetch('/api/live/public-rss');
+        const data = await res.json();
+        liveRadarMatches = data.matches || [];
+        if (sourceBadge) sourceBadge.textContent = `RSS SCORE ONLY: ${liveRadarMatches.length} LIVE`;
+        _setRadarBanner(
+          `<span><strong>PUBLIC_RSS (RSS_SCORE_ONLY):</strong> ${data.message}</span>`,
+          'amber'
+        );
+        renderRadarMatches();
+      } catch (e) {
+        console.error('Error fetching public RSS scores:', e);
+      }
+    }
+
+    async function submitLiveCommentaryLines() {
+      const input = document.getElementById('commentary-ingest-input');
+      const statusEl = document.getElementById('commentary-ingest-status');
+      const text = (input && input.value || '').trim();
+      if (!text) return;
+      try {
+        const res = await fetch('/api/live/ingest-commentary', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          if (statusEl) {
+            const p = data.latest_packet || {};
+            const ci = p.commentary_intel || {};
+            const wpPct = p.simulation && p.simulation.win_probability !== undefined
+              ? (p.simulation.win_probability * 100).toFixed(1)
+              : '--';
+            statusEl.textContent = `Ingested ${data.lines_processed} line(s) [FROM_COMMENTARY] -> Win Prob: ${wpPct}% | Zone: ${ci.shot_zone || 'None'} | Shot: ${ci.shot_type || 'None'}`;
+          }
+          input.value = '';
+        } else if (statusEl) {
+          statusEl.textContent = `Error: ${data.detail || 'Failed to ingest commentary'}`;
+        }
+      } catch (e) {
+        if (statusEl) statusEl.textContent = `Request failed: ${e}`;
       }
     }
 

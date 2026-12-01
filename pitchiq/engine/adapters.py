@@ -16,6 +16,8 @@ import asyncio
 import time
 import json
 import os
+import re
+import xml.etree.ElementTree as ET
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -942,6 +944,9 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
             bowler_info = item.get("bowlerStriker") or {}
             bowler_name = bowler_info.get("bowlName", "Bowler") if isinstance(bowler_info, dict) else str(bowler_info)
 
+            from pitchiq.engine.commentary_parser import commentary_parser
+            intel = commentary_parser.parse(comm_text)
+
             delivery = CanonicalDelivery(
                 match_id=norm_id,
                 provider="CRICBUZZ",
@@ -961,8 +966,14 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
                 total_runs=runs_batter + extra_runs,
                 extra_type=extra_type,
                 is_wicket=is_wicket,
-                wicket_kind=wicket_kind,
+                wicket_kind=wicket_kind or (intel.get("dismissal_kind") or ""),
                 dismissed_player=striker_name if is_wicket else "",
+                fielders_involved=[intel["fielder_involved"]] if intel.get("fielder_involved") else [],
+                shot_type=intel.get("shot_type"),
+                shot_zone=intel.get("shot_zone"),
+                pitch_line=intel.get("pitch_line"),
+                pitch_length=intel.get("pitch_length"),
+                commentary=comm_text or None,
                 speed_kmh=None, # Cricbuzz commentary does not include radar speed; label null honestly
                 timestamp=time.time()
             )
@@ -1004,6 +1015,364 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
             except Exception as e:
                 self.last_error = f"Stream polling exception: {e}"
             await asyncio.sleep(4.0)
+
+    async def close(self):
+        self._running = False
+        self.is_connected = False
+
+
+class EntitySportsAdapter(BaseProviderAdapter):
+    """
+    Entity Sports Cricket REST API V2 adapter (supports free developer trial tokens).
+    Discovers live matches and ingests ball-by-ball commentary parsed via commentary_parser.
+    """
+
+    def __init__(self, api_token: Optional[str] = None, mock_client: Optional[Any] = None):
+        super().__init__(provider_id="ENTITY_SPORTS", name="Entity Sports Cricket API", is_simulated=False, badge="LIVE")
+        self.api_token = api_token or os.getenv("ENTITY_SPORTS_TOKEN", "")
+        self.base_url = "https://rest.entitysport.com/v2"
+        self.mock_client = mock_client
+        self._running = False
+        self.active_match_id: Optional[str] = None
+
+    async def connect(self) -> bool:
+        if not self.api_token and not self.mock_client:
+            self.last_error = "ENTITY_SPORTS_TOKEN environment variable not configured"
+            self.is_connected = False
+            return False
+        self.is_connected = True
+        self._running = True
+        return True
+
+    def _http_get(self, endpoint: str, params: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
+        if self.mock_client:
+            return self.mock_client(endpoint, params)
+        if not self.api_token:
+            return None
+        p = params.copy() if params else {}
+        p["token"] = self.api_token
+        query = urllib.parse.urlencode(p)
+        url = f"{self.base_url}/{endpoint}?{query}"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "PitchIQ-CricketPlatform/2.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read().decode())
+                if data.get("status") == "ok":
+                    self.last_sync_time = time.time()
+                    return data
+                self.last_error = str(data.get("response", "Entity Sports non-ok status"))
+                return None
+        except Exception as e:
+            self.last_error = str(e)
+            return None
+
+    async def discover_live_matches(self) -> List[CanonicalMatch]:
+        if not self.is_connected and not self.mock_client and not self.api_token:
+            return []
+        loop = asyncio.get_event_loop()
+        data = await loop.run_in_executor(None, self._http_get, "matches", {"status": "3", "per_page": "30"})
+        items = ((data or {}).get("response") or {}).get("items", []) if isinstance((data or {}).get("response"), dict) else []
+        matches: List[CanonicalMatch] = []
+        for m in items:
+            try:
+                mid = str(m.get("match_id"))
+                raw_fmt = str(m.get("format_str", "T20")).upper()
+                fmt = "ODI" if "ODI" in raw_fmt else ("TEST" if "TEST" in raw_fmt else "T20")
+                matches.append(CanonicalMatch(
+                    match_id=f"ent_{mid}",
+                    provider="ENTITY_SPORTS",
+                    provider_match_id=mid,
+                    format=fmt,
+                    competition=str((m.get("competition") or {}).get("title") or "Entity Sports Match"),
+                    venue=str((m.get("venue") or {}).get("name") or "International Stadium"),
+                    team1=str((m.get("teama") or {}).get("name") or "Team 1"),
+                    team2=str((m.get("teamb") or {}).get("name") or "Team 2"),
+                    date=str(m.get("date_start", ""))[:10] or time.strftime("%Y-%m-%d"),
+                    match_status="LIVE",
+                ))
+            except Exception:
+                continue
+        return matches
+
+    async def fetch_match_details(self, match_id: str) -> Optional[CanonicalMatch]:
+        raw_id = match_id.replace("ent_", "")
+        loop = asyncio.get_event_loop()
+        data = await loop.run_in_executor(None, self._http_get, f"matches/{raw_id}/info", None)
+        m = (data or {}).get("response") if isinstance(data, dict) else None
+        if not isinstance(m, dict):
+            return None
+        raw_fmt = str(m.get("format_str", "T20")).upper()
+        fmt = "ODI" if "ODI" in raw_fmt else ("TEST" if "TEST" in raw_fmt else "T20")
+        return CanonicalMatch(
+            match_id=f"ent_{raw_id}",
+            provider="ENTITY_SPORTS",
+            provider_match_id=raw_id,
+            format=fmt,
+            competition=str((m.get("competition") or {}).get("title") or "Entity Sports Match"),
+            venue=str((m.get("venue") or {}).get("name") or "International Stadium"),
+            team1=str((m.get("teama") or {}).get("name") or "Team 1"),
+            team2=str((m.get("teamb") or {}).get("name") or "Team 2"),
+            date=str(m.get("date_start", ""))[:10] or time.strftime("%Y-%m-%d"),
+            match_status="LIVE",
+        )
+
+    async def fetch_scorecard(self, match_id: str) -> Optional[Dict[str, Any]]:
+        raw_id = match_id.replace("ent_", "")
+        loop = asyncio.get_event_loop()
+        data = await loop.run_in_executor(None, self._http_get, f"matches/{raw_id}/live", None)
+        return (data or {}).get("response") if isinstance(data, dict) else None
+
+    async def fetch_ball_by_ball(self, match_id: str, since_seq: int = 0) -> List[CanonicalDelivery]:
+        norm_id = match_id if match_id.startswith("ent_") else f"ent_{match_id}"
+        raw_id = match_id.replace("ent_", "")
+        loop = asyncio.get_event_loop()
+        t0 = time.perf_counter()
+        data = await loop.run_in_executor(None, self._http_get, f"matches/{raw_id}/innings/1/commentary", None)
+        delay_ms = (time.perf_counter() - t0) * 1000.0
+        resp = (data or {}).get("response") or {}
+        comms = [c for c in (resp.get("commentaries") or []) if c.get("event") == "ball" or c.get("ball") is not None]
+        if not comms:
+            return []
+
+        from pitchiq.engine.commentary_parser import commentary_parser
+        all_deliveries: List[CanonicalDelivery] = []
+        new_deliveries: List[CanonicalDelivery] = []
+        for idx, item in enumerate(comms):
+            ball_seq = idx + 1
+            comm_text = str(item.get("commentary") or "")
+            intel = commentary_parser.parse(comm_text)
+            runs_val = int(item.get("run", 0) or 0)
+            extra_type = ""
+            runs_extras = 0
+            runs_batter = runs_val
+            if item.get("wideball"):
+                extra_type = "wide"
+                runs_extras = max(1, runs_val)
+                runs_batter = 0
+            elif item.get("noball"):
+                extra_type = "noball"
+                runs_extras = 1
+                runs_batter = max(0, runs_val - 1)
+            is_wicket = bool(item.get("wicket_batsman_id") or item.get("how_out"))
+            batter_name = str(item.get("batsman_name") or "Striker")
+            bowler_name = str(item.get("bowler_name") or "Bowler")
+
+            delivery = CanonicalDelivery(
+                match_id=norm_id,
+                provider="ENTITY_SPORTS",
+                format="T20",
+                innings=int(item.get("innings", 1) or 1),
+                over=int(item.get("over", 0) or 0),
+                ball=max(1, int(item.get("ball", 1) or 1)),
+                ball_seq=ball_seq,
+                is_legal=extra_type not in ("wide", "noball"),
+                batter=batter_name,
+                bowler=bowler_name,
+                non_striker="Non-Striker",
+                runs_batter=runs_batter,
+                runs_extras=runs_extras,
+                total_runs=runs_batter + runs_extras,
+                extra_type=extra_type,
+                is_wicket=is_wicket,
+                wicket_kind=str(item.get("how_out") or (intel.get("dismissal_kind") or "")),
+                dismissed_player=batter_name if is_wicket else "",
+                fielders_involved=[intel["fielder_involved"]] if intel.get("fielder_involved") else [],
+                shot_type=intel.get("shot_type"),
+                shot_zone=intel.get("shot_zone"),
+                pitch_line=intel.get("pitch_line"),
+                pitch_length=intel.get("pitch_length"),
+                commentary=comm_text or None,
+                speed_kmh=None,
+                timestamp=time.time(),
+            )
+            all_deliveries.append(delivery)
+            if ball_seq > since_seq:
+                new_deliveries.append(delivery)
+
+        return self._finalize_ball_fetch(norm_id, all_deliveries, new_deliveries, data, delay_ms)
+
+    async def stream(self, match_id: Optional[str] = None) -> AsyncGenerator[CanonicalDelivery, None]:
+        target_id = match_id or self.active_match_id
+        if not target_id:
+            matches = await self.discover_live_matches()
+            if not matches:
+                return
+            target_id = matches[0].match_id
+            self.active_match_id = target_id
+        seen_ids: Set[str] = set()
+        last_seq = 0
+        while self.is_connected and self._running:
+            try:
+                for d in await self.fetch_ball_by_ball(target_id, since_seq=last_seq):
+                    if d.event_id not in seen_ids:
+                        seen_ids.add(d.event_id)
+                        last_seq = max(last_seq, d.ball_seq)
+                        yield d
+            except Exception as e:
+                self.last_error = f"Entity Sports stream exception: {e}"
+            await asyncio.sleep(4.0)
+
+    async def close(self):
+        self._running = False
+        self.is_connected = False
+
+
+class CricinfoRssAdapter(BaseProviderAdapter):
+    """
+    Zero-key public ESPNcricinfo RSS live scores feed (static.cricinfo.com/rss/livescores.xml).
+    Provides live match titles and aggregate score updates cleanly without scraping anti-bot pages.
+    Honest scope: RSS_SCORE_ONLY (match totals only; does NOT contain ball-by-ball commentary).
+    """
+
+    def __init__(self, feed_url: str = "https://static.cricinfo.com/rss/livescores.xml", poll_interval: float = 20.0, mock_xml: Optional[str] = None):
+        super().__init__(provider_id="PUBLIC_RSS", name="ESPNcricinfo Public Live RSS", is_simulated=False, badge="RSS_SCORE_ONLY")
+        self.feed_url = feed_url
+        self.poll_interval = max(5.0, float(poll_interval))
+        self.mock_xml = mock_xml
+        self._running = False
+        self.active_match_id: Optional[str] = None
+        self._cached_items: Dict[str, Dict[str, Any]] = {}
+
+    async def connect(self) -> bool:
+        self.is_connected = True
+        self._running = True
+        return True
+
+    def _fetch_xml(self) -> Optional[str]:
+        if self.mock_xml is not None:
+            return self.mock_xml() if callable(self.mock_xml) else self.mock_xml
+        try:
+            req = urllib.request.Request(self.feed_url, headers={"User-Agent": "PitchIQ-CricketPlatform/2.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                self.last_sync_time = time.time()
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception as e:
+            self.last_error = str(e)
+            return None
+
+    @staticmethod
+    def _parse_team_and_score(side_text: str) -> Dict[str, Any]:
+        is_batting = "*" in side_text
+        cleaned = side_text.replace("*", "").strip()
+        m = re.match(r"^(.*?)\s+(\d+(?:/\d+)?(?:\s*&\s*\d+(?:/\d+)?)*)$", cleaned)
+        if not m:
+            return {"team": cleaned or "Unknown Team", "runs": 0, "wickets": 0, "is_batting": is_batting, "score_str": ""}
+        team_name = m.group(1).strip()
+        score_str = m.group(2).strip()
+        last_score = score_str.split("&")[-1].strip()
+        if "/" in last_score:
+            r_s, w_s = last_score.split("/", 1)
+            runs = int(r_s)
+            wkts = min(10, int(w_s))
+        else:
+            runs = int(last_score)
+            wkts = 0
+        return {"team": team_name, "runs": runs, "wickets": wkts, "is_batting": is_batting, "score_str": score_str}
+
+    def _parse_rss(self, xml_str: str) -> List[Dict[str, Any]]:
+        if not xml_str:
+            return []
+        root = ET.fromstring(xml_str)
+        items: List[Dict[str, Any]] = []
+        for idx, el in enumerate(root.findall("./channel/item")):
+            title = (el.findtext("title") or "").strip()
+            link = (el.findtext("link") or "").strip()
+            guid = (el.findtext("guid") or link).strip()
+            m_id = re.search(r"/match/(\d+)", guid or link)
+            raw_id = m_id.group(1) if m_id else f"item_{idx}"
+            parts = re.split(r"\s+v\s+", title, maxsplit=1)
+            left = self._parse_team_and_score(parts[0]) if parts else {"team": title, "runs": 0, "wickets": 0, "is_batting": False, "score_str": ""}
+            right = self._parse_team_and_score(parts[1]) if len(parts) > 1 else {"team": "Opponent", "runs": 0, "wickets": 0, "is_batting": False, "score_str": ""}
+            active = left if left["is_batting"] else (right if right["is_batting"] else left)
+            fmt = "TEST" if "&" in title else "T20"
+            items.append({
+                "match_id": f"rss_{raw_id}",
+                "provider_match_id": raw_id,
+                "title": title,
+                "link": link,
+                "format": fmt,
+                "team1": left["team"],
+                "team2": right["team"],
+                "batting_team": active["team"],
+                "runs": active["runs"],
+                "wickets": active["wickets"],
+                "score_str": title,
+            })
+        return items
+
+    async def discover_live_matches(self) -> List[CanonicalMatch]:
+        loop = asyncio.get_event_loop()
+        xml_str = await loop.run_in_executor(None, self._fetch_xml)
+        parsed = self._parse_rss(xml_str or "")
+        matches: List[CanonicalMatch] = []
+        for item in parsed:
+            self._cached_items[item["match_id"]] = item
+            matches.append(CanonicalMatch(
+                match_id=item["match_id"],
+                provider="PUBLIC_RSS",
+                provider_match_id=item["provider_match_id"],
+                format=item["format"],
+                competition=f"Public Live Score RSS ({item['title']})",
+                series_name=item["title"],
+                venue="Public RSS (Venue Not Provided)",
+                team1=item["team1"],
+                team2=item["team2"],
+                date=time.strftime("%Y-%m-%d"),
+                match_status="LIVE" if "*" in item["title"] else "SCHEDULED",
+            ))
+        return matches
+
+    async def fetch_match_details(self, match_id: str) -> Optional[CanonicalMatch]:
+        matches = await self.discover_live_matches()
+        for m in matches:
+            if m.match_id == match_id or m.provider_match_id == match_id.replace("rss_", ""):
+                return m
+        return None
+
+    async def fetch_scorecard(self, match_id: str) -> Optional[Dict[str, Any]]:
+        if match_id not in self._cached_items:
+            await self.discover_live_matches()
+        item = self._cached_items.get(match_id)
+        if not item:
+            return None
+        return {
+            "source": "PUBLIC_RSS",
+            "title": item["title"],
+            "totals": {"R": item["runs"], "W": item["wickets"], "O": 0.0},
+            "note": "Public RSS provides match scores only (no ball-by-ball commentary or individual batter names).",
+        }
+
+    async def stream(self, match_id: Optional[str] = None) -> AsyncGenerator[CanonicalDelivery, None]:
+        target_id = match_id or self.active_match_id
+        last_title: Optional[str] = None
+        seq = 0
+        while self.is_connected and self._running:
+            await self.discover_live_matches()
+            item = self._cached_items.get(target_id) if target_id else None
+            if item and item["title"] != last_title:
+                last_title = item["title"]
+                seq += 1
+                yield CanonicalDelivery(
+                    match_id=item["match_id"],
+                    provider="PUBLIC_RSS",
+                    format=item["format"],
+                    innings=1,
+                    over=0,
+                    ball=1,
+                    ball_seq=seq,
+                    is_legal=False,
+                    batter=f"{item['batting_team']} (RSS Summary)",
+                    bowler="Opposition (RSS Summary)",
+                    runs_batter=0,
+                    runs_extras=0,
+                    total_runs=0,
+                    current_score=item["runs"],
+                    wickets=item["wickets"],
+                    commentary=f"[RSS_SCORE_ONLY] {item['title']}",
+                    speed_kmh=None,
+                    timestamp=time.time(),
+                )
+            await asyncio.sleep(self.poll_interval)
 
     async def close(self):
         self._running = False
@@ -1353,6 +1722,8 @@ class AdapterRegistry:
             "CRICDATA": CricketDataOrgAdapter(),
             "SPORTMONKS": SportmonksAdapter(),
             "CRICBUZZ": RapidApiCricbuzzAdapter(),
+            "ENTITY_SPORTS": EntitySportsAdapter(),
+            "PUBLIC_RSS": CricinfoRssAdapter(),
             "MANUAL": ManualScorerAdapter(),
             "REPLAY": ReplayAdapter()
         }
@@ -1381,21 +1752,21 @@ class AdapterRegistry:
         return report
 
     def has_configured_live_provider(self) -> bool:
-        """Returns True if at least one real-world live cricket provider has API credentials set."""
+        """Returns True if at least one credentialed live cricket provider has API keys configured."""
         for pid, ad in self.adapters.items():
-            if not ad.is_simulated:
+            if not ad.is_simulated and pid != "PUBLIC_RSS":
                 if getattr(ad, "api_key", None) or getattr(ad, "api_token", None) or getattr(ad, "mock_client", None):
                     return True
         return False
 
     async def discover_all_live_matches(self) -> List[CanonicalMatch]:
         """
-        Polls configured live providers and aggregates genuine active matches.
+        Polls configured credentialed live providers and aggregates genuine active matches.
         Never silently falls back to replay or simulated fixtures.
         """
         aggregated: List[CanonicalMatch] = []
         for pid, ad in self.adapters.items():
-            if not ad.is_simulated:
+            if not ad.is_simulated and pid != "PUBLIC_RSS":
                 try:
                     connected = await ad.connect()
                     if connected:
@@ -1405,6 +1776,14 @@ class AdapterRegistry:
                     ad.last_error = str(e)
 
         return aggregated
+
+    async def discover_public_rss_matches(self) -> List[CanonicalMatch]:
+        """Discovers live match score headlines from the zero-key public RSS feed."""
+        rss = self.adapters.get("PUBLIC_RSS")
+        if not rss:
+            return []
+        await rss.connect()
+        return await rss.discover_live_matches()
 
     async def get_replay_matches(self) -> List[CanonicalMatch]:
         """Discovers historical matches from DuckDB store for Replay mode."""

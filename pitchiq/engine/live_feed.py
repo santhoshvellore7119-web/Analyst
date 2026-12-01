@@ -286,7 +286,7 @@ class LiveFeedManager:
         self.adapter = adapter
         self.adapter_type = norm_provider
         self.operating_mode = OperatingMode.REAL_LIVE
-        self.provenance_badge = "LIVE"
+        self.provenance_badge = "RSS_SCORE_ONLY" if norm_provider == "PUBLIC_RSS" else "LIVE"
         self.current_match_id = match_id
         self.current_venue = match_info.venue
         self.current_format = match_info.format
