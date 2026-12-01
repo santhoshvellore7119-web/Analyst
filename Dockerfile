@@ -16,10 +16,11 @@ COPY requirements.txt pyproject.toml ./
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY pitchiq ./pitchiq
+COPY docs ./docs
 COPY reports ./reports
 COPY scripts ./scripts
 COPY tests ./tests
-COPY start_pitchiq.py README.md DATA_LICENSE.md LICENSE LIVE_TESTING.md .env.example ./
+COPY start_pitchiq.py README.md LICENSE CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md .env.example ./
 
 RUN pip install --no-deps -e . && useradd --create-home pitchiq && chown -R pitchiq:pitchiq /app
 USER pitchiq

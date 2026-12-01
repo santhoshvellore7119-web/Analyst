@@ -2,10 +2,14 @@
 Unit tests for Stage 6: Multi-Format Prediction Engine, Top-Scorer Models & Model Cards
 """
 
+import os
+import json
+import tempfile
 import unittest
+import numpy as np
 from fastapi.testclient import TestClient
 
-from pitchiq.engine.simulator import simulator
+from pitchiq.engine.simulator import PitchIQSimulator, simulator
 from pitchiq.api.server import app
 
 
@@ -84,6 +88,97 @@ class TestPredictionsEngine(unittest.TestCase):
         self.assertEqual(r_card.status_code, 200)
         self.assertEqual(r_card.json()["model_card_version"], "2.0.0")
         self.assertIn("metrics", r_card.json())
+
+    def test_04_per_format_model_loading_and_distinct_probabilities(self):
+        """Identical match states produce distinct probabilities for T20, ODI, and TEST; ui_enabled requires loaded model."""
+        for fmt in ("T20", "ODI", "TEST"):
+            self.assertIn(fmt, simulator.format_bundles, f"{fmt} booster should be loaded in simulator")
+            self.assertTrue(simulator.is_format_enabled(fmt))
+
+        base_state = {
+            "innings": 1,
+            "over": 4,
+            "ball": 3,
+            "current_score": 38,
+            "wickets": 1,
+            "balls_remaining": 93,
+            "crr": 8.44,
+            "target": 0,
+            "runs_needed": 0,
+            "rrr": 0.0,
+            "batter": "V Kohli",
+            "bowler": "JJ Bumrah",
+            "batter_hand": "RHB",
+            "bowler_type": "Right-arm Pace",
+            "venue": "Wankhede Stadium",
+        }
+        p_t20 = simulator.get_ball_outcome_probs({**base_state, "format": "T20"})
+        p_odi = simulator.get_ball_outcome_probs({**base_state, "format": "ODI"})
+        p_test = simulator.get_ball_outcome_probs({**base_state, "format": "TEST"})
+
+        for p in (p_t20, p_odi, p_test):
+            self.assertEqual(len(p), 9)
+            self.assertAlmostEqual(float(np.sum(p)), 1.0, places=3)
+
+        self.assertFalse(np.allclose(p_t20, p_odi, atol=1e-4), "T20 and ODI models must give distinct probabilities")
+        self.assertFalse(np.allclose(p_t20, p_test, atol=1e-4), "T20 and TEST models must give distinct probabilities")
+        self.assertFalse(np.allclose(p_odi, p_test, atol=1e-4), "ODI and TEST models must give distinct probabilities")
+
+        # API honors format routing cleanly
+        r_odi = self.client.post("/api/predict/ball", json={**base_state, "format": "ODI"})
+        r_test = self.client.post("/api/predict/ball", json={**base_state, "format": "TEST"})
+        self.assertEqual(r_odi.status_code, 200)
+        self.assertEqual(r_test.status_code, 200)
+        self.assertEqual(r_odi.json()["model_artifact"], "ball_outcome_model_odi.txt")
+        self.assertEqual(r_test.json()["model_artifact"], "ball_outcome_model_test.txt")
+
+        # Missing artifact disables ui_enabled honestly even if JSON claimed true
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as tf:
+            json.dump({"formats": {"ODI": {"ui_enabled": True, "artifact": "nonexistent_odi.txt", "status": "GATES_PASSED"}}}, tf)
+            tmp_reg = tf.name
+        try:
+            sim_probe = PitchIQSimulator.__new__(PitchIQSimulator)
+            PitchIQSimulator.__init__(sim_probe)
+            import pitchiq.engine.simulator as sim_mod
+            orig_reg = sim_mod.FORMAT_REGISTRY_JSON
+            sim_mod.FORMAT_REGISTRY_JSON = tmp_reg
+            try:
+                sim_probe.load_model()
+                self.assertFalse(sim_probe.is_format_enabled("ODI"))
+                self.assertFalse(sim_probe.format_registry["ODI"]["ui_enabled"])
+            finally:
+                sim_mod.FORMAT_REGISTRY_JSON = orig_reg
+        finally:
+            os.remove(tmp_reg)
+
+    def test_05_predict_ball_request_extra_forbid_and_derivations(self):
+        """PredictBallRequest rejects unknown fields with 422 and derives balls_remaining & crr when omitted."""
+        bad = self.client.post("/api/predict/ball", json={"over": 4, "ball": 3, "typo_field": 99})
+        self.assertEqual(bad.status_code, 422)
+
+        t20_res = self.client.post(
+            "/api/predict/ball",
+            json={"format": "T20", "innings": 1, "over": 4, "ball": 3, "current_score": 38, "wickets": 1},
+        )
+        self.assertEqual(t20_res.status_code, 200)
+        derived = t20_res.json()["derived_state"]
+        self.assertEqual(derived["balls_remaining"], 93)
+        self.assertAlmostEqual(derived["crr"], 8.44, places=2)
+
+        odi_res = self.client.post(
+            "/api/predict/ball",
+            json={"format": "ODI", "innings": 1, "over": 4, "ball": 3, "current_score": 38, "wickets": 1},
+        )
+        self.assertEqual(odi_res.status_code, 200)
+        self.assertEqual(odi_res.json()["derived_state"]["balls_remaining"], 273)
+
+        zero_res = self.client.post(
+            "/api/predict/ball",
+            json={"format": "T20", "innings": 1, "over": 0, "ball": 0, "current_score": 0},
+        )
+        self.assertEqual(zero_res.status_code, 200)
+        self.assertEqual(zero_res.json()["derived_state"]["balls_remaining"], 120)
+        self.assertEqual(zero_res.json()["derived_state"]["crr"], 0.0)
 
 
 if __name__ == "__main__":

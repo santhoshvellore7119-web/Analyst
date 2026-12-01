@@ -1,6 +1,17 @@
 # PitchIQ Live Feed Testing & Recording Guide
 
-PitchIQ never invents live match data. Without a configured API key, live discovery returns `UNCONFIGURED` rather than fabricating fixtures or scores.
+PitchIQ never invents live match data. Without a configured commercial API key, `GET /api/live/discover` returns `UNCONFIGURED` rather than fabricating fixtures or scores.
+
+## 0. Zero-Key Public Live Scores RSS (`PUBLIC_RSS`)
+
+If you do not have commercial API keys, PitchIQ supports reading public live score headlines via `GET /api/live/public-rss` (or the **Public Live RSS (Free Scores)** button in **Live Discovery Radar**):
+
+- **Source**: ESPNcricinfo Public Live Scores RSS (`https://static.cricinfo.com/rss/livescores.xml`)
+- **Update Rate**: Upstream feed advertises `<ttl>2</ttl>` (~2-minute refresh interval); PitchIQ polls at `poll_interval=20.0s` when connected
+- **Terms & Attribution**: Copyright `(c) Cricinfo`; strictly for personal/analytical display with attribution per Cricinfo RSS feed terms (no commercial redistribution)
+- **Scope**: **Scores only, not ball-by-ball** (`RSS_SCORE_ONLY`). It provides match titles and aggregate score strings—not individual delivery events, batter/bowler IDs, or commentary lines.
+
+For continuous ball-by-ball commentary, configure one of the API providers below (or stream commentary text lines to `POST /api/live/ingest-commentary`).
 
 ## 1. Configure Provider Credentials
 

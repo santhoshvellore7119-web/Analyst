@@ -31,71 +31,169 @@ class PitchIQSimulator:
         self.bowler_defaults = {"econ": 8.0, "dot_pct": 0.35, "boundary_pct": 0.16, "wkt_pct": 0.048}
         self.batter_priors = {}
         self.bowler_priors = {}
+        self.format_bundles: Dict[str, Dict[str, Any]] = {}
         self.format_registry = {
-            "IPL": {"ui_enabled": True, "status": "GATES_PASSED"},
-            "T20": {"ui_enabled": True, "status": "GATES_PASSED"},
-            "ODI": {"ui_enabled": False, "status": "UNVALIDATED"},
-            "TEST": {"ui_enabled": False, "status": "UNVALIDATED"},
+            "IPL": {"ui_enabled": False, "status": "UNLOADED"},
+            "T20": {"ui_enabled": False, "status": "UNLOADED"},
+            "ODI": {"ui_enabled": False, "status": "UNLOADED"},
+            "TEST": {"ui_enabled": False, "status": "UNLOADED"},
         }
         self.baseline_probs = np.array([0.30, 0.37, 0.06, 0.005, 0.11, 1e-6, 0.05, 0.05, 0.054])
         self.load_model()
 
+    def _load_bundle(self, model_path: str, meta_path: Optional[str]) -> Optional[Dict[str, Any]]:
+        """Loads a single format LightGBM booster and its paired metadata dict."""
+        if not model_path or not os.path.exists(model_path):
+            return None
+        booster = lgb.Booster(model_file=model_path)
+        meta: Dict[str, Any] = {}
+        if meta_path and os.path.exists(meta_path):
+            with open(meta_path, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+        return {
+            "artifact": os.path.basename(model_path),
+            "booster": booster,
+            "feature_cols": meta.get("feature_cols", self.feature_cols),
+            "encoders": meta.get("encoders", self.encoders),
+            "venue_par": meta.get("venue_par", {}),
+            "global_par": meta.get("global_par", 165.0),
+            "batter_defaults": meta.get("batter_defaults", self.batter_defaults),
+            "bowler_defaults": meta.get("bowler_defaults", self.bowler_defaults),
+            "baseline_probs": np.array(meta["baseline_probs"]) if meta.get("baseline_probs") else self.baseline_probs,
+        }
+
     def load_model(self):
-        if os.path.exists(MODEL_TXT):
-            try:
-                self.model = lgb.Booster(model_file=MODEL_TXT)
-                if os.path.exists(META_JSON):
-                    with open(META_JSON, "r", encoding="utf-8") as f:
-                        meta = json.load(f)
-                        self.feature_cols = meta.get("feature_cols", [])
-                        self.venue_par = meta.get("venue_par", {})
-                        self.global_par = meta.get("global_par", 165.0)
-                        if meta.get("encoders"):
-                            self.encoders = meta["encoders"]
-                        if meta.get("batter_defaults"):
-                            self.batter_defaults = meta["batter_defaults"]
-                        if meta.get("bowler_defaults"):
-                            self.bowler_defaults = meta["bowler_defaults"]
-                        bp = meta.get("baseline_probs")
-                        if bp:
-                            self.baseline_probs = np.array(bp)
-                if os.path.exists(PRIORS_JSON):
-                    with open(PRIORS_JSON, "r", encoding="utf-8") as f:
-                        priors = json.load(f)
-                        self.batter_priors = priors.get("batters", {})
-                        self.bowler_priors = priors.get("bowlers", {})
-                if os.path.exists(FORMAT_REGISTRY_JSON):
-                    with open(FORMAT_REGISTRY_JSON, "r", encoding="utf-8") as f:
-                        reg = json.load(f)
-                        if isinstance(reg.get("formats"), dict):
-                            self.format_registry = reg["formats"]
-            except Exception as e:
-                print(f"Warning loading LightGBM native model: {e}")
+        self.format_bundles = {}
+        try:
+            default_bundle = self._load_bundle(MODEL_TXT, META_JSON)
+            if default_bundle is not None:
+                self.model = default_bundle["booster"]
+                self.feature_cols = default_bundle["feature_cols"]
+                self.venue_par = default_bundle["venue_par"]
+                self.global_par = default_bundle["global_par"]
+                self.encoders = default_bundle["encoders"]
+                self.batter_defaults = default_bundle["batter_defaults"]
+                self.bowler_defaults = default_bundle["bowler_defaults"]
+                self.baseline_probs = default_bundle["baseline_probs"]
+                self.format_bundles["T20"] = default_bundle
+                self.format_bundles["IPL"] = default_bundle
+
+            if os.path.exists(PRIORS_JSON):
+                with open(PRIORS_JSON, "r", encoding="utf-8") as f:
+                    priors = json.load(f)
+                    self.batter_priors = priors.get("batters", {})
+                    self.bowler_priors = priors.get("bowlers", {})
+
+            if os.path.exists(FORMAT_REGISTRY_JSON):
+                with open(FORMAT_REGISTRY_JSON, "r", encoding="utf-8") as f:
+                    reg = json.load(f)
+                    formats = reg.get("formats") if isinstance(reg.get("formats"), dict) else {}
+                    updated_registry: Dict[str, Any] = {}
+                    for fmt_key, entry in formats.items():
+                        fmt = str(fmt_key).upper()
+                        rec = dict(entry) if isinstance(entry, dict) else {}
+                        artifact = rec.get("artifact")
+                        requested_enabled = bool(rec.get("ui_enabled", False))
+                        loaded_ok = False
+                        if requested_enabled and artifact:
+                            m_path = os.path.join(SAVED_DIR, artifact)
+                            meta_name = "model_meta.json" if fmt in ("IPL", "T20") else f"model_meta_{fmt.lower()}.json"
+                            meta_path = os.path.join(SAVED_DIR, meta_name)
+                            if fmt in self.format_bundles and artifact == "ball_outcome_model.txt":
+                                loaded_ok = True
+                            else:
+                                try:
+                                    b = self._load_bundle(m_path, meta_path)
+                                    if b is not None:
+                                        self.format_bundles[fmt] = b
+                                        loaded_ok = True
+                                except Exception as ex:
+                                    print(f"Warning loading {fmt} model ({artifact}): {ex}")
+                        # Only mark ui_enabled=True when the format's model is genuinely loaded & used
+                        rec["model_loaded"] = loaded_ok
+                        rec["ui_enabled"] = bool(requested_enabled and loaded_ok)
+                        if requested_enabled and not loaded_ok:
+                            rec["status"] = "ARTIFACT_MISSING"
+                        updated_registry[fmt] = rec
+                    if updated_registry:
+                        self.format_registry = updated_registry
+            else:
+                for k in ("IPL", "T20"):
+                    if k in self.format_bundles:
+                        self.format_registry[k] = {"ui_enabled": True, "artifact": "ball_outcome_model.txt", "status": "GATES_PASSED", "model_loaded": True}
+        except Exception as e:
+            print(f"Warning loading LightGBM native model: {e}")
 
     def is_format_enabled(self, fmt: str) -> bool:
-        entry = self.format_registry.get(str(fmt).upper(), {})
-        return bool(entry.get("ui_enabled", False))
+        norm = self._normalize_format(fmt)
+        entry = self.format_registry.get(norm, {})
+        return bool(entry.get("ui_enabled", False) and norm in self.format_bundles)
 
-    def _predict_batch_probs(self, states_mat: np.ndarray) -> np.ndarray:
+    @staticmethod
+    def _normalize_format(fmt: Optional[str]) -> str:
+        f = str(fmt or "T20").upper().strip()
+        if f in ("T20I", "IT20"):
+            return "T20"
+        return f
+
+    def _resolve_bundle(self, state: Optional[dict] = None) -> Optional[Dict[str, Any]]:
+        fmt = self._normalize_format((state or {}).get("format"))
+        if fmt in self.format_bundles:
+            return self.format_bundles[fmt]
+        if "T20" in self.format_bundles:
+            return self.format_bundles["T20"]
+        if self.model is not None:
+            return {
+                "artifact": "ball_outcome_model.txt",
+                "booster": self.model,
+                "encoders": self.encoders,
+                "venue_par": self.venue_par,
+                "global_par": self.global_par,
+                "batter_defaults": self.batter_defaults,
+                "bowler_defaults": self.bowler_defaults,
+                "baseline_probs": self.baseline_probs,
+            }
+        return None
+
+    @staticmethod
+    def _phase_for_over(fmt: str, over: int) -> str:
+        if fmt == "ODI":
+            return "powerplay_1" if over < 10 else ("powerplay_2" if over < 40 else "powerplay_3")
+        if fmt == "TEST":
+            return f"session_{(over // 30) % 3 + 1}"
+        return "powerplay" if over < 6 else ("middle" if over < 15 else "death")
+
+    def _predict_batch_probs(self, states_mat: np.ndarray, fmt: str = "T20") -> np.ndarray:
         """Predicts 9-class ball outcome probabilities for a batch of state feature rows."""
-        if self.model is None:
-            return np.tile(self.baseline_probs, (len(states_mat), 1))
-        n_expected = self.model.num_feature()
-        probs = self.model.predict(states_mat[:, :n_expected])
+        bundle = self._resolve_bundle({"format": fmt})
+        booster = bundle["booster"] if bundle else self.model
+        if booster is None:
+            base = bundle["baseline_probs"] if bundle else self.baseline_probs
+            return np.tile(base, (len(states_mat), 1))
+        n_expected = booster.num_feature()
+        probs = booster.predict(states_mat[:, :n_expected])
         probs = np.maximum(probs, 1e-9)
         return probs / probs.sum(axis=1, keepdims=True)
 
-    def _build_feature_row(self, state: dict) -> np.ndarray:
+    def _build_feature_row(self, state: dict, bundle: Optional[Dict[str, Any]] = None) -> np.ndarray:
+        bundle = bundle or self._resolve_bundle(state)
+        fmt = self._normalize_format(state.get("format"))
+        encs = bundle["encoders"] if bundle else self.encoders
+        bat_defs = bundle["batter_defaults"] if bundle else self.batter_defaults
+        bowl_defs = bundle["bowler_defaults"] if bundle else self.bowler_defaults
+        v_par_map = bundle["venue_par"] if bundle else self.venue_par
+        g_par = bundle["global_par"] if bundle else self.global_par
+
         over = int(state.get("over", 0))
-        phase_str = state.get("phase") or ("powerplay" if over < 6 else ("middle" if over < 15 else "death"))
-        phase_enc = self.encoders.get("phase", {}).get(str(phase_str).lower(), -1)
-        hand_enc = self.encoders.get("batter_hand", {}).get(str(state.get("batter_hand", "RHB")), -1)
+        phase_str = state.get("phase") or self._phase_for_over(fmt, over)
+        phase_enc = encs.get("phase", {}).get(str(phase_str).lower(), -1)
+        hand_enc = encs.get("batter_hand", {}).get(str(state.get("batter_hand", "RHB")), -1)
         bowler_type_raw = str(state.get("bowler_type", "Right-arm Pace"))
-        btype_map = self.encoders.get("bowler_type", {})
+        btype_map = encs.get("bowler_type", {})
         bowler_type_enc = btype_map.get(bowler_type_raw, btype_map.get("Pace" if "Pace" in bowler_type_raw else "", -1))
 
-        bat_p = self.batter_priors.get(state.get("batter", ""), self.batter_defaults)
-        bowl_p = self.bowler_priors.get(state.get("bowler", ""), self.bowler_defaults)
+        bat_p = self.batter_priors.get(state.get("batter", ""), bat_defs)
+        bowl_p = self.bowler_priors.get(state.get("bowler", ""), bowl_defs)
 
         return np.array([
             state.get("innings", 1),
@@ -111,29 +209,31 @@ class PitchIQSimulator:
             state.get("rrr", 0.0),
             hand_enc,
             bowler_type_enc,
-            self.venue_par.get(state.get("venue"), self.global_par),
-            bat_p.get("sr", self.batter_defaults["sr"]),
-            bat_p.get("dot_pct", self.batter_defaults["dot_pct"]),
-            bat_p.get("boundary_pct", self.batter_defaults["boundary_pct"]),
-            bat_p.get("out_pct", self.batter_defaults["out_pct"]),
-            bowl_p.get("econ", self.bowler_defaults["econ"]),
-            bowl_p.get("dot_pct", self.bowler_defaults["dot_pct"]),
-            bowl_p.get("boundary_pct", self.bowler_defaults["boundary_pct"]),
-            bowl_p.get("wkt_pct", self.bowler_defaults["wkt_pct"]),
+            v_par_map.get(state.get("venue"), g_par),
+            bat_p.get("sr", bat_defs["sr"]),
+            bat_p.get("dot_pct", bat_defs["dot_pct"]),
+            bat_p.get("boundary_pct", bat_defs["boundary_pct"]),
+            bat_p.get("out_pct", bat_defs["out_pct"]),
+            bowl_p.get("econ", bowl_defs["econ"]),
+            bowl_p.get("dot_pct", bowl_defs["dot_pct"]),
+            bowl_p.get("boundary_pct", bowl_defs["boundary_pct"]),
+            bowl_p.get("wkt_pct", bowl_defs["wkt_pct"]),
         ], dtype=float)
 
     def get_ball_outcome_probs(self, state: dict) -> np.ndarray:
         """
-        Predict outcome probabilities for the current ball using the trained LightGBM model.
+        Predict outcome probabilities for the current ball using the format-specific LightGBM model.
         Returns array of length 9: [dot, 1, 2, 3, 4, 5, 6, wicket, extra].
         """
-        if self.model is None:
-            return self.baseline_probs
+        bundle = self._resolve_bundle(state)
+        booster = bundle["booster"] if bundle else self.model
+        if booster is None:
+            return bundle["baseline_probs"] if bundle else self.baseline_probs
 
-        features = self._build_feature_row(state)
-        n_expected = self.model.num_feature()
+        features = self._build_feature_row(state, bundle=bundle)
+        n_expected = booster.num_feature()
         X = np.array([features[:n_expected]], dtype=float)
-        probs = self.model.predict(X)[0]
+        probs = booster.predict(X)[0]
         return probs
 
     def _batter_skill_multipliers(self, batter_name: str, avg_hint: Optional[float] = None, sr_hint: Optional[float] = None) -> tuple:
@@ -166,9 +266,12 @@ class PitchIQSimulator:
         balls_remaining = max(0, int(state.get("balls_remaining", 120)))
         target = int(state.get("target", 0))
         venue = state.get("venue", "")
-        par = self.venue_par.get(venue, self.global_par)
-        fmt = str(state.get("format", "T20")).upper()
-        max_balls = 300 if fmt == "ODI" else 120
+        fmt = self._normalize_format(state.get("format"))
+        bundle = self._resolve_bundle(state)
+        v_map = bundle["venue_par"] if bundle else self.venue_par
+        g_par = bundle["global_par"] if bundle else self.global_par
+        par = v_map.get(venue, g_par)
+        max_balls = 300 if fmt == "ODI" else (600 if fmt == "TEST" else 120)
         start_legal_ball = max(0, max_balls - balls_remaining)
 
         n_batters = len(lineup_specs)
@@ -181,9 +284,9 @@ class PitchIQSimulator:
                 sr_h = float(b_spec["strike_rate"]) if b_spec.get("strike_rate") is not None else None
                 sr_mults[idx_b], wkt_mults[idx_b] = self._batter_skill_multipliers(b_name, avg_h, sr_h)
 
-        base_feature_row = self._build_feature_row(state)
-        base_probs = self._predict_batch_probs(base_feature_row[None, :])[0]
-        phase_map = self.encoders.get("phase", {"death": 0, "middle": 1, "powerplay": 2})
+        base_feature_row = self._build_feature_row(state, bundle=bundle)
+        base_probs = self._predict_batch_probs(base_feature_row[None, :], fmt=fmt)[0]
+        phase_map = (bundle["encoders"] if bundle else self.encoders).get("phase", {"death": 0, "middle": 1, "powerplay": 2})
 
         runs_map = np.array([0, 1, 2, 3, 4, 0, 6, 0, 1], dtype=np.int32)
         bat_runs_map = np.array([0, 1, 2, 3, 4, 0, 6, 0, 0], dtype=np.int32)
@@ -211,8 +314,8 @@ class PitchIQSimulator:
             if step == 0 or (ball_abs % 6 == 0):
                 X_batch = np.tile(base_feature_row, (10, 1))
                 mean_sc = float(np.mean(sim_scores))
-                crr_now = (mean_sc * 6.0 / max(1, ball_abs)) if ball_abs > 0 else (par / 20.0)
-                ph_str = "powerplay" if over_now < 6 else ("middle" if over_now < 15 else "death")
+                crr_now = (mean_sc * 6.0 / max(1, ball_abs)) if ball_abs > 0 else (par / max(1.0, max_balls / 6.0))
+                ph_str = self._phase_for_over(fmt, over_now)
                 ph_id = phase_map.get(ph_str, 1)
                 for w_v in range(10):
                     w_mask = (sim_wkts == w_v)
@@ -230,7 +333,7 @@ class PitchIQSimulator:
                         X_batch[w_v, 9] = rem_runs
                         X_batch[w_v, 10] = rem_runs * 6.0 / max(1, balls_left_now)
 
-                over_probs_arr = self._predict_batch_probs(X_batch)
+                over_probs_arr = self._predict_batch_probs(X_batch, fmt=fmt)
 
             p_mat = over_probs_arr[np.clip(sim_wkts, 0, 9)].copy()
             p_mat[:, 4] *= sr_mults[striker_idx]
@@ -291,9 +394,12 @@ class PitchIQSimulator:
         balls_remaining = max(0, int(state.get("balls_remaining", 120)))
         target = int(state.get("target", 0))
         venue = state.get("venue", "")
-        par = self.venue_par.get(venue, self.global_par)
-        fmt = str(state.get("format", "T20")).upper()
-        max_balls = 300 if fmt == "ODI" else 120
+        fmt = self._normalize_format(state.get("format"))
+        bundle = self._resolve_bundle(state)
+        v_map = bundle["venue_par"] if bundle else self.venue_par
+        g_par = bundle["global_par"] if bundle else self.global_par
+        par = v_map.get(venue, g_par)
+        max_balls = 300 if fmt == "ODI" else (600 if fmt == "TEST" else 120)
 
         if innings == 2 and target > 0 and current_score >= target:
             return {

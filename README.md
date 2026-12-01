@@ -47,8 +47,14 @@ PitchIQ separates live external feeds, manual scoring, historical replay, and si
    - **CricketData.org (`CRICDATA`)**: Live match discovery (`currentMatches`), scorecards (`match_scorecard`), and ball-by-ball (`match_bbb` when `bbbEnabled: true`; otherwise returns `[]` without fabricating balls). Requires `CRICAPI_KEY`.
    - **Sportmonks (`SPORTMONKS`)**: Fixture discovery (`livescores`), details/scorecards (`fixtures/{id}`), and ball-by-ball parsing (`include=balls,scoreboards`). Requires `SPORTMONKS_TOKEN`.
    - **RapidAPI Cricbuzz (`CRICBUZZ`)**: Live matches (`matches/v1/live`) and reverse-chronological commentary (`mcenter/v1/{id}/comm`), with `speed_kmh: null` (`UNAVAILABLE`) honestly preserved. Requires `RAPIDAPI_KEY`.
-   - **Unconfigured Behavior**: Without keys in `.env`, `/api/live/discover` returns `status: "UNCONFIGURED"`.
-   - **Staleness & Raw Recording**: `RECORD_LIVE_FEEDS=true` (on by default) logs raw payloads, per-match `fraction_balls_delivered`, `delay_p95_ms`, and `scorecard_mismatches` to `pitchiq/data/recordings/*.jsonl`. `GET /api/live/status` and the dashboard header poll freshness every 5s and display a warning banner whenever age exceeds 60s. See [`LIVE_TESTING.md`](LIVE_TESTING.md) and [`scripts/compare_providers.py`](scripts/compare_providers.py).
+   - **Entity Sports (`ENTITY_SPORTS`)**: Live matches and ball-by-ball commentary (`matches/{id}/innings/{inn}/commentary`) parsed via `commentary_parser`. Requires `ENTITY_SPORTS_TOKEN`.
+   - **Public Live Scores RSS (`PUBLIC_RSS` — Zero Keys, `RSS_SCORE_ONLY`)**: Available via `GET /api/live/public-rss` and the **Public Live RSS** button in Live Discovery Radar.
+     - **Source**: ESPNcricinfo public syndication feed (`https://static.cricinfo.com/rss/livescores.xml`).
+     - **Update Rate**: Upstream feed declares `<ttl>2</ttl>` (~2-minute refresh cadence); PitchIQ polls every `20s` when connected.
+     - **Terms**: Subject to Cricinfo RSS copyright/syndication terms (`© Cricinfo`)—personal/analytical display with attribution only, not licensed for commercial redistribution.
+     - **Scope**: **Scores only, not ball-by-ball** (provides match titles and aggregate score strings; no batter/bowler identities or delivery-by-delivery commentary).
+   - **Unconfigured Behavior**: Without commercial keys in `.env`, `/api/live/discover` returns `status: "UNCONFIGURED"`.
+   - **Staleness & Raw Recording**: `RECORD_LIVE_FEEDS=true` (on by default) logs raw payloads, per-match `fraction_balls_delivered`, `delay_p95_ms`, and `scorecard_mismatches` to `pitchiq/data/recordings/*.jsonl`. `GET /api/live/status` and the dashboard header poll freshness every 5s and display a warning banner whenever age exceeds 60s. See [`docs/LIVE_TESTING.md`](docs/LIVE_TESTING.md) and [`scripts/compare_providers.py`](scripts/compare_providers.py).
 2. **MANUAL_LIVE (`MANUAL`)**: Interactive real-time scorer enforcing MCC Laws of Cricket (Laws 18, 21, 22).
 3. **HISTORICAL_REPLAY (`REPLAY`)**: Deterministic replay of Cricsheet matches from DuckDB (`GET /api/replay/fixtures`).
 4. **SIMULATED_DEMO (`SIMULATED`)**: Static demonstration fixtures segregated under `GET /api/demo/fixtures` with explicit `SIMULATED` badges.
@@ -67,6 +73,7 @@ All features are strictly causal (shifted cumulative sums prior to each match, s
 - **Expanding Walk-Forward IPL (`2022–2026`)**: All 5 held-out test seasons beat baseline and pass ECE gates (`1.5900` in 2022, `1.5987` in 2023, `1.6317` in 2024, `1.6254` in 2025, `1.6384` in 2026; ECE `0.67%–1.45%`). See [`reports/walk_forward_report.json`](reports/walk_forward_report.json).
 
 ### B. Multi-Format & T20I Transfer Models
+- **Format-Specific Model Routing ([simulator.py](pitchiq/engine/simulator.py))**: `PitchIQSimulator` loads per-format LightGBM models listed in `pitchiq/models/saved/format_registry.json` (`T20`/`IPL` -> `ball_outcome_model.txt`, `ODI` -> `ball_outcome_model_odi.txt`, `TEST` -> `ball_outcome_model_test.txt`) and routes predictions by `state["format"]`. A format is only marked `ui_enabled: true` when its model artifact passes release gates and is actually loaded in memory.
 - **T20I (`<=2021`) -> IPL (`>=2024`) Transfer Ablation**: Pooling Cricsheet T20I + IPL (`1.6314`, CI `-0.00403 .. -0.00222`) and Pretrain+Finetune (`1.6334`, CI `-0.00225 .. -0.00008`) both slightly improve over IPL-only (`1.6345`) on IPL holdout; default IPL artifact remains IPL-only until promoted intentionally.
 - **Dedicated ODI LightGBM (`ball_outcome_model_odi.txt`)**: Trained on `1,198,079` balls (`<=2021`), validated on `245,689` (`2022–2023`), tested on `273,964` (`>=2024`) -> Log Loss **`1.3056`** vs `1.3544` (`+3.61%`), Mean ECE **`0.26%`**, Max Slice ECE **`0.43%`**, `ui_enabled=True`.
 - **Dedicated Test LightGBM (`ball_outcome_model_test.txt`)**: Trained on `1,427,859` balls (`<=2021`), validated on `148,756` (`2022–2023`), tested on `211,573` (`>=2024`) -> Log Loss **`1.0718`** vs `1.0937` (`+2.01%`), Mean ECE **`0.46%`**, Max Slice ECE **`0.58%`**, `ui_enabled=True`.
@@ -105,4 +112,4 @@ pitchiq score        # Open Manual Live Match Scorer
 pitchiq test         # Run full unit/integration test suite
 ```
 
-See [`reports/evaluation_report.md`](reports/evaluation_report.md), [`reports/multiformat_evaluation.md`](reports/multiformat_evaluation.md), [`reports/model_card.md`](reports/model_card.md), [`DATA_LICENSE.md`](DATA_LICENSE.md), and [`LIVE_TESTING.md`](LIVE_TESTING.md).
+See [`reports/evaluation_report.md`](reports/evaluation_report.md), [`reports/multiformat_evaluation.md`](reports/multiformat_evaluation.md), [`reports/model_card.md`](reports/model_card.md), [`docs/DATA_LICENSE.md`](docs/DATA_LICENSE.md), [`docs/LIVE_TESTING.md`](docs/LIVE_TESTING.md), and [`docs/AUDIT.md`](docs/AUDIT.md).

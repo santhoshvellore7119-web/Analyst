@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Optional, List, Dict, Any
 
 from pitchiq.engine.simulator import simulator
@@ -197,21 +197,44 @@ class TestPredictRequest(BaseModel):
     target: int = 0
 
 class PredictBallRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    format: str = "T20"
     innings: int = 1
     over: int = 0
     ball: int = 1
     current_score: int = 0
     wickets: int = 0
-    balls_remaining: int = 120
-    crr: float = 0.0
+    balls_remaining: Optional[int] = None
+    crr: Optional[float] = None
     target: int = 0
-    runs_needed: int = 0
-    rrr: float = 0.0
+    runs_needed: Optional[int] = None
+    rrr: Optional[float] = None
     batter: str = ""
     bowler: str = ""
     batter_hand: str = "RHB"
     bowler_type: str = "Right-arm Pace"
     venue: str = "Wankhede Stadium"
+
+    @model_validator(mode="after")
+    def _derive_missing_rates(self):
+        fmt = str(self.format or "T20").upper().strip()
+        self.format = fmt
+        max_balls = 300 if fmt == "ODI" else (600 if fmt == "TEST" else 120)
+        balls_bowled = max(0, int(self.over) * 6 + max(0, int(self.ball)))
+        if self.balls_remaining is None:
+            self.balls_remaining = max(0, max_balls - balls_bowled)
+        if self.crr is None:
+            self.crr = round((self.current_score * 6.0 / balls_bowled), 2) if balls_bowled > 0 else 0.0
+        if self.runs_needed is None:
+            self.runs_needed = max(0, self.target - self.current_score) if (self.innings in (2, 4) and self.target > 0) else 0
+        if self.rrr is None:
+            self.rrr = (
+                round((self.runs_needed * 6.0 / self.balls_remaining), 2)
+                if (self.innings in (2, 4) and self.target > 0 and self.balls_remaining > 0)
+                else 0.0
+            )
+        return self
 
 @app.get("/", response_class=HTMLResponse)
 async def serve_index():
@@ -246,9 +269,15 @@ async def metrics():
 async def get_legal_info():
     """Returns data licensing attribution, disclaimer, and live provider compliance terms."""
     return {
-        "cricsheet_attribution": "Historical match and ball-by-ball archives sourced from Cricsheet under the Open Data Commons Attribution License (ODC-By v1.0 for JSON/CSV/YAML; CC BY 4.0 for XML). See DATA_LICENSE.md.",
+        "cricsheet_attribution": "Historical match and ball-by-ball archives sourced from Cricsheet under the Open Data Commons Attribution License (ODC-By v1.0 for JSON/CSV/YAML; CC BY 4.0 for XML). See docs/DATA_LICENSE.md.",
         "not_a_betting_tool": "PitchIQ is a statistical research and cricket analytics platform. Probabilities and simulations do not constitute financial, wagering, or betting advice.",
-        "live_provider_terms": "External live feeds (CricketData.org, Sportmonks, RapidAPI Cricbuzz) require your own commercial or developer API keys and must comply with each provider's Terms of Service.",
+        "live_provider_terms": "External live feeds (CricketData.org, Sportmonks, RapidAPI Cricbuzz, Entity Sports) require your own commercial or developer API keys and must comply with each provider's Terms of Service.",
+        "public_rss_feed": {
+            "source": "https://static.cricinfo.com/rss/livescores.xml (ESPNcricinfo Public Live Scores RSS)",
+            "update_rate": "Upstream feed TTL is 2 minutes (<ttl>2</ttl>); PitchIQ polls at 20s intervals when connected.",
+            "terms": "Subject to Cricinfo copyright ((c) Cricinfo) and RSS syndication terms; personal/analytical display only, not licensed for commercial redistribution.",
+            "scope": "scores only, not ball-by-ball",
+        },
         "ball_tracking_disclosure": "3D trajectories use deterministic aerodynamic physics calculations from manual/radar speed parameters; no computer-vision camera tracking is performed.",
     }
 
@@ -260,11 +289,12 @@ h1,h2{color:#38bdf8}section{background:#111827;border:1px solid #1e293b;border-r
 a{color:#34d399}</style></head><body>
 <h1>PitchIQ Legal Notice &amp; Data Attribution</h1>
 <section><h2>1. Cricsheet Open Data Attribution (ODC-By v1.0)</h2>
-<p>Historical cricket ball-by-ball JSON archives are provided by <strong>Cricsheet</strong> under the <strong>Open Data Commons Attribution License (ODC-By v1.0)</strong> (CC BY 4.0 applies to XML files). See <code>DATA_LICENSE.md</code> for full terms.</p></section>
+<p>Historical cricket ball-by-ball JSON archives are provided by <strong>Cricsheet</strong> under the <strong>Open Data Commons Attribution License (ODC-By v1.0)</strong> (CC BY 4.0 applies to XML files). See <code>docs/DATA_LICENSE.md</code> for full terms.</p></section>
 <section><h2>2. Analytical &amp; Educational Disclaimer (Not a Betting Tool)</h2>
 <p>PitchIQ is an analytical and educational cricket modeling platform. Win probabilities, score projections, and tactical outputs are statistical estimates and are <strong>not</strong> betting, wagering, or financial advice.</p></section>
-<section><h2>3. Commercial Live API Terms</h2>
-<p>Optional live data integrations (CricketData.org, Sportmonks, RapidAPI Cricbuzz) require user-supplied API keys and are governed strictly by each provider's license and redistribution terms.</p></section>
+<section><h2>3. Commercial Live API &amp; Public RSS Terms</h2>
+<p>Optional live data integrations (CricketData.org, Sportmonks, RapidAPI Cricbuzz, Entity Sports) require user-supplied API keys and are governed strictly by each provider's license and redistribution terms.</p>
+<p><strong>Public RSS Feed:</strong> Zero-key match discovery reads <code>https://static.cricinfo.com/rss/livescores.xml</code> (<code>&copy; Cricinfo</code>, upstream update rate <code>&lt;ttl&gt;2&lt;/ttl&gt;</code> / ~2 minutes, personal/analytical use only) and is explicitly <strong>scores only, not ball-by-ball</strong>.</p></section>
 <section><h2>4. Physics Solver vs. Video Tracking</h2>
 <p>3D trajectory plots and LBW paths are generated by a deterministic aerodynamic physics solver from user or radar inputs. PitchIQ contains no computer-vision or broadcast video ball tracking.</p></section>
 <p><a href="/">&larr; Return to PitchIQ Dashboard</a></p></body></html>"""
@@ -372,11 +402,20 @@ async def list_matches(limit: int = 25):
 
 @app.post("/api/predict/ball")
 async def predict_ball(req: PredictBallRequest):
-    state = req.dict()
+    state = req.model_dump()
+    bundle = simulator._resolve_bundle(state)
     probs = simulator.get_ball_outcome_probs(state)
     sim_res = simulator.simulate_innings(state, n_sims=5000)
     labels = ["Dot", "1 Run", "2 Runs", "3 Runs", "4 Runs", "5 Runs", "6 Runs", "Wicket", "Extra"]
     return {
+        "format": state["format"],
+        "model_artifact": bundle["artifact"] if bundle else None,
+        "derived_state": {
+            "balls_remaining": state["balls_remaining"],
+            "crr": state["crr"],
+            "runs_needed": state["runs_needed"],
+            "rrr": state["rrr"],
+        },
         "probabilities": {label: round(float(p), 4) for label, p in zip(labels, probs)},
         "simulation": sim_res
     }
@@ -529,14 +568,18 @@ async def discover_live_matches(force_refresh: bool = False):
 async def discover_public_rss_scores():
     """
     Zero-key live score discovery via public ESPNcricinfo RSS (static.cricinfo.com/rss/livescores.xml).
-    Honest scope: returns real-world live match scores and teams only (no ball-by-ball commentary).
+    Scope: scores only, not ball-by-ball. Upstream TTL: 2 minutes ((c) Cricinfo terms).
     """
     matches = await adapter_registry.discover_public_rss_matches()
     return {
         "status": "RSS_SCORE_ONLY" if matches else "EMPTY",
+        "scope": "scores only, not ball-by-ball",
+        "source": "https://static.cricinfo.com/rss/livescores.xml",
+        "update_rate_minutes": 2,
+        "terms": "Subject to (c) Cricinfo RSS syndication terms; personal/analytical display only.",
         "message": (
-            "Public ESPNcricinfo RSS live scores active (match scores only; "
-            "ball-by-ball commentary requires CRICAPI_KEY, SPORTMONKS_TOKEN, RAPIDAPI_KEY, or ENTITY_SPORTS_TOKEN)."
+            "Public ESPNcricinfo RSS live scores active (scores only, not ball-by-ball; "
+            "~2 min upstream TTL; ball-by-ball commentary requires CRICAPI_KEY, SPORTMONKS_TOKEN, RAPIDAPI_KEY, or ENTITY_SPORTS_TOKEN)."
         ),
         "active_count": len(matches),
         "matches": [

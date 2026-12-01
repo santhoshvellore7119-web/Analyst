@@ -1219,9 +1219,10 @@ class EntitySportsAdapter(BaseProviderAdapter):
 
 class CricinfoRssAdapter(BaseProviderAdapter):
     """
-    Zero-key public ESPNcricinfo RSS live scores feed (static.cricinfo.com/rss/livescores.xml).
-    Provides live match titles and aggregate score updates cleanly without scraping anti-bot pages.
-    Honest scope: RSS_SCORE_ONLY (match totals only; does NOT contain ball-by-ball commentary).
+    Zero-key public ESPNcricinfo RSS live scores feed (https://static.cricinfo.com/rss/livescores.xml).
+    Source & Terms: ESPNcricinfo RSS ((c) Cricinfo); personal/analytical display only, no commercial redistribution.
+    Update Rate: Upstream feed advertises <ttl>2</ttl> (~2 minutes); default client poll_interval=20.0s.
+    Honest scope: scores only, not ball-by-ball (RSS_SCORE_ONLY; no individual delivery commentary).
     """
 
     def __init__(self, feed_url: str = "https://static.cricinfo.com/rss/livescores.xml", poll_interval: float = 20.0, mock_xml: Optional[str] = None):
@@ -1339,7 +1340,8 @@ class CricinfoRssAdapter(BaseProviderAdapter):
             "source": "PUBLIC_RSS",
             "title": item["title"],
             "totals": {"R": item["runs"], "W": item["wickets"], "O": 0.0},
-            "note": "Public RSS provides match scores only (no ball-by-ball commentary or individual batter names).",
+            "scope": "scores only, not ball-by-ball",
+            "note": "Public RSS provides scores only, not ball-by-ball (upstream TTL 2 min, (c) Cricinfo terms).",
         }
 
     async def stream(self, match_id: Optional[str] = None) -> AsyncGenerator[CanonicalDelivery, None]:
