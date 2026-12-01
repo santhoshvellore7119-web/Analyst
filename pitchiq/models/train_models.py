@@ -926,7 +926,7 @@ def train_all_models():
 ---
 
 ## 1. Model Scope & Honest Limitations
-- **Scope**: Trained exclusively on **IPL T20** ball-by-ball deliveries (Cricsheet Open Data, ODC-By v1.0). There are **no separately trained ODI or Test LightGBM models** in the default checkpoint.
+- **Default Checkpoint Scope**: `ball_outcome_model.txt` is trained on **IPL T20** ball-by-ball deliveries (Cricsheet Open Data, ODC-By v1.0). Format-specific ODI (`ball_outcome_model_odi.txt`) and Test (`ball_outcome_model_test.txt`) LightGBM checkpoints are gated via `format_registry.json` (`scripts/multiformat_and_walkforward.py`).
 - **Features ({len(feature_cols)} causal inputs)**: Match situation (`innings`, `over`, `ball`, `phase`, `current_score`, `wickets`, `balls_remaining`, `crr`, `target`, `runs_needed`, `rrr`), `batter_hand`, `bowler_type`, causal `venue_par`, causal **batter skill priors** (`sr`, `dot_pct`, `boundary_pct`, `out_pct`), and causal **bowler skill priors** (`econ`, `dot_pct`, `boundary_pct`, `wkt_pct`). This allows the model to differentiate star batters/bowlers from tailenders without data leakage.
 - **Non-ML Components**:
   - `simulate_test_match()` is a **parametric geometric/normal statistical approximation**, not a ball-by-ball ML model.
