@@ -10,17 +10,22 @@ Comprehensive integration tests for PitchIQ Real-World Cricket API Adapters:
 import unittest
 import json
 import os
+import time
 import asyncio
+import tempfile
+from pathlib import Path
 from typing import Dict, Any, Optional
 
 from pitchiq.engine.adapters import (
     CricketDataOrgAdapter,
+    SportmonksAdapter,
     RapidApiCricbuzzAdapter,
     HttpPollAdapter,
     ReplayAdapter,
     ManualScorerAdapter,
     adapter_registry
 )
+from pitchiq.engine.recorder import FeedRecorder, feed_recorder
 from pitchiq.engine.live_feed import LiveFeedManager, OperatingMode
 from pitchiq.data.schema import CanonicalDelivery, CanonicalMatch
 
@@ -35,6 +40,9 @@ def load_fixture(filename: str) -> Dict[str, Any]:
 class TestRealApiIntegration(unittest.TestCase):
 
     def setUp(self):
+        self._tmp_rec_dir = tempfile.TemporaryDirectory()
+        self._orig_rec_dir = feed_recorder.base_dir
+        feed_recorder.base_dir = self._tmp_rec_dir.name
         self.cricdata_matches_json = load_fixture("cricdata_current_matches.json")
         self.cricdata_info_json = load_fixture("cricdata_match_info.json")
         self.cricdata_bbb_json = load_fixture("cricdata_match_bbb.json")
@@ -42,6 +50,10 @@ class TestRealApiIntegration(unittest.TestCase):
         self.cricbuzz_matches_json = load_fixture("cricbuzz_matches.json")
         self.cricbuzz_comm_json = load_fixture("cricbuzz_comm.json")
         self.generic_poll_json = load_fixture("generic_score_poll.json")
+
+    def tearDown(self):
+        feed_recorder.base_dir = self._orig_rec_dir
+        self._tmp_rec_dir.cleanup()
 
     def test_01_cricdata_discovery_and_parsing(self):
         """Verifies CricketDataOrgAdapter parses currentMatches payload into CanonicalMatch."""
@@ -385,6 +397,139 @@ class TestRealApiIntegration(unittest.TestCase):
         self.assertGreaterEqual(len(delivery_packets), 1)
         self.assertEqual(delivery_packets[0]["delivery"]["batter"], "V Kohli")
         self.assertEqual(delivery_packets[0]["delivery"]["runs_batter"], 1)
+
+    def test_10_sportmonks_full_adapter_and_telemetry(self):
+        """Verifies SportmonksAdapter discovery, details, scorecard, balls, and telemetry logging."""
+        def mock_client(endpoint: str, params: Optional[Dict[str, str]] = None):
+            if endpoint == "livescores":
+                return {
+                    "data": [
+                        {
+                            "id": 9101,
+                            "type": "T20I",
+                            "round": "World Cup Semi-Final",
+                            "starting_at": "2026-03-04T14:00:00Z",
+                            "status": "1st Innings",
+                            "localteam": {"name": "India"},
+                            "visitorteam": {"name": "England"},
+                            "venue": {"name": "Wankhede Stadium"},
+                        }
+                    ]
+                }
+            if endpoint == "fixtures/9101":
+                return {
+                    "data": {
+                        "id": 9101,
+                        "type": "T20I",
+                        "round": "World Cup Semi-Final",
+                        "starting_at": "2026-03-04T14:00:00Z",
+                        "status": "1st Innings",
+                        "localteam": {"name": "India"},
+                        "visitorteam": {"name": "England"},
+                        "venue": {"name": "Wankhede Stadium"},
+                        "scoreboards": [{"scoreboard": "S1", "total": 12, "wickets": 1, "overs": 0.2}],
+                        "balls": [
+                            {
+                                "id": 1,
+                                "scoreboard": "S1",
+                                "ball": 0.1,
+                                "score": {"runs": 4, "noball": False, "bye": False, "leg_bye": False, "is_wicket": False},
+                                "batsman": {"fullname": "V Kohli"},
+                                "bowler": {"fullname": "JC Archer"},
+                                "non_striker": {"fullname": "RG Sharma"},
+                                "speed": 145.2,
+                            },
+                            {
+                                "id": 2,
+                                "scoreboard": "S1",
+                                "ball": 0.2,
+                                "score": {"runs": 0, "noball": False, "bye": False, "leg_bye": False, "is_wicket": True},
+                                "batsman": {"fullname": "V Kohli"},
+                                "bowler": {"fullname": "JC Archer"},
+                                "non_striker": {"fullname": "RG Sharma"},
+                                "speed": 146.8,
+                            },
+                        ],
+                    }
+                }
+            return None
+
+        adapter = SportmonksAdapter(api_token="SM_TEST_TOKEN", mock_client=mock_client)
+        self.assertTrue(asyncio.run(adapter.connect()))
+
+        matches = asyncio.run(adapter.discover_live_matches())
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0].match_id, "sm_9101")
+        self.assertEqual(matches[0].team1, "India")
+
+        details = asyncio.run(adapter.fetch_match_details("sm_9101"))
+        self.assertIsNotNone(details)
+        self.assertEqual(details.venue, "Wankhede Stadium")
+
+        scorecard = asyncio.run(adapter.fetch_scorecard("sm_9101"))
+        self.assertIsNotNone(scorecard)
+        self.assertIn("scoreboards", scorecard)
+
+        deliveries = asyncio.run(adapter.fetch_ball_by_ball("sm_9101", since_seq=0))
+        self.assertEqual(len(deliveries), 2)
+        self.assertEqual(deliveries[0].runs_batter, 4)
+        self.assertEqual(deliveries[0].speed_kmh, 145.2)
+        self.assertTrue(deliveries[1].is_wicket)
+
+        tel = adapter.get_match_telemetry().get("sm_9101")
+        self.assertIsNotNone(tel)
+        self.assertEqual(tel["balls_delivered"], 2)
+        self.assertAlmostEqual(tel["fraction_balls_delivered"], 1.0, places=3)
+        self.assertGreaterEqual(tel["delay_p95_ms"], 0.0)
+        # Delivered runs = 4, scoreboard total = 12 -> 1 mismatch logged
+        self.assertEqual(tel["scorecard_mismatches"], 1)
+
+    def test_11_recorder_default_on_and_compare_providers(self):
+        """Verifies FeedRecorder defaults enabled=True and compare_providers summarizes JSONL logs."""
+        orig = os.environ.pop("RECORD_LIVE_FEEDS", None)
+        try:
+            rec = FeedRecorder(base_dir=self._tmp_rec_dir.name)
+            self.assertTrue(rec.enabled)
+        finally:
+            if orig is not None:
+                os.environ["RECORD_LIVE_FEEDS"] = orig
+
+        from scripts.compare_providers import summarize_recordings, format_table
+        adapter = CricketDataOrgAdapter(
+            api_key="TEST_KEY",
+            mock_client=lambda ep, params: self.cricdata_bbb_json if ep == "match_bbb" else None,
+        )
+        asyncio.run(adapter.connect())
+        asyncio.run(adapter.fetch_ball_by_ball("cric_t20_001"))
+
+        summary = summarize_recordings(Path(self._tmp_rec_dir.name))
+        self.assertIn("CRICDATA", summary)
+        self.assertGreaterEqual(summary["CRICDATA"]["deliveries"], 5)
+        self.assertIsNotNone(summary["CRICDATA"]["delay_p95_ms"])
+        table = format_table(summary)
+        self.assertIn("CRICDATA", table)
+
+    def test_12_live_status_endpoint_and_staleness_warning(self):
+        """Verifies /api/live/status returns freshness age and stale_warning when age > 60s."""
+        from fastapi.testclient import TestClient
+        from pitchiq.api.server import app, live_feed
+
+        client = TestClient(app)
+        resp = client.get("/api/live/status")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        for key in ("source", "operating_mode", "provenance_badge", "is_stale", "providers"):
+            self.assertIn(key, body)
+
+        orig_ts = live_feed.last_event_timestamp
+        try:
+            live_feed.last_event_timestamp = time.time() - 125.0
+            stale_resp = client.get("/api/live/status").json()
+            self.assertTrue(stale_resp["is_stale"])
+            self.assertIsNotNone(stale_resp["stale_warning"])
+            self.assertGreater(stale_resp["last_update_age_s"], 60.0)
+        finally:
+            live_feed.last_event_timestamp = orig_ts
 
 
 if __name__ == "__main__":

@@ -421,6 +421,31 @@ async def discover_live_matches(force_refresh: bool = False):
     """
     return await live_scanner.discover_live_matches_async(force_refresh=force_refresh)
 
+@app.get("/api/live/status")
+async def get_live_status():
+    """Returns current feed source, freshness age, staleness warning, and provider telemetry."""
+    snap = live_feed.get_current_snapshot()
+    age_s = snap.get("last_update_age_s")
+    is_stale = bool(snap.get("is_stale")) or (age_s is not None and float(age_s) > 60.0)
+    stale_warning = None
+    if is_stale and snap.get("operating_mode") == "EXTERNAL_LIVE":
+        stale_warning = f"Feed stale: no new delivery for {round(float(age_s or 0), 1)}s"
+    elif is_stale:
+        stale_warning = f"Feed inactive for {round(float(age_s or 0), 1)}s"
+    return {
+        "source": snap.get("adapter_type", live_feed.adapter_type),
+        "match_id": getattr(live_feed.adapter, "active_match_id", None) or (snap.get("latest_delivery") or {}).get("match_id"),
+        "operating_mode": snap.get("operating_mode"),
+        "provenance_badge": snap.get("provenance_badge"),
+        "connection_status": snap.get("connection_status"),
+        "last_update_age_s": age_s,
+        "is_stale": is_stale,
+        "stale_warning": stale_warning,
+        "service_tier": (snap.get("latest_delivery") or {}).get("service_tier"),
+        "model_version": snap.get("model_version"),
+        "providers": adapter_registry.get_status_report(),
+    }
+
 class ConnectLiveMatchRequest(BaseModel):
     match_id: str
     provider_id: Optional[str] = None
@@ -444,6 +469,8 @@ async def connect_live_match(req: ConnectLiveMatchRequest):
             provider = "CRICDATA"
         elif req.match_id.startswith("cricbuzz_"):
             provider = "CRICBUZZ"
+        elif req.match_id.startswith("sm_"):
+            provider = "SPORTMONKS"
         elif req.match_id.startswith("DEMO_") or req.match_id.startswith("LIVE_"):
             provider = "SIMULATED"
         else:

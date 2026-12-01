@@ -21,7 +21,7 @@ class FeedRecorder:
     def __init__(self, base_dir: str = RECORDINGS_DIR, enabled: Optional[bool] = None):
         self.base_dir = base_dir
         if enabled is None:
-            enabled = os.getenv("RECORD_LIVE_FEEDS", "false").lower() in ("1", "true", "yes")
+            enabled = os.getenv("RECORD_LIVE_FEEDS", "true").lower() in ("1", "true", "yes")
         self.enabled = enabled
 
     def _file_for_match(self, match_id: str) -> str:
@@ -35,6 +35,8 @@ class FeedRecorder:
         raw_payload: Dict[str, Any],
         source_timestamp: Optional[float] = None,
         delivery: Optional[CanonicalDelivery] = None,
+        delay_ms: Optional[float] = None,
+        telemetry: Optional[Dict[str, Any]] = None,
     ) -> Optional[str]:
         """Writes a single timestamped event record to disk when recording is active."""
         if not self.enabled:
@@ -50,6 +52,8 @@ class FeedRecorder:
             "provider_id": provider_id,
             "source_timestamp": source_timestamp or time.time(),
             "arrival_timestamp": time.time(),
+            "delay_ms": delay_ms,
+            "telemetry": telemetry,
             "raw_payload": raw_payload,
             "canonical_delivery": deliv_dict,
         }

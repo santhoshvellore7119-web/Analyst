@@ -605,6 +605,14 @@
         <!-- APP 1: LIVE IN-PLAY MATCH CENTRE (BROADCAST COMMAND ROOM)           -->
         <!-- =================================================================== -->
         <section id="section-match-centre" class="space-y-4 max-w-7xl mx-auto">
+          <!-- Stale Feed Warning Banner (shown automatically when last_update_age_s > 60s) -->
+          <div id="stale-warning-banner" class="hidden rounded-xl px-4 py-2.5 bg-amber-950/70 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0"></i>
+              <span id="stale-warning-text" class="font-semibold">Feed stale: no new delivery received in over 60s.</span>
+            </div>
+            <span id="stale-warning-source" class="font-mono text-[11px] text-amber-300/80">UNVERIFIED / STALE</span>
+          </div>
           <!-- 1. Sleek Broadcast Match Ribbon & Lower-Third Scoreboard -->
           <div class="glass-panel rounded-2xl p-4 border border-slate-800 shadow-2xl relative overflow-hidden bg-gradient-to-r from-surface-950 via-surface-900 to-surface-950">
             <!-- Header Row: Live Badge, Fixture & Action Pills -->
@@ -4065,6 +4073,41 @@
       }
     }
 
+    async function pollLiveStatus() {
+      try {
+        const res = await fetch('/api/live/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        const ageEl = document.getElementById('feed-age-display');
+        if (ageEl) {
+          ageEl.textContent = st.last_update_age_s !== null && st.last_update_age_s !== undefined
+            ? `${Math.round(st.last_update_age_s)}s`
+            : '--';
+          ageEl.className = st.is_stale
+            ? 'text-amber-400 font-mono font-bold'
+            : 'text-emerald-400 font-mono';
+        }
+        const feedNameEl = document.getElementById('active-feed-name');
+        if (feedNameEl && st.provenance_badge) {
+          feedNameEl.textContent = `${st.source || 'LIVE'} (${st.provenance_badge})`;
+        }
+        const banner = document.getElementById('stale-warning-banner');
+        const bannerTxt = document.getElementById('stale-warning-text');
+        const bannerSrc = document.getElementById('stale-warning-source');
+        if (banner) {
+          if (st.is_stale) {
+            banner.classList.remove('hidden');
+            if (bannerTxt) bannerTxt.textContent = st.stale_warning || 'Feed stale (>60s without delivery)';
+            if (bannerSrc) bannerSrc.textContent = `${st.source || 'UNKNOWN'} · ${st.provenance_badge || 'STALE'}`;
+          } else {
+            banner.classList.add('hidden');
+          }
+        }
+      } catch (e) {
+        console.debug('pollLiveStatus error:', e);
+      }
+    }
+
     // Initial Studio Startup
     async function initPlatform() {
       try {
@@ -4094,6 +4137,8 @@
       loadResearchFilters();
       loadResearchMatches(0);
       loadEvaluationMetrics();
+      pollLiveStatus();
+      setInterval(pollLiveStatus, 5000);
     }
 
     window.addEventListener('DOMContentLoaded', initPlatform);
