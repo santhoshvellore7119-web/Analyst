@@ -1,6 +1,16 @@
 {
   "timestamp": "2026-12-01",
-  "dataset": "Cricsheet IPL Open Data (2007 - 2026)",
+  "git_commit": "4d91314",
+  "random_seed": 42,
+  "data_version": "cricsheet-ipl-2008-2026-sha256:b332750278aa",
+  "dataset": "Cricsheet IPL Open Data (2008-2026, 2008-04-18 to 2026-05-31)",
+  "row_counts": {
+    "matches_total": 1243,
+    "deliveries_total": 295732,
+    "train_deliveries": 208042,
+    "val_deliveries": 35775,
+    "test_deliveries": 51915
+  },
   "matches_total": 1243,
   "deliveries_total": 295732,
   "train_samples": 208042,
@@ -8,6 +18,13 @@
   "test_samples": 51915,
   "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: >=2024)",
   "leakage_prevention": "All venue_par, batter_prior_*, bowler_prior_* features are strictly causal (shifted prior matches only); categorical encoders fit solely on <=2021 training rows.",
+  "gates": {
+    "beats_baseline_ci_excludes_zero": true,
+    "overall_ece_under_2_pct": true,
+    "every_slice_ece_under_4_pct": true,
+    "max_slice_ece_pct": 2.45,
+    "all_passed": true
+  },
   "models": {
     "ball_outcome_multiclass": {
       "algorithm": "LightGBM Multiclass GBDT with Causal Player & Venue Skill Priors",
@@ -85,46 +102,68 @@
           "powerplay": {
             "deliveries": 16322,
             "model_logloss": 1.6419,
-            "baseline_logloss": 1.7009
+            "baseline_logloss": 1.7009,
+            "ece_mean_pct": 2.45
           },
           "middle": {
             "deliveries": 23959,
             "model_logloss": 1.5716,
-            "baseline_logloss": 1.6061
+            "baseline_logloss": 1.6061,
+            "ece_mean_pct": 1.16
           },
           "death": {
             "deliveries": 11634,
             "model_logloss": 1.754,
-            "baseline_logloss": 1.8425
+            "baseline_logloss": 1.8425,
+            "ece_mean_pct": 1.01
           }
         },
         "innings": {
           "1": {
             "deliveries": 27129,
             "model_logloss": 1.6363,
-            "baseline_logloss": 1.6935
+            "baseline_logloss": 1.6935,
+            "ece_mean_pct": 1.73
           },
           "2": {
             "deliveries": 24772,
             "model_logloss": 1.6324,
-            "baseline_logloss": 1.6835
+            "baseline_logloss": 1.6835,
+            "ece_mean_pct": 1.22
           }
         },
         "chase_size": {
           "<160": {
             "deliveries": 3745,
             "model_logloss": 1.5803,
-            "baseline_logloss": 1.6117
+            "baseline_logloss": 1.6117,
+            "ece_mean_pct": 1.94
           },
           "160-190": {
             "deliveries": 6760,
             "model_logloss": 1.5893,
-            "baseline_logloss": 1.6329
+            "baseline_logloss": 1.6329,
+            "ece_mean_pct": 1.11
           },
           ">190": {
             "deliveries": 14267,
             "model_logloss": 1.6665,
-            "baseline_logloss": 1.7263
+            "baseline_logloss": 1.7263,
+            "ece_mean_pct": 1.23
+          }
+        },
+        "venue_group": {
+          "top_6_venues": {
+            "deliveries": 5053,
+            "model_logloss": 1.6383,
+            "baseline_logloss": 1.6941,
+            "ece_mean_pct": 1.42
+          },
+          "other_venues": {
+            "deliveries": 46862,
+            "model_logloss": 1.6341,
+            "baseline_logloss": 1.6883,
+            "ece_mean_pct": 1.5
           }
         }
       }

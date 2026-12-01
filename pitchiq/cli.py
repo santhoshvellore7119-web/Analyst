@@ -43,8 +43,26 @@ def cmd_train(args):
     """Trains calibrated LightGBM model and generates reproducible model card."""
     print("Starting professional model training suite...")
     from pitchiq.models.train_models import train_all_models
-    train_all_models()
+    report = train_all_models()
     print("Model training and model card generation complete!")
+    return report
+
+
+def cmd_reproduce(args):
+    """End-to-end reproducibility: download/build Cricsheet DB, train, evaluate, and enforce gates."""
+    print("Running end-to-end PitchIQ reproducibility pipeline...")
+    from pitchiq.data.pipeline import download_cricsheet_data, extract_cricsheet_data
+    from pitchiq.models.train_models import train_all_models
+
+    download_cricsheet_data(format_key="ipl", force=getattr(args, "force_download", False))
+    extract_cricsheet_data(incremental=not getattr(args, "rebuild", False))
+    report = train_all_models()
+    gates = report.get("gates", {})
+    print(f"Reproducibility gates summary: {gates}")
+    if not gates.get("all_passed", False):
+        print("[FAILED] One or more quantitative release gates failed!")
+        sys.exit(1)
+    print("[PASSED] All reproducibility & calibration release gates passed.")
 
 def cmd_score(args):
     """Launches server directly to the manual live scorer."""
@@ -117,6 +135,11 @@ def main():
     # adapt command
     adapt_parser = subparsers.add_parser("adapt", help="Run autonomous daily incremental model adaptation")
 
+    # reproduce command
+    rep_parser = subparsers.add_parser("reproduce", help="Download data, build DuckDB/Parquet, train, evaluate, and enforce release gates")
+    rep_parser.add_argument("--force-download", action="store_true", help="Re-download Cricsheet archive even if present")
+    rep_parser.add_argument("--rebuild", action="store_true", help="Force full re-parse of archive instead of incremental")
+
     args = parser.parse_args()
 
     if args.command is None or args.command == "run":
@@ -136,6 +159,8 @@ def main():
         cmd_test(args)
     elif args.command == "adapt":
         cmd_adapt(args)
+    elif args.command == "reproduce":
+        cmd_reproduce(args)
 
 if __name__ == "__main__":
     main()

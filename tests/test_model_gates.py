@@ -32,6 +32,13 @@ class TestModelReleaseGatesAndV1Api(unittest.TestCase):
         self.assertTrue(bm["bootstrap_vs_baseline"]["excludes_zero"])
         self.assertTrue(bm["ablation_study"]["bootstrap_vs_state_only"]["excludes_zero"])
         self.assertLess(bm["calibration"]["ece_mean_pct"], 2.0)
+        self.assertIn("gates", rep)
+        self.assertTrue(rep["gates"]["overall_ece_under_2_pct"])
+        self.assertTrue(rep["gates"]["every_slice_ece_under_4_pct"])
+        self.assertTrue(rep["gates"]["all_passed"])
+        self.assertIn("data_version", rep)
+        self.assertIn("git_commit", rep)
+        self.assertIn("row_counts", rep)
 
     def test_02_monotonic_win_probability_sanity_properties(self):
         """Enforces monotonic sanity: boundary states (1.0/0.0) and directional score/wicket shifts."""

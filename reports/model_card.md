@@ -12,7 +12,7 @@
 - **Features (22 causal inputs)**: Match situation (`innings`, `over`, `ball`, `phase`, `current_score`, `wickets`, `balls_remaining`, `crr`, `target`, `runs_needed`, `rrr`), `batter_hand`, `bowler_type`, causal `venue_par`, causal **batter skill priors** (`sr`, `dot_pct`, `boundary_pct`, `out_pct`), and causal **bowler skill priors** (`econ`, `dot_pct`, `boundary_pct`, `wkt_pct`). This allows the model to differentiate star batters/bowlers from tailenders without data leakage.
 - **Non-ML Components**:
   - `simulate_test_match()` is a **parametric geometric/normal statistical approximation**, not a ball-by-ball ML model.
-  - `predict_top_scorer()` simulates **individual Gamma run distributions** parameterized by recent average, strike rate, and batting position (not a coupled 11-player innings simulation).
+  - `predict_top_scorer()` for T20/ODI runs the **coupled ball-by-ball lineup simulation**; Test uses a parametric distribution.
   - `ball_tracking.py` is a **deterministic 3D aerodynamic physics simulator** from manual/radar parameters; it has **no video/camera tracking**.
 
 ---

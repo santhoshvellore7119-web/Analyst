@@ -23,6 +23,9 @@ pitchiq build-data
 
 # 2. Optional: Re-train the LightGBM model and regenerate reports/model cards
 pitchiq train
+
+# Or run the full end-to-end reproducibility & gate-enforcement pipeline in one command:
+pitchiq reproduce
 ```
 
 ### Launch
@@ -80,7 +83,7 @@ PitchIQ trains and evaluates models with strict temporal partitioning and causal
 
 | Module / Feature | Provenance Badge | Honest Implementation Reality |
 |---|---|---|
-| **Historical Match Archive** | `HISTORICAL` | 1,243 IPL matches and 295,732 deliveries from Cricsheet Open Data (ODC-By). |
+| **Historical Match Archive** | `HISTORICAL` | 1,243 IPL matches and 295,732 deliveries (2008–2026) from Cricsheet Open Data (ODC-By). |
 | **Live Match API Feeds** | `LIVE` | External REST APIs (CricketData.org, Cricbuzz RapidAPI) when `.env` keys are configured. |
 | **Manual Live Scorer** | `MANUAL` | User-operated ball-by-ball scorer enforcing MCC Laws of Cricket. |
 | **Historical Match Replay** | `REPLAY` | Genuine historical deliveries streamed sequentially from DuckDB. |

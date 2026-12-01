@@ -198,8 +198,18 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
                 continue
 
             info = data.get("info", {})
+            dates = info.get("dates", ["2020-01-01"])
+            match_date = dates[0] if dates else "2020-01-01"
             season_str = str(info.get("season", "Unknown"))
-            season_year = int(season_str[:4]) if season_str[:4].isdigit() else 2020
+            if "/" in season_str and len(match_date) >= 4 and match_date[:4].isdigit():
+                # Cricsheet labels 2008 IPL as "2007/08" and 2010 IPL as "2009/10"; use actual match calendar year
+                season_year = int(match_date[:4])
+            elif season_str[:4].isdigit():
+                season_year = int(season_str[:4])
+            elif len(match_date) >= 4 and match_date[:4].isdigit():
+                season_year = int(match_date[:4])
+            else:
+                season_year = 2020
 
             # Determine format
             match_type_raw = str(info.get("match_type", "")).upper()
@@ -212,8 +222,6 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
             else:
                 fmt = "T20"
 
-            dates = info.get("dates", ["2020-01-01"])
-            match_date = dates[0] if dates else "2020-01-01"
             venue = info.get("venue", "Unknown Venue")
             city = info.get("city", "")
             teams = info.get("teams", ["Team A", "Team B"])
@@ -374,28 +382,35 @@ def extract_cricsheet_data(zip_path: str = None, format_override: str = None, ma
 
         matches_df.to_parquet(matches_parquet, index=False)
         deliveries_df.to_parquet(deliveries_parquet, index=False)
+        # Canonical unsuffixed parquet exports consumed by train_models.py
+        if fmt_tag in ("all", "ipl"):
+            matches_df.to_parquet(os.path.join(PROCESSED_DIR, "matches.parquet"), index=False)
+            deliveries_df.to_parquet(os.path.join(PROCESSED_DIR, "deliveries.parquet"), index=False)
 
         # Append or merge into DuckDB database
         print(f"Syncing records into DuckDB ({DUCKDB_PATH})...")
         con = duckdb.connect(DUCKDB_PATH)
         tbls = [r[0] for r in con.execute("SHOW TABLES").fetchall()]
-        if "matches" not in tbls:
-            con.execute("CREATE TABLE matches AS SELECT * FROM matches_df")
-        else:
-            match_ids = matches_df["match_id"].astype(str).tolist()
-            if match_ids:
-                placeholders = ",".join(["?"] * len(match_ids))
-                con.execute(f"DELETE FROM matches WHERE match_id IN ({placeholders})", match_ids)
-            con.execute("INSERT INTO matches SELECT * FROM matches_df")
 
-        if "deliveries" not in tbls:
-            con.execute("CREATE TABLE deliveries AS SELECT * FROM deliveries_df")
-        else:
-            deliv_match_ids = deliveries_df["match_id"].astype(str).unique().tolist()
-            if deliv_match_ids:
-                placeholders = ",".join(["?"] * len(deliv_match_ids))
-                con.execute(f"DELETE FROM deliveries WHERE match_id IN ({placeholders})", deliv_match_ids)
-            con.execute("INSERT INTO deliveries SELECT * FROM deliveries_df")
+        def _upsert_by_match_id(table_name: str, src_df: pd.DataFrame):
+            con.register("_tmp_src", src_df)
+            try:
+                if table_name not in tbls:
+                    con.execute(f"CREATE TABLE {table_name} AS SELECT * FROM _tmp_src")
+                    return
+                existing_cols = {r[0] for r in con.execute(f"DESCRIBE {table_name}").fetchall()}
+                common_cols = [c for c in src_df.columns if c in existing_cols]
+                col_list = ", ".join(common_cols)
+                ids = src_df["match_id"].astype(str).unique().tolist()
+                if ids:
+                    placeholders = ",".join(["?"] * len(ids))
+                    con.execute(f"DELETE FROM {table_name} WHERE match_id IN ({placeholders})", ids)
+                con.execute(f"INSERT INTO {table_name} ({col_list}) SELECT {col_list} FROM _tmp_src")
+            finally:
+                con.unregister("_tmp_src")
+
+        _upsert_by_match_id("matches", matches_df)
+        _upsert_by_match_id("deliveries", deliveries_df)
 
         # Create/refresh aggregate analytical views
         con.execute("""

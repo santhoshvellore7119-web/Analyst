@@ -7,12 +7,17 @@ and comprehensive evaluation metrics (Log Loss, Brier Scores, Reliability).
 
 import os
 import json
+import random
+import hashlib
+import subprocess
 from datetime import datetime
 import numpy as np
 import pandas as pd
 import lightgbm as lgb
 from sklearn.metrics import log_loss, brier_score_loss
 from sklearn.calibration import calibration_curve
+
+RANDOM_SEED = 42
 
 DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "processed")
 SAVED_DIR = os.path.join(os.path.dirname(__file__), "saved")
@@ -85,6 +90,38 @@ def _match_clustered_bootstrap_ci(
         "excludes_zero": bool(hi < 0.0 or lo > 0.0),
         "matches": int(n_matches),
         "n_boot": n_boot,
+    }
+
+
+def _git_commit_short() -> str:
+    try:
+        out = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], cwd=REPO_ROOT, stderr=subprocess.DEVNULL)
+        return out.decode("utf-8").strip()
+    except Exception:
+        return "unknown"
+
+
+def _file_sha256_short(path: str) -> str:
+    if not os.path.exists(path):
+        return "missing"
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()[:12]
+
+
+def _slice_eval(mask: np.ndarray, y_true_arr: np.ndarray, y_proba: np.ndarray, model_losses: np.ndarray, base_losses: np.ndarray) -> dict:
+    """Computes log loss and mean ECE (dot, wicket, boundary) for a single evaluation slice."""
+    ece_dot = _expected_calibration_error((y_true_arr[mask] == 0).astype(int), y_proba[mask, 0], n_bins=10)
+    ece_wkt = _expected_calibration_error((y_true_arr[mask] == 7).astype(int), y_proba[mask, 7], n_bins=10)
+    ece_bnd = _expected_calibration_error(np.isin(y_true_arr[mask], [4, 6]).astype(int), y_proba[mask, 4] + y_proba[mask, 6], n_bins=10)
+    ece_pct = round(((ece_dot + ece_wkt + ece_bnd) / 3.0) * 100.0, 2)
+    return {
+        "deliveries": int(np.sum(mask)),
+        "model_logloss": round(float(np.mean(model_losses[mask])), 4),
+        "baseline_logloss": round(float(np.mean(base_losses[mask])), 4),
+        "ece_mean_pct": ece_pct,
     }
 
 
@@ -232,6 +269,8 @@ def _compute_causal_priors(df: pd.DataFrame, train_mask: pd.Series) -> tuple:
 
 
 def train_all_models():
+    random.seed(RANDOM_SEED)
+    np.random.seed(RANDOM_SEED)
     os.makedirs(SAVED_DIR, exist_ok=True)
     os.makedirs(REPORT_DIR, exist_ok=True)
 
@@ -241,6 +280,12 @@ def train_all_models():
 
     df = pd.read_parquet(deliveries_path)
     matches_df = pd.read_parquet(matches_path)
+    min_date = str(df["date"].min())
+    max_date = str(df["date"].max())
+    min_year = int(min_date[:4])
+    max_year = int(max_date[:4])
+    data_version = f"cricsheet-ipl-{min_year}-{max_year}-sha256:{_file_sha256_short(deliveries_path)}"
+    git_commit = _git_commit_short()
 
     # Sort strictly chronologically so all priors are causal (past matches only)
     df = df.sort_values(["date", "match_id", "innings", "over", "ball"]).reset_index(drop=True)
@@ -303,7 +348,9 @@ def train_all_models():
         "bagging_freq": 5,
         "reg_lambda": 1.0,
         "verbose": -1,
-        "random_state": 42,
+        "random_state": RANDOM_SEED,
+        "deterministic": True,
+        "force_row_wise": True,
     }
 
     callbacks = [lgb.early_stopping(stopping_rounds=30, verbose=False)]
@@ -360,9 +407,9 @@ def train_all_models():
     model_ball_losses = -np.log(np.clip(y_test_pred_proba[np.arange(len(y_test_arr)), y_test_arr], eps, 1.0))
     base_ball_losses = -np.log(np.clip(y_test_baseline_proba[np.arange(len(y_test_arr)), y_test_arr], eps, 1.0))
 
-    test_df_meta = df.loc[test_mask, ["match_id", "phase", "innings", "target"]].copy()
+    test_df_meta = df.loc[test_mask, ["match_id", "phase", "innings", "target", "venue"]].copy()
     bootstrap_vs_baseline = _match_clustered_bootstrap_ci(
-        test_df_meta["match_id"].values, model_ball_losses, base_ball_losses, n_boot=300
+        test_df_meta["match_id"].values, model_ball_losses, base_ball_losses, n_boot=300, seed=RANDOM_SEED
     )
 
     # Ablation: State-Only (13 features without venue_par or causal player priors)
@@ -374,29 +421,21 @@ def train_all_models():
     so_logloss = float(log_loss(y_test, so_pred, labels=list(range(9))))
     so_ball_losses = -np.log(np.clip(so_pred[np.arange(len(y_test_arr)), y_test_arr], eps, 1.0))
     bootstrap_vs_state_only = _match_clustered_bootstrap_ci(
-        test_df_meta["match_id"].values, model_ball_losses, so_ball_losses, n_boot=300
+        test_df_meta["match_id"].values, model_ball_losses, so_ball_losses, n_boot=300, seed=RANDOM_SEED
     )
     print(f"  ECE Mean: {ece_mean_pct:.2f}% (dot={ece_dot*100:.2f}%, wkt={ece_wicket*100:.2f}%, bnd={ece_boundary*100:.2f}%)")
     print(f"  Ablation vs State-Only: {model_logloss:.4f} vs {so_logloss:.4f} (CI={bootstrap_vs_state_only['ci_95_low']}..{bootstrap_vs_state_only['ci_95_high']})")
 
-    # Slice Breakdown
-    slices = {"phase": {}, "innings": {}, "chase_size": {}}
+    # Slice Breakdown (phase, innings, chase_size, venue_group) with per-slice ECE
+    slices = {"phase": {}, "innings": {}, "chase_size": {}, "venue_group": {}}
     for ph in ["powerplay", "middle", "death"]:
         m_ph = (test_df_meta["phase"].values == ph)
         if np.any(m_ph):
-            slices["phase"][ph] = {
-                "deliveries": int(np.sum(m_ph)),
-                "model_logloss": round(float(np.mean(model_ball_losses[m_ph])), 4),
-                "baseline_logloss": round(float(np.mean(base_ball_losses[m_ph])), 4),
-            }
+            slices["phase"][ph] = _slice_eval(m_ph, y_test_arr, y_test_pred_proba, model_ball_losses, base_ball_losses)
     for inn in [1, 2]:
         m_in = (test_df_meta["innings"].values == inn)
         if np.any(m_in):
-            slices["innings"][str(inn)] = {
-                "deliveries": int(np.sum(m_in)),
-                "model_logloss": round(float(np.mean(model_ball_losses[m_in])), 4),
-                "baseline_logloss": round(float(np.mean(base_ball_losses[m_in])), 4),
-            }
+            slices["innings"][str(inn)] = _slice_eval(m_in, y_test_arr, y_test_pred_proba, model_ball_losses, base_ball_losses)
     chase_masks = {
         "<160": (test_df_meta["innings"].values == 2) & (test_df_meta["target"].values > 0) & (test_df_meta["target"].values < 160),
         "160-190": (test_df_meta["innings"].values == 2) & (test_df_meta["target"].values >= 160) & (test_df_meta["target"].values <= 190),
@@ -404,11 +443,34 @@ def train_all_models():
     }
     for label_c, m_c in chase_masks.items():
         if np.any(m_c):
-            slices["chase_size"][label_c] = {
-                "deliveries": int(np.sum(m_c)),
-                "model_logloss": round(float(np.mean(model_ball_losses[m_c])), 4),
-                "baseline_logloss": round(float(np.mean(base_ball_losses[m_c])), 4),
-            }
+            slices["chase_size"][label_c] = _slice_eval(m_c, y_test_arr, y_test_pred_proba, model_ball_losses, base_ball_losses)
+
+    top_venues = set(df["venue"].value_counts().head(6).index.tolist())
+    v_top_mask = test_df_meta["venue"].isin(top_venues).values
+    v_other_mask = ~v_top_mask
+    if np.any(v_top_mask):
+        slices["venue_group"]["top_6_venues"] = _slice_eval(v_top_mask, y_test_arr, y_test_pred_proba, model_ball_losses, base_ball_losses)
+    if np.any(v_other_mask):
+        slices["venue_group"]["other_venues"] = _slice_eval(v_other_mask, y_test_arr, y_test_pred_proba, model_ball_losses, base_ball_losses)
+
+    # Quantitative Release Gates (Task 1c / Section 10)
+    max_slice_ece = max(
+        s_metrics["ece_mean_pct"]
+        for group in slices.values()
+        for s_metrics in group.values()
+    )
+    gates = {
+        "beats_baseline_ci_excludes_zero": bool(model_logloss < baseline_logloss and bootstrap_vs_baseline["excludes_zero"]),
+        "overall_ece_under_2_pct": bool(ece_mean_pct < 2.0),
+        "every_slice_ece_under_4_pct": bool(max_slice_ece < 4.0),
+        "max_slice_ece_pct": round(float(max_slice_ece), 2),
+    }
+    gates["all_passed"] = bool(
+        gates["beats_baseline_ci_excludes_zero"]
+        and gates["overall_ece_under_2_pct"]
+        and gates["every_slice_ece_under_4_pct"]
+    )
+    print(f"  Release Gates: all_passed={gates['all_passed']}, max_slice_ece={gates['max_slice_ece_pct']}%")
 
     calibration_data = {
         "ece_mean_pct": ece_mean_pct,
@@ -506,7 +568,10 @@ def train_all_models():
         "model_version": "0.2.0",
         "format": "LightGBM Native Booster Text Format",
         "train_date": today_str,
-        "dataset": f"Cricsheet IPL Open Data ({int(df['season'].min())}-{int(df['season'].max())}, {len(matches_df):,} matches)",
+        "git_commit": git_commit,
+        "random_seed": RANDOM_SEED,
+        "data_version": data_version,
+        "dataset": f"Cricsheet IPL Open Data ({min_year}-{max_year}: {len(matches_df):,} matches, {len(df):,} deliveries, dates {min_date} to {max_date})",
         "model_scope": "IPL T20 ball-outcome model only (ODI/Test use statistical simulation approximations)",
         "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: >=2024)",
         "leakage_prevention": "All venue_par, batter_prior_*, bowler_prior_* features are strictly causal (shifted prior matches only); categorical encoders fit solely on <=2021 training rows.",
@@ -543,7 +608,17 @@ def train_all_models():
     # 11. Generate Reproducible Evaluation Report & Model Card
     report = {
         "timestamp": today_str,
-        "dataset": f"Cricsheet IPL Open Data ({int(df['season'].min())} - {int(df['season'].max())})",
+        "git_commit": git_commit,
+        "random_seed": RANDOM_SEED,
+        "data_version": data_version,
+        "dataset": f"Cricsheet IPL Open Data ({min_year}-{max_year}, {min_date} to {max_date})",
+        "row_counts": {
+            "matches_total": int(len(matches_df)),
+            "deliveries_total": int(len(df)),
+            "train_deliveries": int(len(X_train)),
+            "val_deliveries": int(len(X_val)),
+            "test_deliveries": int(len(X_test)),
+        },
         "matches_total": int(len(matches_df)),
         "deliveries_total": int(len(df)),
         "train_samples": int(len(X_train)),
@@ -551,6 +626,7 @@ def train_all_models():
         "test_samples": int(len(X_test)),
         "split_method": "Strict Time-Based (Train: <=2021, Val: 2022-2023, Test: >=2024)",
         "leakage_prevention": meta_artifact["leakage_prevention"],
+        "gates": gates,
         "models": {
             "ball_outcome_multiclass": {
                 "algorithm": "LightGBM Multiclass GBDT with Causal Player & Venue Skill Priors",
@@ -661,23 +737,24 @@ def train_all_models():
 
     report_md = f"""# PitchIQ Model Evaluation & Calibration Report
 
-**Prepared:** {today_str}  
+**Prepared:** {today_str} | **Git Commit:** `{git_commit}` | **Seed:** `{RANDOM_SEED}`  
+**Data Version:** `{data_version}` (`{min_date}` to `{max_date}`)  
 **Methodology:** Strict Time-based Splits (Train: <=2021 [{len(X_train):,} balls], Val: 2022-2023 [{len(X_val):,} balls], Holdout Test: >=2024 [{len(X_test):,} balls])  
 **Leakage Prevention:** Strictly causal pre-match `venue_par`, `batter_prior_*`, and `bowler_prior_*` features (prior matches only); categorical encoders fit solely on training rows.  
-**Dataset Scope:** IPL T20 Open Data ({len(df):,} deliveries across {len(matches_df):,} matches)
+**Dataset Scope:** Cricsheet IPL Open Data ({min_year}-{max_year}: {len(df):,} deliveries across {len(matches_df):,} matches)
 
 ---
 
-## 1. Ball Outcome Foundation Model (Multiclass LightGBM)
-The model predicts the 9-class probability distribution of the next IPL T20 delivery using match state, causal venue par, and causal batter/bowler skill priors.
-
-### Calibration & Loss Verification on >=2024 Holdout Set
+## 1. Ball Outcome Foundation Model & Release Gates (`all_passed={gates['all_passed']}`)
 | Metric | PitchIQ Model | Empirical Train Baseline | Status |
 |---|---|---|---|
-| **Multiclass Log Loss** | **{model_logloss:.4f}** | {baseline_logloss:.4f} | **Beats Baseline (+{logloss_impr_pct:.2f}%)** |
+| **Multiclass Log Loss** | **{model_logloss:.4f}** | {baseline_logloss:.4f} | **Beats Baseline (+{logloss_impr_pct:.2f}%, 95% CI {bootstrap_vs_baseline['ci_95_low']}..{bootstrap_vs_baseline['ci_95_high']})** |
+| **Mean ECE (%)** | **{ece_mean_pct:.2f}%** | < 2.00% gate | **{'PASS' if gates['overall_ece_under_2_pct'] else 'FAIL'}** |
+| **Max Slice ECE (%)** | **{gates['max_slice_ece_pct']:.2f}%** | < 4.00% gate | **{'PASS' if gates['every_slice_ece_under_4_pct'] else 'FAIL'}** |
 | **Wicket Brier Score** | **{model_wicket_brier:.5f}** | {base_wicket_brier:.5f} | **{'Beats' if model_wicket_brier < base_wicket_brier else 'Matches'} Baseline** |
 | **Dot Ball Brier Score** | **{model_dot_brier:.5f}** | {base_dot_brier:.5f} | **{'Beats' if model_dot_brier < base_dot_brier else 'Matches'} Baseline** |
 | **Boundary Brier Score** | **{model_boundary_brier:.5f}** | {base_boundary_brier:.5f} | **{'Beats' if model_boundary_brier < base_boundary_brier else 'Matches'} Baseline** |
+| **State-Only Ablation Log Loss** | **{model_logloss:.4f}** | {so_logloss:.4f} (13 state features) | **Skill Priors Lift CI {bootstrap_vs_state_only['ci_95_low']}..{bootstrap_vs_state_only['ci_95_high']}** |
 
 ---
 
@@ -704,7 +781,7 @@ The model predicts the 9-class probability distribution of the next IPL T20 deli
 - **Features ({len(feature_cols)} causal inputs)**: Match situation (`innings`, `over`, `ball`, `phase`, `current_score`, `wickets`, `balls_remaining`, `crr`, `target`, `runs_needed`, `rrr`), `batter_hand`, `bowler_type`, causal `venue_par`, causal **batter skill priors** (`sr`, `dot_pct`, `boundary_pct`, `out_pct`), and causal **bowler skill priors** (`econ`, `dot_pct`, `boundary_pct`, `wkt_pct`). This allows the model to differentiate star batters/bowlers from tailenders without data leakage.
 - **Non-ML Components**:
   - `simulate_test_match()` is a **parametric geometric/normal statistical approximation**, not a ball-by-ball ML model.
-  - `predict_top_scorer()` simulates **individual Gamma run distributions** parameterized by recent average, strike rate, and batting position (not a coupled 11-player innings simulation).
+  - `predict_top_scorer()` for T20/ODI runs the **coupled ball-by-ball lineup simulation**; Test uses a parametric distribution.
   - `ball_tracking.py` is a **deterministic 3D aerodynamic physics simulator** from manual/radar parameters; it has **no video/camera tracking**.
 
 ---
