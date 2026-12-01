@@ -1,0 +1,7 @@
+{
+  "checked_at": "2026-12-01T13:17:07.421533",
+  "source_jsonl": "staging_chk_01.jsonl",
+  "events_replayed": 6,
+  "deterministic_identical": true,
+  "status": "PASS"
+}

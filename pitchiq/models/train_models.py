@@ -955,6 +955,11 @@ def train_all_models():
     with open(os.path.join(REPORT_DIR, "model_card.md"), "w", encoding="utf-8") as f:
         f.write(model_card_md)
 
+    if gates.get("all_passed", False):
+        from pitchiq.models.versioning import snapshot_current_model
+        snap_id = snapshot_current_model(note=f"commit={git_commit} logloss={model_logloss:.4f}")
+        report["model_snapshot_id"] = snap_id
+
     print(f"Evaluation report generated successfully at {report_json_path}")
     return report
 

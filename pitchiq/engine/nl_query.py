@@ -42,6 +42,18 @@ class PitchIQQueryEngine:
                 "sql": sql_query
             }
 
+        # Defense-in-depth: block DDL/DML/filesystem keywords anywhere outside string literals
+        forbidden = re.search(
+            r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|COPY|EXPORT|IMPORT|PRAGMA|CALL)\b",
+            upper,
+        )
+        if forbidden:
+            return {
+                "success": False,
+                "error": f"Forbidden SQL keyword '{forbidden.group(1)}' in read-only query.",
+                "sql": sql_query
+            }
+
         try:
             con = self.get_connection()
             if params:

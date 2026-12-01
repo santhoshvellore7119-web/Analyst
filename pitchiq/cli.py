@@ -104,6 +104,19 @@ def cmd_adapt(args):
         print(f"  [FAILED] Adaptation failed: {res.get('message')}")
         sys.exit(1)
 
+def cmd_rollback(args):
+    """Rolls back saved model artifacts to the previous immutable version snapshot."""
+    from pitchiq.models.versioning import list_versions, rollback_model
+    if getattr(args, "list_versions", False):
+        print("Available model snapshots:", list_versions())
+        return
+    res = rollback_model(target_version=getattr(args, "version", None))
+    if res.get("success"):
+        print(f"[OK] Rolled back {res['previous_version']} -> {res['rolled_back_to']} (files: {res['restored_files']})")
+    else:
+        print(f"[FAILED] Rollback failed: {res.get('error')}")
+        sys.exit(1)
+
 def main():
     parser = argparse.ArgumentParser(
         prog="pitchiq",
@@ -140,6 +153,11 @@ def main():
     rep_parser.add_argument("--force-download", action="store_true", help="Re-download Cricsheet archive even if present")
     rep_parser.add_argument("--rebuild", action="store_true", help="Force full re-parse of archive instead of incremental")
 
+    # rollback command
+    rb_parser = subparsers.add_parser("rollback", help="Roll back active model artifacts to a previous immutable snapshot")
+    rb_parser.add_argument("--version", default=None, help="Target snapshot version ID (defaults to previous snapshot)")
+    rb_parser.add_argument("--list", dest="list_versions", action="store_true", help="List available snapshots")
+
     args = parser.parse_args()
 
     if args.command is None or args.command == "run":
@@ -161,6 +179,8 @@ def main():
         cmd_adapt(args)
     elif args.command == "reproduce":
         cmd_reproduce(args)
+    elif args.command == "rollback":
+        cmd_rollback(args)
 
 if __name__ == "__main__":
     main()

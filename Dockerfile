@@ -6,7 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install system build essentials for scientific wheels if needed
+# Install runtime dependencies cleanly
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgomp1 \
     curl \
@@ -17,14 +17,16 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY pitchiq ./pitchiq
 COPY reports ./reports
+COPY scripts ./scripts
 COPY tests ./tests
-COPY start_pitchiq.py README.md DATA_LICENSE.md LICENSE .env.example ./
+COPY start_pitchiq.py README.md DATA_LICENSE.md LICENSE LIVE_TESTING.md .env.example ./
 
-RUN pip install --no-deps -e .
+RUN pip install --no-deps -e . && useradd --create-home pitchiq && chown -R pitchiq:pitchiq /app
+USER pitchiq
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD curl -f http://127.0.0.1:8000/health || exit 1
 
-CMD ["uvicorn", "pitchiq.api.server:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "pitchiq.api.server:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]

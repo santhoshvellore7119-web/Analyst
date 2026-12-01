@@ -7,10 +7,13 @@ live health/metrics monitoring, manual scorer endpoints, and natural language qu
 import os
 import json
 import time
+import logging
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict, Any
 
@@ -54,25 +57,88 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+_allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000")
+ALLOWED_ORIGINS = [o.strip() for o in _allowed_origins_raw.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+)
+
+_structured_logger = logging.getLogger("pitchiq.access")
+if not _structured_logger.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(message)s"))
+    _structured_logger.addHandler(_h)
+    _structured_logger.setLevel(logging.INFO)
+
+_RATE_BUCKETS: Dict[str, deque] = defaultdict(deque)
+
 # Mount static files
 if os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 @app.middleware("http")
 async def audit_log_middleware(request: Request, call_next):
-    """Logs every API call with latency and status code for auditability."""
+    """Enforces /v1 API key auth & rate limiting and emits structured JSON access logs."""
     t0 = time.time()
+    path = request.url.path
+    client_host = request.client.host if request.client else "unknown"
+
+    if path.startswith("/v1"):
+        configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
+        require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes")
+        provided_key = request.headers.get("X-API-Key", "").strip()
+        if not provided_key:
+            auth_hdr = request.headers.get("Authorization", "")
+            if auth_hdr.lower().startswith("bearer "):
+                provided_key = auth_hdr[7:].strip()
+
+        if (configured_keys or require_key) and provided_key not in configured_keys:
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key for /v1 endpoint."})
+
+        rate_limit = int(os.getenv("PITCHIQ_RATE_LIMIT_PER_MIN", "120"))
+        if rate_limit > 0:
+            bucket_id = provided_key or client_host
+            now = time.time()
+            dq = _RATE_BUCKETS[bucket_id]
+            while dq and (now - dq[0]) > 60.0:
+                dq.popleft()
+            if len(dq) >= rate_limit:
+                return JSONResponse(
+                    status_code=429,
+                    headers={"Retry-After": "60"},
+                    content={"detail": f"Rate limit exceeded ({rate_limit} requests/min)."},
+                )
+            dq.append(now)
+
     response = await call_next(request)
-    if request.url.path.startswith("/v1") or request.url.path.startswith("/api"):
-        API_AUDIT_LOGS.append({
+    latency_ms = round((time.time() - t0) * 1000.0, 2)
+    if path.startswith("/v1") or path.startswith("/api") or path in ("/health", "/metrics"):
+        entry = {
+            "ts": round(time.time(), 3),
+            "level": "INFO",
             "method": request.method,
-            "path": request.url.path,
+            "path": path,
             "status_code": response.status_code,
-            "latency_ms": round((time.time() - t0) * 1000.0, 2),
-            "timestamp": time.time(),
-        })
-        if len(API_AUDIT_LOGS) > 500:
-            API_AUDIT_LOGS.pop(0)
+            "latency_ms": latency_ms,
+            "client": client_host,
+        }
+        _structured_logger.info(json.dumps(entry))
+        if path.startswith("/v1") or path.startswith("/api"):
+            API_AUDIT_LOGS.append(
+                {
+                    "method": request.method,
+                    "path": path,
+                    "status_code": response.status_code,
+                    "latency_ms": latency_ms,
+                    "timestamp": entry["ts"],
+                }
+            )
+            if len(API_AUDIT_LOGS) > 500:
+                API_AUDIT_LOGS.pop(0)
     return response
 
 # Request Models
@@ -175,6 +241,33 @@ async def metrics():
         "active_websocket_connections": len(live_feed.active_connections),
         "events_processed_total": live_feed.event_counter
     }
+
+@app.get("/api/legal")
+async def get_legal_info():
+    """Returns data licensing attribution, disclaimer, and live provider compliance terms."""
+    return {
+        "cricsheet_attribution": "Historical match and ball-by-ball archives sourced from Cricsheet under the Open Data Commons Attribution License (ODC-By v1.0 for JSON/CSV/YAML; CC BY 4.0 for XML). See DATA_LICENSE.md.",
+        "not_a_betting_tool": "PitchIQ is a statistical research and cricket analytics platform. Probabilities and simulations do not constitute financial, wagering, or betting advice.",
+        "live_provider_terms": "External live feeds (CricketData.org, Sportmonks, RapidAPI Cricbuzz) require your own commercial or developer API keys and must comply with each provider's Terms of Service.",
+        "ball_tracking_disclosure": "3D trajectories use deterministic aerodynamic physics calculations from manual/radar speed parameters; no computer-vision camera tracking is performed.",
+    }
+
+@app.get("/legal", response_class=HTMLResponse)
+async def legal_page():
+    return """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PitchIQ Legal &amp; Data Attribution</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b0f19;color:#e2e8f0;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.6}
+h1,h2{color:#38bdf8}section{background:#111827;border:1px solid #1e293b;border-radius:10px;padding:16px 20px;margin:16px 0}
+a{color:#34d399}</style></head><body>
+<h1>PitchIQ Legal Notice &amp; Data Attribution</h1>
+<section><h2>1. Cricsheet Open Data Attribution (ODC-By v1.0)</h2>
+<p>Historical cricket ball-by-ball JSON archives are provided by <strong>Cricsheet</strong> under the <strong>Open Data Commons Attribution License (ODC-By v1.0)</strong> (CC BY 4.0 applies to XML files). See <code>DATA_LICENSE.md</code> for full terms.</p></section>
+<section><h2>2. Analytical &amp; Educational Disclaimer (Not a Betting Tool)</h2>
+<p>PitchIQ is an analytical and educational cricket modeling platform. Win probabilities, score projections, and tactical outputs are statistical estimates and are <strong>not</strong> betting, wagering, or financial advice.</p></section>
+<section><h2>3. Commercial Live API Terms</h2>
+<p>Optional live data integrations (CricketData.org, Sportmonks, RapidAPI Cricbuzz) require user-supplied API keys and are governed strictly by each provider's license and redistribution terms.</p></section>
+<section><h2>4. Physics Solver vs. Video Tracking</h2>
+<p>3D trajectory plots and LBW paths are generated by a deterministic aerodynamic physics solver from user or radar inputs. PitchIQ contains no computer-vision or broadcast video ball tracking.</p></section>
+<p><a href="/">&larr; Return to PitchIQ Dashboard</a></p></body></html>"""
 
 # WebSocket Real-Time Endpoint
 @app.websocket("/ws/live")

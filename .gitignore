@@ -26,5 +26,7 @@ htmlcov/
 env/
 venv/
 pitchiq/data/recordings/*.jsonl
+pitchiq/models/saved/versions/
+pitchiq/models/saved/current_version.txt
 .DS_Store
 Thumbs.db
