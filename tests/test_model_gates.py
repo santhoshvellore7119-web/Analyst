@@ -64,6 +64,33 @@ class TestModelReleaseGatesAndV1Api(unittest.TestCase):
         )
         self.assertGreater(high_score["win_probability"], low_score["win_probability"])
 
+        few_wkts = simulator.simulate_innings(
+            {"innings": 2, "over": 12, "current_score": 100, "target": 175, "wickets": 1, "balls_remaining": 48},
+            n_sims=3000, seed=99,
+        )
+        many_wkts = simulator.simulate_innings(
+            {"innings": 2, "over": 12, "current_score": 100, "target": 175, "wickets": 7, "balls_remaining": 48},
+            n_sims=3000, seed=99,
+        )
+        self.assertLessEqual(many_wkts["win_probability"], few_wkts["win_probability"])
+
+        # Incomplete lineup must report lineup_known=False and widen interval instead of inventing Batter 3..11
+        full_xi = ["V Kohli", "F du Plessis", "RM Patidar", "GJ Maxwell", "KD Karthik", "MK Lomror", "Swapnil Singh", "KV Sharma", "Mohammed Siraj", "Yash Dayal", "LH Ferguson"]
+        r_unknown = simulator.simulate_innings(
+            {"innings": 2, "over": 4, "current_score": 38, "target": 175, "wickets": 0, "balls_remaining": 96, "batter": "V Kohli", "non_striker": "F du Plessis"},
+            n_sims=2000, seed=42,
+        )
+        r_known = simulator.simulate_innings(
+            {"innings": 2, "over": 4, "current_score": 38, "target": 175, "wickets": 0, "balls_remaining": 96, "batter": "V Kohli", "non_striker": "F du Plessis"},
+            n_sims=2000, seed=42, lineup=full_xi,
+        )
+        self.assertFalse(r_unknown["lineup_known"])
+        self.assertIsNotNone(r_unknown["uncertainty_note"])
+        self.assertTrue(r_known["lineup_known"])
+        width_unk = r_unknown["win_prob_interval_80"][1] - r_unknown["win_prob_interval_80"][0]
+        width_kn = r_known["win_prob_interval_80"][1] - r_known["win_prob_interval_80"][0]
+        self.assertGreaterEqual(width_unk, width_kn)
+
     def test_03_deterministic_replay_and_10k_latency_sla(self):
         """Enforces D5 byte-for-byte determinism with fixed seed and <5s budget for 10,000 paths."""
         state = {"innings": 2, "over": 8, "current_score": 68, "target": 178, "wickets": 2, "balls_remaining": 72}

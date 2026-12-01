@@ -1,0 +1,51 @@
+{
+  "seasons": "2022-2025",
+  "innings_evaluated": 583,
+  "win_prob_checkpoints": 2279,
+  "win_probability": {
+    "simulator_logloss": 0.5999,
+    "resource_baseline_logloss": 0.6519,
+    "simulator_brier": 0.20313,
+    "resource_baseline_brier": 0.22999,
+    "ece_overall_pct": 5.95,
+    "ece_by_over_pct": {
+      "over_0": 9.3,
+      "over_5": 7.66,
+      "over_10": 7.65,
+      "over_15": 4.83
+    },
+    "beats_baseline": true
+  },
+  "score_projection": {
+    "first_innings_evaluated": 288,
+    "interval_80_coverage_pct": 75.35,
+    "median_mae_runs": 29.3
+  },
+  "top_scorer": {
+    "simulator_top1_pct": 25.69,
+    "baseline_top1_pct": 23.44,
+    "simulator_top3_pct": 62.15,
+    "baseline_top3_pct": 61.28,
+    "beats_baseline": true
+  },
+  "milestones": {
+    "30_plus": {
+      "actual_rate": 0.3808,
+      "mean_pred": 0.3357,
+      "brier": 0.23826,
+      "baseline_brier": 0.23579
+    },
+    "50_plus": {
+      "actual_rate": 0.1846,
+      "mean_pred": 0.1641,
+      "brier": 0.14871,
+      "baseline_brier": 0.15049
+    },
+    "100_plus": {
+      "actual_rate": 0.0152,
+      "mean_pred": 0.0138,
+      "brier": 0.01493,
+      "baseline_brier": 0.015
+    }
+  }
+}

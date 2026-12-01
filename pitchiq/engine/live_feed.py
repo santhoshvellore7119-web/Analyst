@@ -74,6 +74,7 @@ class LiveFeedManager:
         self.start_time: float = time.time()
         self.last_event_timestamp: Optional[float] = None
         self.last_win_prob: float = 0.5
+        self.current_lineup: Optional[List[str]] = None
         self.webhooks: List[Dict[str, Any]] = []
         self.alert_history: List[Dict[str, Any]] = []
 
@@ -267,6 +268,18 @@ class LiveFeedManager:
                 state_mgr.ball = int(round((overs_flt - int(overs_flt)) * 10))
                 state_mgr.legal_balls = state_mgr.over * 6 + state_mgr.ball
 
+        # Extract real batting lineup from provider scorecard if available
+        extracted_lineup: List[str] = []
+        if isinstance(scorecard, dict):
+            sc_list = scorecard.get("scorecard", [])
+            if isinstance(sc_list, list) and sc_list:
+                last_inn = sc_list[-1]
+                for b_row in last_inn.get("batting", []):
+                    b_info = b_row.get("batsman", b_row)
+                    if isinstance(b_info, dict) and b_info.get("name"):
+                        extracted_lineup.append(str(b_info["name"]))
+        self.current_lineup = extracted_lineup if len(extracted_lineup) >= 2 else None
+
         # Step 7: Configure live feed engine
         if self.adapter:
             await self.adapter.close()
@@ -379,10 +392,12 @@ class LiveFeedManager:
             "runs_needed": delivery.runs_needed,
             "rrr": delivery.rrr if hasattr(delivery, "rrr") and delivery.rrr > 0 else (round((delivery.runs_needed * 6.0) / max(1, delivery.balls_remaining), 2) if delivery.innings in [2, 4] and delivery.target > 0 else 0.0),
             "batter": delivery.batter,
+            "non_striker": delivery.non_striker,
             "bowler": delivery.bowler,
             "batter_hand": delivery.batter_hand,
             "bowler_type": delivery.bowler_type,
-            "venue": venue_name
+            "venue": venue_name,
+            "lineup": self.current_lineup,
         }
 
         # Record raw event if recording is active

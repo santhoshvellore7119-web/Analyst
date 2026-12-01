@@ -60,15 +60,17 @@ class PitchIQSimulator:
             except Exception as e:
                 print(f"Warning loading LightGBM native model: {e}")
 
-    def get_ball_outcome_probs(self, state: dict) -> np.ndarray:
-        """
-        Predict outcome probabilities for the current ball using the trained LightGBM model.
-        Returns array of length 9: [dot, 1, 2, 3, 4, 5, 6, wicket, extra].
-        """
+    def _predict_batch_probs(self, states_mat: np.ndarray) -> np.ndarray:
+        """Predicts 9-class ball outcome probabilities for a batch of state feature rows."""
         if self.model is None:
-            return self.baseline_probs
+            return np.tile(self.baseline_probs, (len(states_mat), 1))
+        n_expected = self.model.num_feature()
+        probs = self.model.predict(states_mat[:, :n_expected])
+        probs = np.maximum(probs, 1e-9)
+        return probs / probs.sum(axis=1, keepdims=True)
 
-        over = state.get("over", 0)
+    def _build_feature_row(self, state: dict) -> np.ndarray:
+        over = int(state.get("over", 0))
         phase_str = state.get("phase") or ("powerplay" if over < 6 else ("middle" if over < 15 else "death"))
         phase_enc = self.encoders.get("phase", {}).get(str(phase_str).lower(), -1)
         hand_enc = self.encoders.get("batter_hand", {}).get(str(state.get("batter_hand", "RHB")), -1)
@@ -79,7 +81,7 @@ class PitchIQSimulator:
         bat_p = self.batter_priors.get(state.get("batter", ""), self.batter_defaults)
         bowl_p = self.bowler_priors.get(state.get("bowler", ""), self.bowler_defaults)
 
-        features = [
+        return np.array([
             state.get("innings", 1),
             over,
             state.get("ball", 1),
@@ -102,7 +104,17 @@ class PitchIQSimulator:
             bowl_p.get("dot_pct", self.bowler_defaults["dot_pct"]),
             bowl_p.get("boundary_pct", self.bowler_defaults["boundary_pct"]),
             bowl_p.get("wkt_pct", self.bowler_defaults["wkt_pct"]),
-        ]
+        ], dtype=float)
+
+    def get_ball_outcome_probs(self, state: dict) -> np.ndarray:
+        """
+        Predict outcome probabilities for the current ball using the trained LightGBM model.
+        Returns array of length 9: [dot, 1, 2, 3, 4, 5, 6, wicket, extra].
+        """
+        if self.model is None:
+            return self.baseline_probs
+
+        features = self._build_feature_row(state)
         n_expected = self.model.num_feature()
         X = np.array([features[:n_expected]], dtype=float)
         probs = self.model.predict(X)[0]
@@ -120,20 +132,18 @@ class PitchIQSimulator:
         wkt_mult = float(np.clip(out_pct / max(0.02, self.batter_defaults["out_pct"]), 0.60, 1.80))
         return sr_mult, wkt_mult
 
-    def simulate_innings(
+    def _run_coupled_paths(
         self,
         state: dict,
-        n_sims: int = 5000,
-        seed: Optional[int] = None,
-        lineup: Optional[List[Dict[str, Any]]] = None,
-    ) -> dict:
+        n_sims: int,
+        rng: np.random.Generator,
+        lineup_specs: List[Dict[str, Any]],
+    ) -> tuple:
         """
-        Coupled vectorized ball-by-ball Monte Carlo innings simulator.
-        Advances score, wickets, overs, phase acceleration, strike rotation,
-        and batter lineup substitutions across the exact same N paths so win probability,
-        projected score percentiles, top-scorer odds, and milestone odds are mutually consistent.
+        Core vectorized ball-by-ball simulator updating LightGBM probabilities once per over
+        and re-drawing legal balls after wides/no-balls.
+        Returns (sim_scores, sim_wkts, batter_runs, base_probs).
         """
-        rng = np.random.default_rng(seed)
         innings = int(state.get("innings", 1))
         current_score = int(state.get("current_score", 0))
         wickets = int(state.get("wickets", 0))
@@ -145,63 +155,19 @@ class PitchIQSimulator:
         max_balls = 300 if fmt == "ODI" else 120
         start_legal_ball = max(0, max_balls - balls_remaining)
 
-        # Already finished state (target reached, all out, or no balls left)
-        if innings == 2 and target > 0 and current_score >= target:
-            return {
-                "projected_score": current_score,
-                "mean_score": float(current_score),
-                "p10": current_score,
-                "p50": current_score,
-                "p90": current_score,
-                "win_probability": 1.0,
-                "win_prob_interval_80": [1.0, 1.0],
-                "pressure_index": 0.0,
-                "simulations": n_sims,
-                "drivers": ["Target already achieved"],
-            }
-
-        if balls_remaining == 0 or wickets >= 10:
-            win_p = 1.0 if (innings == 2 and target > 0 and current_score >= target) else (0.0 if innings == 2 else round(float(1.0 / (1.0 + np.exp(-1.4 * ((current_score - par) / 18.0)))), 3))
-            return {
-                "projected_score": current_score,
-                "mean_score": float(current_score),
-                "p10": current_score,
-                "p50": current_score,
-                "p90": current_score,
-                "win_probability": win_p,
-                "win_prob_interval_80": [win_p, win_p],
-                "pressure_index": 100.0 if (innings == 2 and win_p == 0.0) else 50.0,
-                "simulations": n_sims,
-                "drivers": ["Innings complete" if balls_remaining == 0 else "All out"],
-            }
-
-        base_probs = self.get_ball_outcome_probs(state).astype(np.float64)
-        base_probs = np.maximum(base_probs, 1e-9)
-        base_probs = base_probs / base_probs.sum()
-
-        # Prepare coupled batting lineup multipliers
-        if not lineup:
-            striker_name = state.get("batter", "Striker")
-            non_striker_name = state.get("non_striker", "Non-Striker")
-            lineup_specs = [{"name": striker_name}, {"name": non_striker_name}] + [
-                {"name": f"Batter {i}", "average": max(10.0, 26.0 - i * 1.8), "strike_rate": max(95.0, 130.0 - i * 3.0)}
-                for i in range(3, 12)
-            ]
-        else:
-            lineup_specs = list(lineup)
-            while len(lineup_specs) < 11:
-                idx_fill = len(lineup_specs) + 1
-                lineup_specs.append({"name": f"Batter {idx_fill}", "average": 14.0, "strike_rate": 105.0})
-
         n_batters = len(lineup_specs)
         sr_mults = np.ones(n_batters, dtype=np.float64)
         wkt_mults = np.ones(n_batters, dtype=np.float64)
         for idx_b, b_spec in enumerate(lineup_specs):
-            avg_h = float(b_spec["average"]) if b_spec.get("average") is not None else None
-            sr_h = float(b_spec["strike_rate"]) if b_spec.get("strike_rate") is not None else None
-            s_m, w_m = self._batter_skill_multipliers(b_spec.get("name", ""), avg_h, sr_h)
-            sr_mults[idx_b] = s_m
-            wkt_mults[idx_b] = w_m
+            b_name = b_spec.get("name", "__UNKNOWN_BATTER__")
+            if b_name != "__UNKNOWN_BATTER__":
+                avg_h = float(b_spec["average"]) if b_spec.get("average") is not None else None
+                sr_h = float(b_spec["strike_rate"]) if b_spec.get("strike_rate") is not None else None
+                sr_mults[idx_b], wkt_mults[idx_b] = self._batter_skill_multipliers(b_name, avg_h, sr_h)
+
+        base_feature_row = self._build_feature_row(state)
+        base_probs = self._predict_batch_probs(base_feature_row[None, :])[0]
+        phase_map = self.encoders.get("phase", {"death": 0, "middle": 1, "powerplay": 2})
 
         runs_map = np.array([0, 1, 2, 3, 4, 0, 6, 0, 1], dtype=np.int32)
         bat_runs_map = np.array([0, 1, 2, 3, 4, 0, 6, 0, 0], dtype=np.int32)
@@ -214,6 +180,7 @@ class PitchIQSimulator:
         batter_runs = np.zeros((n_sims, n_batters), dtype=np.int32)
         row_idx = np.arange(n_sims)
 
+        over_probs_arr = None
         for step in range(balls_remaining):
             active = sim_wkts < 10
             if innings == 2 and target > 0:
@@ -225,57 +192,59 @@ class PitchIQSimulator:
             ball_abs = start_legal_ball + step
             over_now = ball_abs // 6
 
-            # Dynamic phase adjustment across remaining overs
-            step_probs = base_probs.copy()
-            if fmt == "T20":
-                if over_now < 6:
-                    step_probs[4] *= 1.10
-                elif balls_left_now <= 30:
-                    step_probs[4] *= 1.30
-                    step_probs[6] *= 1.40
-                    step_probs[7] *= 1.25
-                    step_probs[0] *= 0.82
-            elif fmt == "ODI":
-                if over_now < 10:
-                    step_probs[6] *= 0.70
-                    step_probs[0] *= 1.15
-                elif balls_left_now <= 60:
-                    step_probs[4] *= 1.25
-                    step_probs[6] *= 1.35
-                    step_probs[7] *= 1.20
+            if step == 0 or (ball_abs % 6 == 0):
+                X_batch = np.tile(base_feature_row, (10, 1))
+                mean_sc = float(np.mean(sim_scores))
+                crr_now = (mean_sc * 6.0 / max(1, ball_abs)) if ball_abs > 0 else (par / 20.0)
+                ph_str = "powerplay" if over_now < 6 else ("middle" if over_now < 15 else "death")
+                ph_id = phase_map.get(ph_str, 1)
+                for w_v in range(10):
+                    w_mask = (sim_wkts == w_v)
+                    sc_w = float(np.mean(sim_scores[w_mask])) if np.any(w_mask) else mean_sc
+                    crr_w = (sc_w * 6.0 / max(1, ball_abs)) if ball_abs > 0 else crr_now
+                    X_batch[w_v, 1] = over_now
+                    X_batch[w_v, 2] = 3
+                    X_batch[w_v, 3] = ph_id
+                    X_batch[w_v, 4] = sc_w
+                    X_batch[w_v, 5] = w_v
+                    X_batch[w_v, 6] = balls_left_now
+                    X_batch[w_v, 7] = crr_w
+                    if innings == 2 and target > 0:
+                        rem_runs = max(0.0, target - sc_w)
+                        X_batch[w_v, 9] = rem_runs
+                        X_batch[w_v, 10] = rem_runs * 6.0 / max(1, balls_left_now)
 
-            step_probs = step_probs / step_probs.sum()
+                over_probs_arr = self._predict_batch_probs(X_batch)
 
-            # Vectorized inverse-CDF draw modulated by active striker's skill
-            s_mult = sr_mults[striker_idx]
-            w_mult = wkt_mults[striker_idx]
-
-            p_mat = np.broadcast_to(step_probs, (n_sims, 9)).copy()
-            p_mat[:, 4] *= s_mult
-            p_mat[:, 6] *= s_mult
-            p_mat[:, 7] *= w_mult
+            p_mat = over_probs_arr[np.clip(sim_wkts, 0, 9)].copy()
+            p_mat[:, 4] *= sr_mults[striker_idx]
+            p_mat[:, 6] *= sr_mults[striker_idx]
+            p_mat[:, 7] *= wkt_mults[striker_idx]
             p_mat /= p_mat.sum(axis=1, keepdims=True)
 
             cdf = np.cumsum(p_mat, axis=1)
             cdf[:, -1] = 1.0
-            u = rng.random(n_sims)[:, None]
-            outcomes = np.argmax(cdf >= u, axis=1)
+            outcomes = np.argmax(cdf >= rng.random(n_sims)[:, None], axis=1)
 
             r_gain = np.where(active, runs_map[outcomes], 0)
             b_gain = np.where(active, bat_runs_map[outcomes], 0)
-            is_w = active & (outcomes == 7)
+            is_extra = active & (outcomes == 8)
+            if np.any(is_extra):
+                outcomes2 = np.argmax(cdf >= rng.random(n_sims)[:, None], axis=1)
+                r_gain = r_gain + np.where(is_extra, runs_map[outcomes2], 0)
+                b_gain = b_gain + np.where(is_extra, bat_runs_map[outcomes2], 0)
+                is_w = active & ((outcomes == 7) | (is_extra & (outcomes2 == 7)))
+            else:
+                is_w = active & (outcomes == 7)
 
             sim_scores += r_gain
             batter_runs[row_idx, striker_idx] += b_gain
 
-            # Wicket brings in next batter
             if np.any(is_w):
                 sim_wkts = np.where(is_w, sim_wkts + 1, sim_wkts)
-                new_s = np.minimum(next_batter_idx, n_batters - 1)
-                striker_idx = np.where(is_w, new_s, striker_idx)
+                striker_idx = np.where(is_w, np.minimum(next_batter_idx, n_batters - 1), striker_idx)
                 next_batter_idx = np.where(is_w, np.minimum(next_batter_idx + 1, n_batters - 1), next_batter_idx)
 
-            # Strike rotation on odd runs (1, 3) and end of over
             odd_rot = active & (~is_w) & ((b_gain == 1) | (b_gain == 3))
             if np.any(odd_rot):
                 tmp = striker_idx.copy()
@@ -287,22 +256,95 @@ class PitchIQSimulator:
                 striker_idx = np.where(active, non_striker_idx, striker_idx)
                 non_striker_idx = np.where(active, tmp, non_striker_idx)
 
+        return sim_scores, sim_wkts, batter_runs, base_probs
+
+    def simulate_innings(
+        self,
+        state: dict,
+        n_sims: int = 5000,
+        seed: Optional[int] = None,
+        lineup: Optional[List[Dict[str, Any]]] = None,
+    ) -> dict:
+        """
+        Coupled vectorized ball-by-ball Monte Carlo innings simulator.
+        """
+        rng = np.random.default_rng(seed)
+        innings = int(state.get("innings", 1))
+        current_score = int(state.get("current_score", 0))
+        wickets = int(state.get("wickets", 0))
+        balls_remaining = max(0, int(state.get("balls_remaining", 120)))
+        target = int(state.get("target", 0))
+        venue = state.get("venue", "")
+        par = self.venue_par.get(venue, self.global_par)
+        fmt = str(state.get("format", "T20")).upper()
+        max_balls = 300 if fmt == "ODI" else 120
+
+        if innings == 2 and target > 0 and current_score >= target:
+            return {
+                "projected_score": current_score,
+                "mean_score": float(current_score),
+                "p10": current_score, "p50": current_score, "p90": current_score,
+                "win_probability": 1.0, "win_prob_interval_80": [1.0, 1.0],
+                "pressure_index": 0.0, "simulations": n_sims,
+                "drivers": ["Target already achieved"],
+            }
+
+        if balls_remaining == 0 or wickets >= 10:
+            win_p = 1.0 if (innings == 2 and target > 0 and current_score >= target) else (0.0 if innings == 2 else round(float(1.0 / (1.0 + np.exp(-1.15 * ((current_score - par) / 27.0)))), 3))
+            return {
+                "projected_score": current_score,
+                "mean_score": float(current_score),
+                "p10": current_score, "p50": current_score, "p90": current_score,
+                "win_probability": win_p, "win_prob_interval_80": [win_p, win_p],
+                "pressure_index": 100.0 if (innings == 2 and win_p == 0.0) else 50.0,
+                "simulations": n_sims,
+                "drivers": ["Innings complete" if balls_remaining == 0 else "All out"],
+            }
+
+        resolved_input = lineup or state.get("lineup")
+        lineup_known = bool(resolved_input and len(resolved_input) >= max(2, 11 - wickets))
+
+        if not resolved_input:
+            striker_name = state.get("batter", "")
+            non_striker_name = state.get("non_striker", "")
+            lineup_specs = []
+            if striker_name:
+                lineup_specs.append({"name": striker_name})
+            if non_striker_name and non_striker_name != striker_name:
+                lineup_specs.append({"name": non_striker_name})
+            while len(lineup_specs) < 11:
+                lineup_specs.append({"name": "__UNKNOWN_BATTER__"})
+        else:
+            lineup_specs = [
+                ({"name": item} if isinstance(item, str) else dict(item))
+                for item in resolved_input
+            ]
+            while len(lineup_specs) < 11:
+                lineup_specs.append({"name": "__UNKNOWN_BATTER__"})
+
+        sim_scores, _, batter_runs, base_probs = self._run_coupled_paths(state, n_sims, rng, lineup_specs)
+
         p10 = int(np.percentile(sim_scores, 10))
         p50 = int(np.percentile(sim_scores, 50))
         p90 = int(np.percentile(sim_scores, 90))
         mean_score = round(float(np.mean(sim_scores)), 1)
 
+        if not lineup_known:
+            spread = max(8, int(round((p90 - p10) * 0.20)))
+            p10 = max(current_score, p10 - spread // 2)
+            p90 = p90 + spread // 2
+
+        uncertainty_scale = 1.0 if lineup_known else 1.5
         if innings == 2 and target > 0:
             win_flags = (sim_scores >= target).astype(np.float64)
             win_p = round(float(np.mean(win_flags)), 3)
-            # 80% normal-approx confidence interval on Monte Carlo probability + sample spread
             se = float(np.sqrt(max(1e-6, win_p * (1.0 - win_p)) / max(1, n_sims)))
-            margin = max(0.02, 1.2816 * se)
+            margin = max(0.02, 1.2816 * se) * uncertainty_scale
             iv_low = round(max(0.0, win_p - margin), 3)
             iv_high = round(min(1.0, win_p + margin), 3)
         else:
-            z_scores = (sim_scores - par) / 18.0
-            win_probs_per_sim = 1.0 / (1.0 + np.exp(-1.4 * z_scores))
+            z_scores = (sim_scores - par) / (27.0 * uncertainty_scale)
+            win_probs_per_sim = 1.0 / (1.0 + np.exp(-1.15 * z_scores))
             win_p = round(float(np.mean(win_probs_per_sim)), 3)
             iv_low = round(float(np.percentile(win_probs_per_sim, 10)), 3)
             iv_high = round(float(np.percentile(win_probs_per_sim, 90)), 3)
@@ -315,21 +357,27 @@ class PitchIQSimulator:
             crr = current_score / max(1.0, (max_balls - balls_remaining) / 6.0)
             pressure = min(100.0, max(0.0, (8.5 - crr) * 6.0 + wickets * 4.0))
 
-        # Top-scorer probabilities from exact same simulated batter trajectories
-        top_idx = np.argmax(batter_runs[:, :len(lineup_specs)], axis=1)
-        top_counts = np.bincount(top_idx, minlength=len(lineup_specs))
+        # Top-scorer probabilities from exact same simulated trajectories (real named batters only)
+        named_indices = [idx_b for idx_b, b_spec in enumerate(lineup_specs) if b_spec.get("name") != "__UNKNOWN_BATTER__"]
         lineup_top = []
-        for idx_b, b_spec in enumerate(lineup_specs[:5]):
-            b_arr = batter_runs[:, idx_b]
-            lineup_top.append({
-                "batter": b_spec.get("name", f"Batter {idx_b + 1}"),
-                "p_top_scorer_pct": round(float(top_counts[idx_b] / n_sims) * 100.0, 1),
-                "p_30_plus_pct": round(float(np.mean(b_arr >= 30)) * 100.0, 1),
-                "p_50_plus_pct": round(float(np.mean(b_arr >= 50)) * 100.0, 1),
-                "expected_added_runs": round(float(np.mean(b_arr)), 1),
-            })
+        if named_indices:
+            sub_runs = batter_runs[:, named_indices]
+            top_local = np.argmax(sub_runs, axis=1)
+            top_counts = np.bincount(top_local, minlength=len(named_indices))
+            for local_i, orig_i in enumerate(named_indices[:5]):
+                b_spec = lineup_specs[orig_i]
+                b_arr = batter_runs[:, orig_i]
+                lineup_top.append({
+                    "batter": b_spec.get("name"),
+                    "p_top_scorer_pct": round(float(top_counts[local_i] / n_sims) * 100.0, 1),
+                    "p_30_plus_pct": round(float(np.mean(b_arr >= 30)) * 100.0, 1),
+                    "p_50_plus_pct": round(float(np.mean(b_arr >= 50)) * 100.0, 1),
+                    "expected_added_runs": round(float(np.mean(b_arr)), 1),
+                })
 
         drivers = self.explain_prediction_drivers(state, base_probs, win_p, par)
+        if not lineup_known:
+            drivers.append("Lineup incomplete: widened uncertainty using league priors")
 
         return {
             "projected_score": int(p50),
@@ -339,9 +387,11 @@ class PitchIQSimulator:
             "p90": p90,
             "win_probability": win_p,
             "win_prob_interval_80": [iv_low, iv_high],
+            "lineup_known": lineup_known,
+            "uncertainty_note": None if lineup_known else "Remaining batting lineup unavailable; widened confidence interval using causal league priors rather than inventing tailender ratings.",
             "pressure_index": round(pressure, 1),
             "simulations": n_sims,
-            "drivers": drivers,
+            "drivers": drivers[:3],
             "coupled_top_scorers": lineup_top,
         }
 
@@ -509,8 +559,7 @@ class PitchIQSimulator:
             ordered = sorted(batters, key=lambda b: int(b.get("position", 1)))
             full_lineup = list(ordered)
             while len(full_lineup) < 11:
-                pos_fill = len(full_lineup) + 1
-                full_lineup.append({"name": f"Lineup Slot {pos_fill}", "position": pos_fill, "average": 14.0, "strike_rate": 105.0})
+                full_lineup.append({"name": "__UNKNOWN_BATTER__"})
 
             max_balls = 300 if fmt == "ODI" else 120
             rng = np.random.default_rng(seed)
@@ -519,73 +568,7 @@ class PitchIQSimulator:
                 "current_score": 0, "wickets": 0, "balls_remaining": max_balls,
                 "venue": venue, "batter": ordered[0].get("name", "Opener"),
             }
-            base_probs = self.get_ball_outcome_probs(base_state).astype(np.float64)
-            base_probs = np.maximum(base_probs, 1e-9)
-            base_probs /= base_probs.sum()
-
-            n_bat = len(full_lineup)
-            sr_mults = np.ones(n_bat, dtype=np.float64)
-            wkt_mults = np.ones(n_bat, dtype=np.float64)
-            for idx_b, b_spec in enumerate(full_lineup):
-                avg_h = float(b_spec["average"]) if b_spec.get("average") is not None else None
-                sr_h = float(b_spec["strike_rate"]) if b_spec.get("strike_rate") is not None else None
-                s_m, w_m = self._batter_skill_multipliers(b_spec.get("name", ""), avg_h, sr_h)
-                sr_mults[idx_b] = s_m
-                wkt_mults[idx_b] = w_m
-
-            bat_runs_map = np.array([0, 1, 2, 3, 4, 0, 6, 0, 0], dtype=np.int32)
-            sim_wkts = np.zeros(n_sims, dtype=np.int32)
-            striker_idx = np.zeros(n_sims, dtype=np.int32)
-            non_striker_idx = np.ones(n_sims, dtype=np.int32)
-            next_batter_idx = np.full(n_sims, min(2, n_bat - 1), dtype=np.int32)
-            batter_runs = np.zeros((n_sims, n_bat), dtype=np.int32)
-            row_idx = np.arange(n_sims)
-
-            for step in range(max_balls):
-                active = sim_wkts < 10
-                if not np.any(active):
-                    break
-                balls_left_now = max_balls - step
-                over_now = step // 6
-                step_probs = base_probs.copy()
-                if fmt == "T20" and balls_left_now <= 30:
-                    step_probs[4] *= 1.30
-                    step_probs[6] *= 1.40
-                    step_probs[7] *= 1.25
-                    step_probs[0] *= 0.82
-                elif fmt == "ODI" and balls_left_now <= 60:
-                    step_probs[4] *= 1.25
-                    step_probs[6] *= 1.35
-                step_probs /= step_probs.sum()
-
-                p_mat = np.broadcast_to(step_probs, (n_sims, 9)).copy()
-                p_mat[:, 4] *= sr_mults[striker_idx]
-                p_mat[:, 6] *= sr_mults[striker_idx]
-                p_mat[:, 7] *= wkt_mults[striker_idx]
-                p_mat /= p_mat.sum(axis=1, keepdims=True)
-
-                cdf = np.cumsum(p_mat, axis=1)
-                cdf[:, -1] = 1.0
-                outcomes = np.argmax(cdf >= rng.random(n_sims)[:, None], axis=1)
-
-                b_gain = np.where(active, bat_runs_map[outcomes], 0)
-                is_w = active & (outcomes == 7)
-                batter_runs[row_idx, striker_idx] += b_gain
-
-                if np.any(is_w):
-                    sim_wkts = np.where(is_w, sim_wkts + 1, sim_wkts)
-                    striker_idx = np.where(is_w, np.minimum(next_batter_idx, n_bat - 1), striker_idx)
-                    next_batter_idx = np.where(is_w, np.minimum(next_batter_idx + 1, n_bat - 1), next_batter_idx)
-
-                odd_rot = active & (~is_w) & ((b_gain == 1) | (b_gain == 3))
-                if np.any(odd_rot):
-                    tmp = striker_idx.copy()
-                    striker_idx = np.where(odd_rot, non_striker_idx, striker_idx)
-                    non_striker_idx = np.where(odd_rot, tmp, non_striker_idx)
-                if (step + 1) % 6 == 0:
-                    tmp = striker_idx.copy()
-                    striker_idx = np.where(active, non_striker_idx, striker_idx)
-                    non_striker_idx = np.where(active, tmp, non_striker_idx)
+            _, _, batter_runs, _ = self._run_coupled_paths(base_state, n_sims, rng, full_lineup)
 
             queried_runs = batter_runs[:, :len(ordered)]
             top_indices = np.argmax(queried_runs, axis=1)
@@ -597,6 +580,7 @@ class PitchIQSimulator:
                     "batter": b.get("name", f"Batter {i+1}"),
                     "batting_position": b.get("position", i + 1),
                     "p_top_scorer_pct": round(float(top_counts[i] / n_sims) * 100.0, 1),
+                    "p_30_plus_pct": round(float(np.mean(runs >= 30)) * 100.0, 1),
                     "p_50_plus_pct": round(float(np.mean(runs >= 50)) * 100.0, 1),
                     "p_100_plus_pct": round(float(np.mean(runs >= 100)) * 100.0, 1),
                     "p_duck_pct": round(float(np.mean(runs == 0)) * 100.0, 1),
