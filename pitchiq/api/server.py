@@ -14,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, List, Dict, Any
 
 from pitchiq.engine.simulator import simulator
@@ -200,28 +200,71 @@ class PredictBallRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     format: str = "T20"
-    innings: int = 1
-    over: int = 0
-    ball: int = 1
-    current_score: int = 0
-    wickets: int = 0
-    balls_remaining: Optional[int] = None
-    crr: Optional[float] = None
-    target: int = 0
-    runs_needed: Optional[int] = None
-    rrr: Optional[float] = None
+    innings: int = Field(1, ge=1)
+    over: int = Field(0, ge=0)
+    ball: int = Field(1, ge=1, le=6)
+    current_score: int = Field(0, ge=0)
+    wickets: int = Field(0, ge=0, le=10)
+    balls_remaining: Optional[int] = Field(None, ge=0)
+    crr: Optional[float] = Field(None, ge=0.0)
+    target: int = Field(0, ge=0)
+    runs_needed: Optional[int] = Field(None, ge=0)
+    rrr: Optional[float] = Field(None, ge=0.0)
     batter: str = ""
     bowler: str = ""
     batter_hand: str = "RHB"
     bowler_type: str = "Right-arm Pace"
     venue: str = "Wankhede Stadium"
 
+    @field_validator("format", mode="before")
+    @classmethod
+    def _validate_format(cls, v: Any) -> str:
+        fmt = str(v or "").upper().strip()
+        if fmt not in ("IPL", "T20", "ODI", "TEST"):
+            raise ValueError(f"Unsupported format '{v}'. Must be one of: IPL, T20, ODI, TEST.")
+        return fmt
+
     @model_validator(mode="after")
-    def _derive_missing_rates(self):
-        fmt = str(self.format or "T20").upper().strip()
-        self.format = fmt
+    def _validate_and_derive_rates(self):
+        fmt = self.format
+        max_inn = 4 if fmt == "TEST" else 2
+        if self.innings > max_inn:
+            raise ValueError(f"Invalid innings {self.innings} for {fmt}; allowed range is 1-{max_inn}.")
+
+        if fmt in ("IPL", "T20") and self.over > 19:
+            raise ValueError(f"Invalid over {self.over} for {fmt}; allowed range is 0-19.")
+        if fmt == "ODI" and self.over > 49:
+            raise ValueError(f"Invalid over {self.over} for ODI; allowed range is 0-49.")
+
+        if self.innings == 1:
+            if self.runs_needed is not None and self.runs_needed > 0:
+                raise ValueError("Inconsistent state: 'runs_needed' cannot be > 0 in innings 1.")
+            if self.target > 0:
+                raise ValueError("Inconsistent state: 'target' cannot be > 0 in innings 1.")
+            if self.rrr is not None and self.rrr > 0.0:
+                raise ValueError("Inconsistent state: 'rrr' cannot be > 0 in innings 1.")
+
+        if self.runs_needed is not None and self.runs_needed > 0 and self.target == 0:
+            raise ValueError("Inconsistent state: 'runs_needed' cannot be > 0 when 'target' is 0.")
+        if self.target > 0 and self.runs_needed is not None and self.runs_needed > self.target:
+            raise ValueError(
+                f"Inconsistent state: 'runs_needed' ({self.runs_needed}) cannot exceed 'target' ({self.target})."
+            )
+        if (
+            self.target > 0
+            and self.runs_needed is not None
+            and self.current_score <= self.target
+            and self.runs_needed != (self.target - self.current_score)
+        ):
+            raise ValueError(
+                f"Inconsistent state: 'runs_needed' ({self.runs_needed}) does not match target - current_score ({self.target - self.current_score})."
+            )
+
         max_balls = 300 if fmt == "ODI" else (600 if fmt == "TEST" else 120)
-        balls_bowled = max(0, int(self.over) * 6 + max(0, int(self.ball)))
+        if fmt in ("IPL", "T20", "ODI") and self.balls_remaining is not None and self.balls_remaining > max_balls:
+            raise ValueError(f"Inconsistent state: 'balls_remaining' ({self.balls_remaining}) cannot exceed {max_balls} for {fmt}.")
+
+        balls_bowled = max(0, int(self.over) * 6 + int(self.ball))
         if self.balls_remaining is None:
             self.balls_remaining = max(0, max_balls - balls_bowled)
         if self.crr is None:

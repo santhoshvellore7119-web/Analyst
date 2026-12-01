@@ -174,11 +174,87 @@ class TestPredictionsEngine(unittest.TestCase):
 
         zero_res = self.client.post(
             "/api/predict/ball",
-            json={"format": "T20", "innings": 1, "over": 0, "ball": 0, "current_score": 0},
+            json={"format": "T20", "innings": 1, "over": 0, "ball": 1, "current_score": 0},
         )
         self.assertEqual(zero_res.status_code, 200)
-        self.assertEqual(zero_res.json()["derived_state"]["balls_remaining"], 120)
+        self.assertEqual(zero_res.json()["derived_state"]["balls_remaining"], 119)
         self.assertEqual(zero_res.json()["derived_state"]["crr"], 0.0)
+
+    def test_06_predict_ball_request_range_and_consistency_validation(self):
+        """PredictBallRequest enforces format, over, ball, wickets, score, innings, and cross-field consistency."""
+        # 1. Invalid format -> 422
+        r_fmt = self.client.post("/api/predict/ball", json={"format": "T10", "over": 2, "ball": 1})
+        self.assertEqual(r_fmt.status_code, 422)
+        self.assertIn("Unsupported format", r_fmt.text)
+
+        # 2. Over limits: T20/IPL max 19, ODI max 49, TEST unbounded (e.g., over=110 allowed)
+        r_t20_over = self.client.post("/api/predict/ball", json={"format": "T20", "over": 20, "ball": 1})
+        self.assertEqual(r_t20_over.status_code, 422)
+        self.assertIn("0-19", r_t20_over.text)
+
+        r_ipl_over = self.client.post("/api/predict/ball", json={"format": "IPL", "over": 25, "ball": 1})
+        self.assertEqual(r_ipl_over.status_code, 422)
+
+        r_odi_over = self.client.post("/api/predict/ball", json={"format": "ODI", "over": 50, "ball": 1})
+        self.assertEqual(r_odi_over.status_code, 422)
+        self.assertIn("0-49", r_odi_over.text)
+
+        r_neg_over = self.client.post("/api/predict/ball", json={"format": "TEST", "over": -1, "ball": 1})
+        self.assertEqual(r_neg_over.status_code, 422)
+
+        r_test_over = self.client.post("/api/predict/ball", json={"format": "TEST", "innings": 3, "over": 110, "ball": 4, "current_score": 320})
+        self.assertEqual(r_test_over.status_code, 200)
+
+        # 3. Ball 1-6, wickets 0-10, current_score >= 0
+        for bad_payload in [
+            {"ball": 0},
+            {"ball": 7},
+            {"wickets": -1},
+            {"wickets": 11},
+            {"current_score": -5},
+        ]:
+            resp = self.client.post("/api/predict/ball", json=bad_payload)
+            self.assertEqual(resp.status_code, 422, f"Expected 422 for {bad_payload}")
+
+        # 4. Innings limits: 1-2 for T20/IPL/ODI, 1-4 for TEST
+        r_t20_inn = self.client.post("/api/predict/ball", json={"format": "T20", "innings": 3, "over": 1, "ball": 1})
+        self.assertEqual(r_t20_inn.status_code, 422)
+        self.assertIn("1-2", r_t20_inn.text)
+
+        r_odi_inn = self.client.post("/api/predict/ball", json={"format": "ODI", "innings": 0, "over": 1, "ball": 1})
+        self.assertEqual(r_odi_inn.status_code, 422)
+
+        r_test_inn5 = self.client.post("/api/predict/ball", json={"format": "TEST", "innings": 5, "over": 1, "ball": 1})
+        self.assertEqual(r_test_inn5.status_code, 422)
+        self.assertIn("1-4", r_test_inn5.text)
+
+        # 5. Inconsistent combinations -> 422
+        r_inn1_runs = self.client.post("/api/predict/ball", json={"innings": 1, "runs_needed": 40})
+        self.assertEqual(r_inn1_runs.status_code, 422)
+        self.assertIn("innings 1", r_inn1_runs.text)
+
+        r_inn1_target = self.client.post("/api/predict/ball", json={"innings": 1, "target": 180})
+        self.assertEqual(r_inn1_target.status_code, 422)
+        self.assertIn("target", r_inn1_target.text)
+
+        r_inn1_rrr = self.client.post("/api/predict/ball", json={"innings": 1, "rrr": 9.5})
+        self.assertEqual(r_inn1_rrr.status_code, 422)
+
+        r_no_target = self.client.post("/api/predict/ball", json={"innings": 2, "target": 0, "runs_needed": 25})
+        self.assertEqual(r_no_target.status_code, 422)
+
+        r_mismatch = self.client.post(
+            "/api/predict/ball",
+            json={"innings": 2, "target": 180, "current_score": 100, "runs_needed": 50},
+        )
+        self.assertEqual(r_mismatch.status_code, 422)
+        self.assertIn("does not match target - current_score", r_mismatch.text)
+
+        r_too_many_balls = self.client.post(
+            "/api/predict/ball",
+            json={"format": "T20", "innings": 1, "balls_remaining": 150},
+        )
+        self.assertEqual(r_too_many_balls.status_code, 422)
 
 
 if __name__ == "__main__":
