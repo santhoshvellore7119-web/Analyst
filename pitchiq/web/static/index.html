@@ -617,6 +617,23 @@
             </div>
             <span id="stale-warning-source" class="font-mono text-[11px] text-amber-300/80">UNVERIFIED / STALE</span>
           </div>
+          <!-- Match Selection Prompt Banner (All Formats & Live Sources) -->
+          <div id="match-prompt-bar" class="glass-panel rounded-2xl p-3.5 border border-brand-500/30 bg-gradient-to-r from-brand-950/30 via-surface-900 to-surface-950 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs">
+                <i data-lucide="compass" class="w-4 h-4 text-brand-400 shrink-0"></i>
+                <span id="match-prompt-text" class="font-bold text-white">Searching all live sources &amp; multi-format matches... Choose a match to analyze:</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px]">
+                <button onclick="loadAllSourcesSelector()" class="px-2.5 py-1 rounded-lg bg-brand-600/20 hover:bg-brand-600/30 text-brand-300 border border-brand-500/30 font-semibold transition">Refresh Sources</button>
+                <button onclick="document.getElementById('match-prompt-chips').classList.toggle('hidden')" class="px-2 py-1 rounded-lg bg-surface-900 hover:bg-slate-800 text-slate-400 border border-slate-700 transition">Toggle List</button>
+              </div>
+            </div>
+            <div id="match-prompt-chips" class="flex flex-wrap gap-2 text-[11px]">
+              <!-- Populated dynamically via /api/live/all-sources -->
+            </div>
+          </div>
+
           <!-- 1. Sleek Broadcast Match Ribbon & Lower-Third Scoreboard -->
           <div class="glass-panel rounded-2xl p-4 border border-slate-800 shadow-2xl relative overflow-hidden bg-gradient-to-r from-surface-950 via-surface-900 to-surface-950">
             <!-- Header Row: Live Badge, Fixture & Action Pills -->
@@ -813,27 +830,26 @@
                   <canvas id="live-field-canvas" width="600" height="260" class="w-full h-64 hidden"></canvas>
                 </div>
 
-                <!-- Recent Deliveries Strip (Last 12 Balls) -->
-                <div class="pt-1 border-t border-slate-800/80 space-y-1.5">
-                  <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <!-- Ball-by-Ball Timeline & Previous-Ball Time-Travel Bar -->
+                <div class="pt-1.5 border-t border-slate-800/80 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                     <span class="font-semibold flex items-center gap-1">
-                      <i data-lucide="history" class="w-3 h-3 text-brand-400"></i> Recent In-Play Deliveries:
+                      <i data-lucide="history" class="w-3 h-3 text-brand-400"></i> Ball Timeline (Click any ball to rewind &amp; inspect):
                     </span>
-                    <span id="last-ball-pill" class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">CURRENT OVER</span>
+                    <div class="flex items-center gap-1">
+                      <button onclick="inspectTimelineSeq(1)" class="px-2 py-0.5 rounded bg-surface-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 font-semibold" title="First Ball">|&lt;</button>
+                      <button onclick="stepTimelineDelta(-1)" class="px-2 py-0.5 rounded bg-surface-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 font-semibold">&lt; Prev Ball</button>
+                      <button onclick="stepTimelineDelta(1)" class="px-2 py-0.5 rounded bg-surface-950 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-300 font-semibold">Next Ball &gt;</button>
+                      <button onclick="resumeLiveLatest()" id="btn-live-latest" class="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/40 border border-emerald-500/40 text-[10px] text-emerald-300 font-bold">Live Latest</button>
+                      <span id="last-ball-pill" class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/20 text-brand-400 border border-brand-500/30">CURRENT OVER</span>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-2 overflow-x-auto py-1" id="recent-balls-strip">
-                    <span class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300">0</span>
-                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">1</span>
-                    <span class="w-7 h-7 rounded-full bg-blue-950 border border-blue-500/40 flex items-center justify-center font-mono font-bold text-xs text-blue-400">4</span>
-                    <span class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300">•</span>
-                    <span class="w-7 h-7 rounded-full bg-purple-950 border border-purple-500/40 flex items-center justify-center font-mono font-bold text-xs text-purple-400">6</span>
-                    <span class="w-7 h-7 rounded-full bg-rose-950 border border-rose-500/40 flex items-center justify-center font-mono font-bold text-xs text-rose-400">W</span>
-                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">2</span>
-                    <span class="w-7 h-7 rounded-full bg-amber-950 border border-amber-500/40 flex items-center justify-center font-mono font-bold text-xs text-amber-400">Wd</span>
-                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">1</span>
-                    <span class="w-7 h-7 rounded-full bg-blue-950 border border-blue-500/40 flex items-center justify-center font-mono font-bold text-xs text-blue-400">4</span>
-                    <span class="w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300">•</span>
-                    <span class="w-7 h-7 rounded-full bg-brand-950 border border-brand-500/40 flex items-center justify-center font-mono font-bold text-xs text-brand-400">1</span>
+                  <div id="time-travel-banner" class="hidden px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-500/40 text-[11px] text-amber-200 flex items-center justify-between">
+                    <span id="time-travel-label">Inspecting Historical Delivery</span>
+                    <button onclick="resumeLiveLatest()" class="underline font-bold text-amber-300">Return to Live</button>
+                  </div>
+                  <div class="flex items-center gap-1.5 overflow-x-auto py-1" id="recent-balls-strip">
+                    <span class="text-[11px] text-slate-500 italic">Waiting for deliveries to populate rewindable timeline...</span>
                   </div>
                 </div>
               </div>
@@ -969,6 +985,32 @@
               </div>
             </div>
           </div>
+
+          <!-- 4. Analyst & Cricketer Posts Intelligence Panel -->
+          <div class="glass-panel rounded-2xl p-4 border border-slate-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+              <div class="flex items-center gap-2">
+                <i data-lucide="message-square" class="w-4 h-4 text-sky-400"></i>
+                <h3 class="text-xs font-bold text-white">Cricketer &amp; Analyst Posts Intelligence (Live RSS + NLP Model)</h3>
+                <span id="analyst-consensus-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700">BALANCED</span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span id="analyst-edge-counts" class="text-slate-400 font-mono">Bat: 0 | Bowl: 0 | Neutral: 0</span>
+                <button onclick="loadAnalystPosts(true)" class="px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 font-semibold transition">Sync News RSS</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div id="analyst-posts-list" class="lg:col-span-8 space-y-2 max-h-48 overflow-y-auto pr-1 text-xs">
+                <div class="text-slate-500 italic">Loading ESPNcricinfo &amp; BBC Cricket RSS insights...</div>
+              </div>
+              <div class="lg:col-span-4 bg-surface-950 p-3 rounded-xl border border-slate-800 space-y-2">
+                <span class="text-[11px] font-bold text-sky-400 block">Ingest Cricketer / Analyst Post</span>
+                <input id="analyst-author-input" type="text" placeholder="Author (e.g. R Ashwin / Analyst)" class="w-full bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-500">
+                <textarea id="analyst-post-input" rows="2" placeholder="Paste pitch report, tactical observation, or cricketer post..." class="w-full bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-500"></textarea>
+                <button onclick="submitAnalystPostNote()" class="w-full py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition">Classify &amp; Accumulate</button>
+              </div>
+            </div>
+          </div>
         </section>
 
 
@@ -992,6 +1034,9 @@
               <div class="flex flex-wrap items-center gap-2">
                 <button onclick="loadLiveDiscoveryMatches(true)" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
                   <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Discover Live API Matches
+                </button>
+                <button onclick="loadAllSourcesSelector()" class="px-3.5 py-2 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="layers" class="w-3.5 h-3.5"></i> All Formats Selector (IPL/T20/ODI/TEST)
                 </button>
                 <button onclick="loadPublicRssMatches()" class="px-3.5 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
                   <i data-lucide="rss" class="w-3.5 h-3.5"></i> Public Live RSS (Free Scores)
@@ -1297,6 +1342,7 @@
               </div>
             </div>
           </div>
+
         </section>
 
 
@@ -1356,6 +1402,7 @@
               </div>
             </div>
           </div>
+
         </section>
 
 
@@ -1422,6 +1469,7 @@
               </div>
             </div>
           </div>
+
         </section>
 
 
@@ -1611,6 +1659,7 @@
               </div>
             </div>
           </div>
+
         </section>
 
 
@@ -1705,6 +1754,7 @@
               </div>
             </div>
           </div>
+
         </section>
 
       </div>
@@ -2029,12 +2079,25 @@
       ws.onerror = (err) => console.error('WebSocket error:', err);
     }
 
-    function handleLiveDelivery(packet) {
+    let liveInspectingSeq = null;
+    let liveLatestSeq = 0;
+
+    function handleLiveDelivery(packet, isHistoryPreview = false) {
       const deliv = packet.delivery;
       const sim = packet.simulation;
       const probs = packet.next_ball_probabilities;
       const info = packet.match_info;
       const traj = packet.ball_tracking;
+
+      if (!isHistoryPreview) {
+        const seqVal = packet.ball_seq || (deliv && deliv.ball_seq) || (liveLatestSeq + 1);
+        liveLatestSeq = Math.max(liveLatestSeq, seqVal);
+        if (deliv) appendRecentBallChip(deliv, seqVal);
+        if (liveInspectingSeq !== null) {
+          // User froze view on an earlier delivery; keep chip strip updated without hijacking screen
+          return;
+        }
+      }
 
       const adapterType = packet.adapter_type || 'LIVE';
       const badgeEl = document.getElementById('innings-badge');
@@ -2112,7 +2175,6 @@
           text.textContent = `${deliv.bowler} to ${deliv.batter}, ${deliv.runs_batter} run(s).`;
         }
         document.getElementById('grid-last-ball').textContent = text.textContent;
-        appendRecentBallChip(deliv);
       }
 
       if (packet.ai_commentary) {
@@ -2176,12 +2238,31 @@
 
       if (traj) {
         currentTrajectory = traj;
-        document.getElementById('ball-speed-badge').textContent = `Speed: ${traj.speed_kmh} km/h`;
-        document.getElementById('canvas-speed-label').textContent = `${traj.speed_kmh} km/h`;
-        document.getElementById('grid-speed-val').textContent = `${traj.speed_kmh} km/h`;
-        renderLBWVerdict(traj.lbw);
-        drawPitch3D();
-        drawGridPitch();
+        if (traj.speed_kmh) {
+          document.getElementById('ball-speed-badge').textContent = `Speed: ${traj.speed_kmh} km/h`;
+          document.getElementById('canvas-speed-label').textContent = `${traj.speed_kmh} km/h`;
+          document.getElementById('grid-speed-val').textContent = `${traj.speed_kmh} km/h`;
+          renderLBWVerdict(traj.lbw);
+          drawPitch3D();
+          drawGridPitch();
+        } else {
+          const clue = traj.status === 'FROM_COMMENTARY_CLUES'
+            ? `Commentary: ${traj.length_label || ''} ${traj.line_label || ''}`.trim()
+            : 'Radar: Unavailable';
+          document.getElementById('ball-speed-badge').textContent = clue;
+        }
+      }
+
+      if (packet.analyst_signals) {
+        renderAnalystSignals(packet.analyst_signals);
+      }
+
+      if (sim && sim.draw_probability !== undefined) {
+        const wPct = ((sim.win_probability || 0) * 100).toFixed(1);
+        const dPct = ((sim.draw_probability || 0) * 100).toFixed(1);
+        const lPct = ((sim.loss_probability || 0) * 100).toFixed(1);
+        const bandEl = document.getElementById('band-display');
+        if (bandEl) bandEl.textContent = `TEST W/D/L: ${wPct}% / ${dPct}% / ${lPct}%`;
       }
     }
 
@@ -2955,6 +3036,10 @@
     }
 
     async function connectLiveMatchFromRadar(matchId, providerId = '') {
+      return selectMatchToAnalyze(matchId, providerId, '');
+    }
+
+    async function _legacyConnectUnused(matchId, providerId = '') {
       try {
         const res = await fetch('/api/live/connect', {
           method: 'POST',
@@ -3316,42 +3401,251 @@
     let currentCenterView = 'worm';
     let recentBalls = [];
 
-    function appendRecentBallChip(deliv) {
+    function appendRecentBallChip(deliv, ballSeq = null) {
       const strip = document.getElementById('recent-balls-strip');
       if (!strip) return;
+      const seqNum = ballSeq || (recentBalls.length + 1);
+      const ovLabel = `${deliv.over || 0}.${deliv.ball || 1}`;
       let label = '•';
-      let cls = 'w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300';
-      
+      let baseCls = 'bg-slate-800 border-slate-700 text-slate-300';
+
       if (deliv.is_wicket) {
         label = 'W';
-        cls = 'w-7 h-7 rounded-full bg-rose-950 border border-rose-500/60 flex items-center justify-center font-mono font-black text-xs text-rose-400 shadow-sm shadow-rose-500/20';
+        baseCls = 'bg-rose-950 border-rose-500/60 text-rose-400 font-black shadow-sm shadow-rose-500/20';
       } else if (deliv.runs_batter === 6) {
         label = '6';
-        cls = 'w-7 h-7 rounded-full bg-purple-950 border border-purple-500/60 flex items-center justify-center font-mono font-black text-xs text-purple-400 shadow-sm shadow-purple-500/20';
+        baseCls = 'bg-purple-950 border-purple-500/60 text-purple-400 font-black shadow-sm shadow-purple-500/20';
       } else if (deliv.runs_batter === 4) {
         label = '4';
-        cls = 'w-7 h-7 rounded-full bg-blue-950 border border-blue-500/60 flex items-center justify-center font-mono font-black text-xs text-blue-400 shadow-sm shadow-blue-500/20';
+        baseCls = 'bg-blue-950 border-blue-500/60 text-blue-400 font-black shadow-sm shadow-blue-500/20';
       } else if (deliv.extra_type) {
         label = deliv.extra_type.substring(0, 2).toUpperCase();
-        cls = 'w-7 h-7 rounded-full bg-amber-950 border border-amber-500/60 flex items-center justify-center font-mono font-bold text-[10px] text-amber-400';
+        baseCls = 'bg-amber-950 border-amber-500/60 text-amber-400';
       } else if (deliv.runs_batter > 0) {
         label = `${deliv.runs_batter}`;
-        cls = 'w-7 h-7 rounded-full bg-brand-950 border border-brand-500/50 flex items-center justify-center font-mono font-bold text-xs text-brand-400';
-      } else {
-        label = '•';
-        cls = 'w-7 h-7 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center font-mono font-bold text-xs text-slate-300';
+        baseCls = 'bg-brand-950 border-brand-500/50 text-brand-400';
       }
 
-      recentBalls.push({ label, cls });
-      if (recentBalls.length > 14) recentBalls.shift();
+      if (!recentBalls.some(b => b.seq === seqNum)) {
+        recentBalls.push({ seq: seqNum, ovLabel, label, baseCls });
+        if (recentBalls.length > 24) recentBalls.shift();
+      }
+      _renderClickableBallChips();
+    }
 
+    function _renderClickableBallChips() {
+      const strip = document.getElementById('recent-balls-strip');
+      if (!strip || recentBalls.length === 0) return;
       strip.innerHTML = '';
       recentBalls.forEach(b => {
-        const span = document.createElement('span');
-        span.className = b.cls;
-        span.textContent = b.label;
-        strip.appendChild(span);
+        const isActive = (liveInspectingSeq !== null && b.seq === liveInspectingSeq);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = `Inspect Ball #${b.seq} (Over ${b.ovLabel})`;
+        btn.onclick = () => inspectTimelineSeq(b.seq);
+        btn.className = `px-2 h-7 rounded-full border flex items-center gap-1 font-mono font-bold text-xs shrink-0 transition cursor-pointer ${b.baseCls} ${isActive ? 'ring-2 ring-amber-400 scale-105' : 'hover:scale-105'}`;
+        btn.innerHTML = `<span>${b.label}</span><span class="text-[9px] opacity-70">${b.ovLabel}</span>`;
+        strip.appendChild(btn);
       });
+    }
+
+    async function inspectTimelineSeq(seq) {
+      if (!seq || seq < 1) return;
+      try {
+        const res = await fetch(`/api/live/ball/${seq}`);
+        if (!res.ok) return;
+        const frame = await res.json();
+        liveInspectingSeq = frame.ball_seq || seq;
+        const banner = document.getElementById('time-travel-banner');
+        const label = document.getElementById('time-travel-label');
+        if (banner) banner.classList.remove('hidden');
+        if (label) label.textContent = `INSPECTING PREVIOUS BALL #${liveInspectingSeq} (Over ${frame.over_ball_label || '--'}) — Live stream paused in background`;
+        handleLiveDelivery(frame, true);
+        _renderClickableBallChips();
+      } catch (e) {
+        console.error('Error inspecting timeline ball:', e);
+      }
+    }
+
+    function stepTimelineDelta(delta) {
+      if (liveLatestSeq < 1) return;
+      const cur = liveInspectingSeq !== null ? liveInspectingSeq : liveLatestSeq;
+      const nxt = Math.max(1, Math.min(liveLatestSeq, cur + delta));
+      inspectTimelineSeq(nxt);
+    }
+
+    async function resumeLiveLatest() {
+      liveInspectingSeq = null;
+      const banner = document.getElementById('time-travel-banner');
+      if (banner) banner.classList.add('hidden');
+      if (liveLatestSeq >= 1) {
+        try {
+          const res = await fetch(`/api/live/ball/${liveLatestSeq}`);
+          if (res.ok) {
+            const frame = await res.json();
+            handleLiveDelivery(frame, true);
+          }
+        } catch (e) {}
+      }
+      _renderClickableBallChips();
+    }
+
+    async function loadAllSourcesSelector() {
+      const promptEl = document.getElementById('match-prompt-text');
+      const chipsEl = document.getElementById('match-prompt-chips');
+      const sourceBadge = document.getElementById('radar-source-badge');
+      try {
+        const res = await fetch('/api/live/all-sources');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (promptEl && data.prompt) promptEl.textContent = data.prompt;
+
+        const combined = [...(data.live_matches || []), ...(data.simulated_matches || [])];
+        liveRadarMatches = combined.map(m => ({
+          match_id: m.match_id,
+          provider: m.provider,
+          format: m.format,
+          team1: m.team1,
+          team2: m.team2,
+          venue: m.venue,
+          series_name: m.series,
+          competition: m.series,
+          match_status: m.status,
+          badge: m.provenance_badge,
+          is_simulated: !m.is_live,
+          simulation_notice: !m.is_live ? 'Unseen 2024+ Cricsheet Holdout Replay' : undefined,
+        }));
+        if (sourceBadge) sourceBadge.textContent = `LIVE: ${data.live_count} | ALL-FORMAT SIM: ${data.simulated_holdout_count}`;
+        renderRadarMatches();
+
+        if (chipsEl) {
+          chipsEl.innerHTML = '';
+          const picks = [];
+          (data.live_matches || []).slice(0, 3).forEach(m => picks.push(m));
+          ['IPL', 'T20', 'ODI', 'TEST'].forEach(fmt => {
+            const arr = (data.by_format && data.by_format[fmt]) || [];
+            if (arr.length > 0 && !picks.some(p => p.match_id === arr[0].match_id)) {
+              picks.push(arr[0]);
+            }
+          });
+          picks.forEach(m => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.onclick = () => selectMatchToAnalyze(m.match_id, m.provider, m.format);
+            const tagColor = m.is_live ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'bg-surface-900 text-slate-200 border-slate-700 hover:border-brand-500/60';
+            btn.className = `px-2.5 py-1.5 rounded-xl border ${tagColor} flex items-center gap-1.5 transition font-semibold`;
+            btn.innerHTML = `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-mono text-brand-400">${m.format}</span><span>${m.team1} vs ${m.team2}</span><span class="text-[9px] opacity-75">(${m.provenance_badge})</span>`;
+            chipsEl.appendChild(btn);
+          });
+        }
+      } catch (e) {
+        console.error('Error loading all-sources selector:', e);
+      }
+    }
+
+    async function selectMatchToAnalyze(matchId, providerId = '', fmt = '') {
+      try {
+        const res = await fetch('/api/live/select-match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ match_id: matchId, provider_id: providerId || null, format: fmt || null, speed: 1.5 })
+        });
+        const data = await res.json();
+        if (res.ok && (data.success || data.status === 'CONNECTED')) {
+          liveInspectingSeq = null;
+          liveLatestSeq = 0;
+          recentBalls = [];
+          winHistory = [50];
+          const strip = document.getElementById('recent-balls-strip');
+          if (strip) strip.innerHTML = '<span class="text-[11px] text-slate-500 italic">Streaming ball #1...</span>';
+          const banner = document.getElementById('time-travel-banner');
+          if (banner) banner.classList.add('hidden');
+          openTool('match-centre');
+          if (data.team1 && data.team2) {
+            document.getElementById('teams-header').textContent = `${data.team1} vs ${data.team2} (${data.format || fmt || 'T20'})`;
+          }
+          if (data.venue) document.getElementById('venue-text').textContent = data.venue;
+          loadAnalystPosts(false);
+        } else {
+          alert(data.detail || data.error || 'Could not select match.');
+        }
+      } catch (e) {
+        console.error('selectMatchToAnalyze failed:', e);
+      }
+    }
+
+    async function loadAnalystPosts(refresh = false) {
+      try {
+        const res = await fetch('/api/live/analyst-posts' + (refresh ? '?refresh=true' : ''));
+        if (!res.ok) return;
+        const summary = await res.json();
+        renderAnalystSignals(summary);
+      } catch (e) {
+        console.error('Error loading analyst posts:', e);
+      }
+    }
+
+    async function submitAnalystPostNote() {
+      const textEl = document.getElementById('analyst-post-input');
+      const authorEl = document.getElementById('analyst-author-input');
+      const txt = (textEl && textEl.value || '').trim();
+      if (!txt) return;
+      try {
+        const res = await fetch('/api/live/analyst-posts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: txt,
+            author: (authorEl && authorEl.value.trim()) || 'Cricket Analyst',
+            role: 'Pro / Analyst',
+            source: 'USER_NOTE',
+            ball_seq: liveLatestSeq || null,
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.summary) {
+          textEl.value = '';
+          renderAnalystSignals(data.summary);
+        }
+      } catch (e) {
+        console.error('submitAnalystPostNote failed:', e);
+      }
+    }
+
+    function renderAnalystSignals(summary) {
+      if (!summary) return;
+      const badge = document.getElementById('analyst-consensus-badge');
+      const counts = document.getElementById('analyst-edge-counts');
+      const list = document.getElementById('analyst-posts-list');
+      if (badge) {
+        const c = summary.consensus_edge || 'BALANCED';
+        badge.textContent = c.replace('_', ' ');
+        badge.className = c === 'BATTING_EDGE'
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+          : (c === 'BOWLING_EDGE'
+            ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/40'
+            : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700');
+      }
+      if (counts && summary.edge_breakdown) {
+        const eb = summary.edge_breakdown;
+        counts.textContent = `Bat: ${eb.BATTING_EDGE || 0} | Bowl: ${eb.BOWLING_EDGE || 0} | Neutral: ${eb.NEUTRAL || 0}`;
+      }
+      if (list && Array.isArray(summary.posts)) {
+        if (summary.posts.length === 0) {
+          list.innerHTML = '<div class="text-slate-500 italic">No analyst posts accumulated yet.</div>';
+          return;
+        }
+        list.innerHTML = summary.posts.slice(0, 8).map(p => {
+          const edgeCls = p.edge === 'BATTING_EDGE' ? 'text-emerald-400' : (p.edge === 'BOWLING_EDGE' ? 'text-rose-400' : 'text-slate-400');
+          return `<div class="p-2 rounded-lg bg-surface-950 border border-slate-800/80 space-y-1">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-bold text-slate-200">${p.author} <span class="text-slate-500 font-normal">(${p.source})</span></span>
+              <span class="font-mono font-bold ${edgeCls}">${p.topic} · ${p.edge}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-snug">${p.text}</p>
+          </div>`;
+        }).join('');
+      }
     }
 
     function switchCenterView(view) {
@@ -4209,6 +4503,8 @@
       loadResearchFilters();
       loadResearchMatches(0);
       loadEvaluationMetrics();
+      loadAllSourcesSelector();
+      loadAnalystPosts(false);
       pollLiveStatus();
       setInterval(pollLiveStatus, 5000);
     }

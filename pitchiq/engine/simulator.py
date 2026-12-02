@@ -14,7 +14,11 @@ SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "
 MODEL_TXT = os.path.join(SAVED_DIR, "ball_outcome_model.txt")
 META_JSON = os.path.join(SAVED_DIR, "model_meta.json")
 PRIORS_JSON = os.path.join(SAVED_DIR, "player_priors.json")
+MULTIFORMAT_PRIORS_JSON = os.path.join(SAVED_DIR, "player_priors_multiformat.json")
 FORMAT_REGISTRY_JSON = os.path.join(SAVED_DIR, "format_registry.json")
+TEST_WDL_TXT = os.path.join(SAVED_DIR, "test_wdl_model.txt")
+TEST_WDL_META = os.path.join(SAVED_DIR, "test_wdl_meta.json")
+WINPROB_CALIBRATOR_JSON = os.path.join(SAVED_DIR, "winprob_calibrator.json")
 
 class PitchIQSimulator:
     def __init__(self):
@@ -31,6 +35,10 @@ class PitchIQSimulator:
         self.bowler_defaults = {"econ": 8.0, "dot_pct": 0.35, "boundary_pct": 0.16, "wkt_pct": 0.048}
         self.batter_priors = {}
         self.bowler_priors = {}
+        self.multiformat_priors: Dict[str, Dict[str, Any]] = {}
+        self.test_wdl_model = None
+        self.test_wdl_meta: Dict[str, Any] = {}
+        self.winprob_calibrator: Dict[str, Dict[str, float]] = {}
         self.format_bundles: Dict[str, Dict[str, Any]] = {}
         self.format_registry = {
             "IPL": {"ui_enabled": False, "status": "UNLOADED"},
@@ -84,6 +92,27 @@ class PitchIQSimulator:
                     self.batter_priors = priors.get("batters", {})
                     self.bowler_priors = priors.get("bowlers", {})
 
+            if os.path.exists(MULTIFORMAT_PRIORS_JSON):
+                with open(MULTIFORMAT_PRIORS_JSON, "r", encoding="utf-8") as f:
+                    mf_p = json.load(f)
+                    if isinstance(mf_p.get("formats"), dict):
+                        self.multiformat_priors = mf_p["formats"]
+
+            if os.path.exists(TEST_WDL_TXT) and os.path.exists(TEST_WDL_META):
+                self.test_wdl_model = lgb.Booster(model_file=TEST_WDL_TXT)
+                with open(TEST_WDL_META, "r", encoding="utf-8") as f:
+                    self.test_wdl_meta = json.load(f)
+            else:
+                self.test_wdl_model = None
+                self.test_wdl_meta = {}
+
+            if os.path.exists(WINPROB_CALIBRATOR_JSON):
+                with open(WINPROB_CALIBRATOR_JSON, "r", encoding="utf-8") as f:
+                    cal_doc = json.load(f)
+                    self.winprob_calibrator = cal_doc.get("calibrators", {}) if isinstance(cal_doc, dict) else {}
+            else:
+                self.winprob_calibrator = {}
+
             if os.path.exists(FORMAT_REGISTRY_JSON):
                 with open(FORMAT_REGISTRY_JSON, "r", encoding="utf-8") as f:
                     reg = json.load(f)
@@ -135,6 +164,23 @@ class PitchIQSimulator:
         if f in ("T20I", "IT20"):
             return "T20"
         return f
+
+    def _apply_winprob_calibration(self, fmt: str, innings: int, raw_prob: float) -> float:
+        cal = self.winprob_calibrator.get(f"{fmt}_{innings}") or self.winprob_calibrator.get(f"T20_{innings}")
+        if not cal:
+            return round(float(raw_prob), 3)
+        p_c = float(np.clip(raw_prob, 1e-3, 1.0 - 1e-3))
+        if "w_pos" in cal and "w_neg" in cal:
+            w_pos = float(cal["w_pos"])
+            w_neg = float(cal["w_neg"])
+            b = float(cal.get("b", 0.0))
+            logit_cal = w_pos * float(np.log(p_c)) + w_neg * float(np.log(1.0 - p_c)) + b
+            return round(float(1.0 / (1.0 + np.exp(-float(np.clip(logit_cal, -15.0, 15.0))))), 3)
+        z = float(np.log(p_c / (1.0 - p_c)))
+        a = float(cal.get("a", 1.0))
+        b = float(cal.get("b", 0.0))
+        cal_z = float(np.clip(a * z + b, -15.0, 15.0))
+        return round(float(1.0 / (1.0 + np.exp(-cal_z))), 3)
 
     def _resolve_bundle(self, state: Optional[dict] = None) -> Optional[Dict[str, Any]]:
         fmt = self._normalize_format((state or {}).get("format"))
@@ -192,8 +238,10 @@ class PitchIQSimulator:
         btype_map = encs.get("bowler_type", {})
         bowler_type_enc = btype_map.get(bowler_type_raw, btype_map.get("Pace" if "Pace" in bowler_type_raw else "", -1))
 
-        bat_p = self.batter_priors.get(state.get("batter", ""), bat_defs)
-        bowl_p = self.bowler_priors.get(state.get("bowler", ""), bowl_defs)
+        bat_map = self.multiformat_priors.get(fmt, {}).get("batters") or self.batter_priors
+        bowl_map = self.multiformat_priors.get(fmt, {}).get("bowlers") or self.bowler_priors
+        bat_p = bat_map.get(state.get("batter", ""), bat_defs)
+        bowl_p = bowl_map.get(state.get("bowler", ""), bowl_defs)
 
         return np.array([
             state.get("innings", 1),
@@ -236,16 +284,19 @@ class PitchIQSimulator:
         probs = booster.predict(X)[0]
         return probs
 
-    def _batter_skill_multipliers(self, batter_name: str, avg_hint: Optional[float] = None, sr_hint: Optional[float] = None) -> tuple:
+    def _batter_skill_multipliers(self, batter_name: str, avg_hint: Optional[float] = None, sr_hint: Optional[float] = None, fmt: str = "T20") -> tuple:
         """Returns (scoring_mult, wicket_mult) relative to league prior for coupled simulations."""
-        p = self.batter_priors.get(batter_name, {})
-        sr = sr_hint if sr_hint is not None else p.get("sr", self.batter_defaults["sr"])
-        out_pct = p.get("out_pct", self.batter_defaults["out_pct"])
+        fmt_u = self._normalize_format(fmt)
+        bat_map = self.multiformat_priors.get(fmt_u, {}).get("batters") or self.batter_priors
+        bat_defs = self.multiformat_priors.get(fmt_u, {}).get("batter_defaults") or self.batter_defaults
+        p = bat_map.get(batter_name, {})
+        sr = sr_hint if sr_hint is not None else p.get("sr", bat_defs["sr"])
+        out_pct = p.get("out_pct", bat_defs["out_pct"])
         if avg_hint is not None and avg_hint > 0 and sr > 0:
             # Expected dismissal rate per ball ~= sr / (avg * 100)
             out_pct = min(0.18, max(0.015, (sr / 100.0) / avg_hint))
-        sr_mult = float(np.clip(sr / max(80.0, self.batter_defaults["sr"]), 0.65, 1.45))
-        wkt_mult = float(np.clip(out_pct / max(0.02, self.batter_defaults["out_pct"]), 0.60, 1.80))
+        sr_mult = float(np.clip(sr / max(60.0, bat_defs["sr"]), 0.65, 1.45))
+        wkt_mult = float(np.clip(out_pct / max(0.015, bat_defs["out_pct"]), 0.60, 1.80))
         return sr_mult, wkt_mult
 
     def _run_coupled_paths(
@@ -282,7 +333,7 @@ class PitchIQSimulator:
             if b_name != "__UNKNOWN_BATTER__":
                 avg_h = float(b_spec["average"]) if b_spec.get("average") is not None else None
                 sr_h = float(b_spec["strike_rate"]) if b_spec.get("strike_rate") is not None else None
-                sr_mults[idx_b], wkt_mults[idx_b] = self._batter_skill_multipliers(b_name, avg_h, sr_h)
+                sr_mults[idx_b], wkt_mults[idx_b] = self._batter_skill_multipliers(b_name, avg_h, sr_h, fmt=fmt)
 
         base_feature_row = self._build_feature_row(state, bundle=bundle)
         base_probs = self._predict_batch_probs(base_feature_row[None, :], fmt=fmt)[0]
@@ -459,7 +510,8 @@ class PitchIQSimulator:
         uncertainty_scale = 1.0 if lineup_known else 1.5
         if innings == 2 and target > 0:
             win_flags = (sim_scores >= target).astype(np.float64)
-            win_p = round(float(np.mean(win_flags)), 3)
+            raw_win_p = float(np.mean(win_flags))
+            win_p = self._apply_winprob_calibration(fmt, innings, raw_win_p)
             se = float(np.sqrt(max(1e-6, win_p * (1.0 - win_p)) / max(1, n_sims)))
             margin = max(0.02, 1.2816 * se) * uncertainty_scale
             iv_low = round(max(0.0, win_p - margin), 3)
@@ -467,9 +519,10 @@ class PitchIQSimulator:
         else:
             z_scores = (sim_scores - par) / (27.0 * uncertainty_scale)
             win_probs_per_sim = 1.0 / (1.0 + np.exp(-1.15 * z_scores))
-            win_p = round(float(np.mean(win_probs_per_sim)), 3)
-            iv_low = round(float(np.percentile(win_probs_per_sim, 10)), 3)
-            iv_high = round(float(np.percentile(win_probs_per_sim, 90)), 3)
+            raw_win_p = float(np.mean(win_probs_per_sim))
+            win_p = self._apply_winprob_calibration(fmt, innings, raw_win_p)
+            iv_low = self._apply_winprob_calibration(fmt, innings, float(np.percentile(win_probs_per_sim, 10)))
+            iv_high = self._apply_winprob_calibration(fmt, innings, float(np.percentile(win_probs_per_sim, 90)))
 
         # Pressure index
         if innings == 2 and balls_remaining > 0 and target > 0:
@@ -634,7 +687,55 @@ class PitchIQSimulator:
         added_runs = np.round(sim_balls_batted * runs_per_ball).astype(int)
         projected_totals = current_score + added_runs
 
-        if innings == 4 and target > 0:
+        wdl_method = "PARAMETRIC_HEURISTIC"
+        if self.test_wdl_model is not None and self.test_wdl_meta:
+            over = int(state.get("over", 0) or 0)
+            ball = int(state.get("ball", 1) or 1)
+            innings_balls = max(1, int(state.get("balls_bowled") or (over * 6 + ball)))
+            est_session_balls = ((max(1, day) - 1) * 3 + (max(1, session) - 1)) * 180
+            cum_match_balls = int(state.get("cum_match_balls") or min(2700, max(innings_balls, est_session_balls + (innings_balls % 180))))
+            balls_rem_match = max(0, 2700 - cum_match_balls)
+            crr = float(state.get("crr") or (current_score * 6.0 / max(1, innings_balls)))
+            if "batting_lead" in state and state["batting_lead"] is not None:
+                batting_lead = float(state["batting_lead"])
+            elif innings == 4 and target > 0:
+                batting_lead = float(current_score - target + 1)
+            elif innings == 1:
+                batting_lead = float(current_score)
+            else:
+                batting_lead = float(current_score - int(state.get("trail_by", 0) or 0))
+            is_chasing_4th = 1 if (innings == 4 and batting_lead < 1) else 0
+            target_remaining = max(1.0, 1.0 - batting_lead) if is_chasing_4th else 0.0
+            req_rpw = target_remaining / max(1.0, 10.0 - wickets) if is_chasing_4th else 0.0
+            req_rr4 = target_remaining / max(1.0, balls_rem_match / 6.0) if is_chasing_4th else 0.0
+            v_rates = self.test_wdl_meta.get("venue_draw_rates", {})
+            v_draw = float(v_rates.get(state.get("venue", ""), self.test_wdl_meta.get("default_draw_rate", 0.20)))
+
+            feat_row = np.array([[
+                float(innings),
+                float(cum_match_balls),
+                float(min(5, max(1, day))),
+                float(min(3, max(1, session))),
+                float(balls_rem_match),
+                float(current_score),
+                float(wickets),
+                float(innings_balls),
+                float(crr),
+                float(batting_lead),
+                float(is_chasing_4th),
+                float(target_remaining),
+                float(req_rpw),
+                float(req_rr4),
+                float(v_draw),
+            ]], dtype=np.float64)
+            raw_scores = self.test_wdl_model.predict(feat_row, raw_score=True)[0]
+            temp = max(0.05, float(self.test_wdl_meta.get("temperature", 1.0)))
+            scaled = raw_scores / temp
+            exps = np.exp(scaled - np.max(scaled))
+            probs = exps / np.sum(exps)
+            p_win, p_draw, p_loss = float(probs[0]), float(probs[1]), float(probs[2])
+            wdl_method = "CALIBRATED_LGBM_TEST_WDL"
+        elif innings == 4 and target > 0:
             p_win = float(np.mean(projected_totals >= target))
             all_out = balls_to_all_out < balls_left
             p_loss = float(np.mean((projected_totals < target) & all_out))
@@ -657,7 +758,8 @@ class PitchIQSimulator:
             "p10": int(np.percentile(projected_totals, 10)),
             "p50": int(np.median(projected_totals)),
             "p90": int(np.percentile(projected_totals, 90)),
-            "simulations": n_sims
+            "simulations": n_sims,
+            "wdl_method": wdl_method,
         }
 
     def predict_top_scorer(

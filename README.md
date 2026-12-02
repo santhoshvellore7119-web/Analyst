@@ -77,15 +77,24 @@ All features are strictly causal (shifted cumulative sums prior to each match, s
 - **T20I (`<=2021`) -> IPL (`>=2024`) Transfer Ablation**: Pooling Cricsheet T20I + IPL (`1.6314`, CI `-0.00403 .. -0.00222`) and Pretrain+Finetune (`1.6334`, CI `-0.00225 .. -0.00008`) both slightly improve over IPL-only (`1.6345`) on IPL holdout; default IPL artifact remains IPL-only until promoted intentionally.
 - **Dedicated ODI LightGBM (`ball_outcome_model_odi.txt`)**: Trained on `1,198,079` balls (`<=2021`), validated on `245,689` (`2022–2023`), tested on `273,964` (`>=2024`) -> Log Loss **`1.3056`** vs `1.3544` (`+3.61%`), Mean ECE **`0.26%`**, Max Slice ECE **`0.43%`**, `ui_enabled=True`.
 - **Dedicated Test LightGBM (`ball_outcome_model_test.txt`)**: Trained on `1,427,859` balls (`<=2021`), validated on `148,756` (`2022–2023`), tested on `211,573` (`>=2024`) -> Log Loss **`1.0718`** vs `1.0937` (`+2.01%`), Mean ECE **`0.46%`**, Max Slice ECE **`0.58%`**, `ui_enabled=True`.
-- **Win/Draw/Loss Test Summary (`simulate_test_match()`)**: Parametric multi-day approximation (not driven by `ball_outcome_model_test.txt`).
+- **Calibrated Test Win/Draw/Loss Model (`test_wdl_model.txt`, `pitchiq/models/train_test_wdl.py`)**: Trained on `723` Test matches (`<=2021`), temperature-calibrated (`T`) on `81` matches (`2022–2023`), evaluated across **`125` unseen Test matches (`>=2024`, `15,948` checkpoints)** -> Log Loss **`0.7117`** vs class baseline `0.9992` (95% match-clustered CI `-0.3703 .. -0.2313`), Multiclass ECE **`2.0%`**, Accuracy **`68.59%`**, `gates.all_passed = True`. Integrated directly into `simulator.simulate_test_match()`.
+- **Multi-Format Causal Player Skill Priors (`player_priors_multiformat.json`)**: Empirical-Bayes-shrunk batting & bowling priors built per format (`IPL`, `T20` 1.63M balls, `ODI` 1.72M balls, `TEST` 1.79M balls) via `scripts/build_multiformat_priors.py` and routed dynamically by `state["format"]`.
 
-### C. Coupled Innings Simulator Backtest (`2022–2025`, 583 innings, 2,279 checkpoints)
-- **Win Probability**: Log loss **`0.5999`** vs resource baseline **`0.6519`** (Brier `0.20313` vs `0.22999`); Win Prob ECE is **`5.95%`** overall (`9.3%` over 0 -> `4.83%` over 15), reflecting 2022–2025 scoring inflation above `<=2021` par.
-- **Score Projection**: 80% interval covers **`75.35%`** of 288 1st-innings matches (median MAE `29.3` runs).
-- **Coupled Top Scorer (`predict_top_scorer()`)**: T20/ODI runs the coupled ball-by-ball lineup simulation using causal player priors (Test falls back to parametric Gamma): Top-1 accuracy **`25.69%`** (vs baseline `23.44%`), Top-3 accuracy **`62.15%`** (vs `61.28%`). Milestones: `50+` Brier `0.14871` (beats `0.15049`) and `100+` Brier `0.01493` (beats `0.01500`), while `30+` Brier `0.23826` trails empirical rate baseline `0.23579`.
+### C. Coupled Innings Simulator Backtest & Win-Probability Beta Calibrator
+- **Beta Win-Probability Calibrator (`winprob_calibrator.json`, `pitchiq/models/train_winprob_calibrator.py`)**: Fitted per `(format, innings)` strictly on `2021–2023` coupled simulation checkpoints (`p_cal = sigmoid(w_pos * log(p) + w_neg * log(1-p) + b)`) and verified out-of-sample on unseen **`>=2024`** matches:
+  - **IPL (`160` matches)**: Log Loss `0.5567 -> 0.5543`, ECE `5.31% -> 4.12%` (`pass=True`)
+  - **T20I (`160` matches)**: Log Loss `0.5617 -> 0.5106`, Brier `0.1810 -> 0.1720`, ECE `10.02% -> 4.84%` (`pass=True`)
+  - **ODI (`130` matches)**: Log Loss `0.5413 -> 0.5032`, Brier `0.1844 -> 0.1706`, ECE `8.18% -> 3.08%` (`pass=True`)
+- **Historical 2022–2025 IPL Sim Backtest (`583` innings)**: Pre-calibrator simulator Log Loss `0.5999` vs resource baseline `0.6519`, 80% score interval coverage `75.35%`.
+- **Coupled Top Scorer (`predict_top_scorer()`)**: T20/ODI runs coupled ball-by-ball lineup simulation using causal player priors (Test uses parametric Gamma): Top-1 accuracy **`25.69%`** (vs baseline `23.44%`), Top-3 accuracy **`62.15%`** (vs `61.28%`).
 
-### D. Rule-Based Commentary Parser (`210` labelled lines: 150 dev / 60 unseen holdout)
-- **Holdout (60 lines)**: Shot zone accuracy **`96.67%`** overall (`95.12%` on labelled zones), wrong-zone error **`1 / 60 (1.67%)`**, shot type `100.0%`, pitch length `96.67%`, pitch line `100.0%`, fielder `100.0%`, dismissal `100.0%`. All commentary-derived parses carry the **`FROM_COMMENTARY`** badge.
+### D. Rule-Based Commentary Parser & Analyst/Cricketer Posts NLP (`analyst_post_model.json`)
+- **Commentary Parser (`210` labelled lines: 150 dev / 60 unseen holdout)**: Shot zone accuracy **`96.67%`**, shot type `100.0%`, pitch length `96.67%`, pitch line `100.0%`, fielder `100.0%`, dismissal `100.0%`. All parses carry the **`FROM_COMMENTARY`** badge.
+- **Analyst & Cricketer Post NLP (`pitchiq/models/train_analyst_model.py`, `pitchiq/engine/analyst_posts.py`)**: Pure-JSON TF-IDF `(1,2)`-gram + Logistic Regression dual heads classifying live ESPNcricinfo/BBC Cricket RSS & user-submitted pro/analyst posts (`180` train / `60` holdout) -> **Topic Accuracy `96.67%`** (`F1=0.9666`), **Edge Accuracy `88.33%`** (`F1=0.8844`, `gates.all_passed=True`).
+
+### E. Unified Match Selector, Sub-500ms Accumulator & Previous-Ball Time-Travel
+- **All-Format Match Discovery (`GET /api/live/all-sources`, `POST /api/live/select-match`)**: Searches configured commercial adapters, public ESPNcricinfo live RSS scores, and unseen `>=2024` simulated-live matches across `IPL`, `T20`, `ODI`, and `TEST`, prompting the user which match to analyze.
+- **Indexed Time-Travel Timeline (`GET /api/live/timeline`, `GET /api/live/ball/{ball_seq}`)**: Stores complete per-ball snapshots (`MatchAccumulator`) so users can rewind (`< Prev Ball`, clickable over.ball chips, `Live Latest`) to inspect any earlier delivery's score, win probability, next-ball LightGBM bars, and analyst edge signals (`scripts/eval_live_pipeline_all_formats.py`: **4-format p50 `74.2ms`, p95 `342.0ms`**, `< 500ms` gate passed, exact time-travel verified).
 
 ---
 

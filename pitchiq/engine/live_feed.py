@@ -36,6 +36,8 @@ from pitchiq.engine.ai_copilot import ai_copilot
 from pitchiq.engine.commentary_parser import commentary_parser
 from pitchiq.engine.arbitrator import cross_check_arbitrator, ServiceTier
 from pitchiq.engine.recorder import feed_recorder
+from pitchiq.engine.analyst_posts import analyst_feed
+from pitchiq.engine.accumulator import match_accumulator
 
 
 class OperatingMode(str, Enum):
@@ -62,6 +64,8 @@ class LiveFeedManager:
         self.current_match_id: Optional[str] = None
         self.current_venue: str = "Unknown Venue"
         self.current_format: str = "T20"
+        self.current_team1: str = ""
+        self.current_team2: str = ""
         self.connection_status: str = "STANDBY"
         self.last_error: Optional[str] = None
         self.is_running: bool = False
@@ -154,14 +158,35 @@ class LiveFeedManager:
         else: # Default: HISTORICAL_REPLAY
             match_id = kwargs.get("match_id")
             speed = float(kwargs.get("speed", 1.0))
+            fmt_name = str(kwargs.get("format", "T20")).upper()
             self.operating_mode = OperatingMode.HISTORICAL_REPLAY
             self.provenance_badge = "REPLAY"
-            self.adapter = ReplayAdapter(match_id=match_id, speed_multiplier=speed)
+            self.adapter = ReplayAdapter(match_id=match_id, speed_multiplier=speed, format_name=fmt_name)
             self.adapter_type = "REPLAY"
             self.connection_status = "CONNECTED"
             self.last_error = None
 
         connected = await self.adapter.connect()
+        if connected and norm_type not in ["MANUAL", "MANUAL_LIVE", "SIMULATED", "SIMULATED_DEMO", "HTTP_POLL", "REAL_LIVE", "CRICDATA", "CRICBUZZ", "SPORTMONKS"]:
+            self.current_match_id = getattr(self.adapter, "match_id", match_id)
+            self.current_format = getattr(self.adapter, "format_name", "T20")
+            self.current_venue = getattr(self.adapter, "match_venue", "Unknown Venue")
+            teams = getattr(self.adapter, "match_teams", [])
+            self.current_team1 = teams[0] if len(teams) > 0 else ""
+            self.current_team2 = teams[1] if len(teams) > 1 else ""
+            self.win_prob_history = [50.0]
+            self.last_win_prob = 0.5
+            match_accumulator.reset({
+                "match_id": self.current_match_id,
+                "format": self.current_format,
+                "venue": self.current_venue,
+                "team1": self.current_team1,
+                "team2": self.current_team2,
+            })
+            try:
+                asyncio.create_task(asyncio.to_thread(analyst_feed.fetch_public_rss_posts, 4.0, False))
+            except Exception:
+                pass
         if not connected:
             self.connection_status = "DISCONNECTED"
             self.last_error = getattr(self.adapter, "last_error", "Failed to connect to feed adapter")
@@ -290,6 +315,22 @@ class LiveFeedManager:
         self.current_match_id = match_id
         self.current_venue = match_info.venue
         self.current_format = match_info.format
+        self.current_team1 = match_info.team1
+        self.current_team2 = match_info.team2
+        self.win_prob_history = [50.0]
+        self.last_win_prob = 0.5
+        match_accumulator.reset({
+            "match_id": match_id,
+            "format": match_info.format,
+            "venue": match_info.venue,
+            "team1": match_info.team1,
+            "team2": match_info.team2,
+            "series": match_info.series_name,
+        })
+        try:
+            asyncio.create_task(asyncio.to_thread(analyst_feed.fetch_public_rss_posts, 4.0, False))
+        except Exception:
+            pass
         self.connection_status = "CONNECTED"
         self.last_error = None
         self.state_mgr = state_mgr
@@ -416,8 +457,13 @@ class LiveFeedManager:
         # Cross-check / idempotent arbitration tracking
         arb_result = cross_check_arbitrator.ingest_event(delivery, role="primary")
 
-        # Offload CPU-heavy Monte Carlo simulations off the asyncio event loop
-        sim_res = await asyncio.to_thread(simulator.simulate_innings, situation, n_sims=3000)
+        # Offload CPU-heavy simulations off the asyncio event loop (<500ms budget before next ball)
+        if str(match_format).upper() == "TEST":
+            sim_res = await asyncio.to_thread(simulator.simulate_test_match, situation, n_sims=500)
+            sim_res.setdefault("projected_score", sim_res.get("projected_innings_score", delivery.current_score))
+        else:
+            live_n_sims = 260 if int(delivery.balls_remaining or 0) > 140 else 500
+            sim_res = await asyncio.to_thread(simulator.simulate_innings, situation, n_sims=live_n_sims)
 
         # LightGBM outcome prediction
         outcome_probs = simulator.get_ball_outcome_probs(situation)
@@ -503,14 +549,17 @@ class LiveFeedManager:
             self.alert_history.extend(alerts_triggered)
             self.alert_history = self.alert_history[-100:]
 
-        # Persist delivery into DuckDB repository with deduplication
-        try:
-            db_manager.insert_delivery(delivery)
-        except Exception:
-            pass
+        # Persist delivery into DuckDB asynchronously only when replay/recorder needs it, avoiding write-lock spikes
+        async def _persist_delivery():
+            try:
+                await asyncio.to_thread(db_manager.insert_delivery, delivery)
+            except Exception:
+                pass
+        asyncio.create_task(_persist_delivery())
 
-        # Dispatch non-blocking AI commentary task
-        asyncio.create_task(self._async_commentary_broadcast(deliv_dict, sim_res))
+        # Dispatch non-blocking AI commentary task only when WebSocket UI clients are actively connected
+        if self.active_connections:
+            asyncio.create_task(self._async_commentary_broadcast(deliv_dict, sim_res))
 
         service_tier = cross_check_arbitrator.compute_service_tier(
             has_ball_by_ball=True,
@@ -541,8 +590,9 @@ class LiveFeedManager:
             "win_prob_history": self.win_prob_history
         }
 
-        await self.broadcast(packet)
-        return packet
+        enriched_packet = match_accumulator.record_frame(packet)
+        await self.broadcast(enriched_packet)
+        return enriched_packet
 
     async def _run_loop(self):
         """
@@ -631,6 +681,13 @@ class LiveFeedManager:
             "provenance_badge": self.provenance_badge,
             "adapter_type": self.adapter_type,
             "connection_status": self.connection_status,
+            "current_match_id": self.current_match_id,
+            "current_format": self.current_format,
+            "current_venue": self.current_venue,
+            "team1": self.current_team1,
+            "team2": self.current_team2,
+            "timeline_count": len(match_accumulator.timeline),
+            "latest_ball_seq": len(match_accumulator.timeline),
             "last_error": self.last_error,
             "is_running": self.is_running,
             "events_processed": self.event_counter,
@@ -640,7 +697,8 @@ class LiveFeedManager:
             "uptime_seconds": round(now_ts - self.start_time, 1),
             "latency": self.get_latency_stats(),
             "latest_delivery": self.last_delivery,
-            "win_prob_history": self.win_prob_history
+            "win_prob_history": self.win_prob_history,
+            "analyst_signals": analyst_feed.summarize(match_keywords=[k for k in (self.current_team1, self.current_team2, self.current_venue) if k], limit=8),
         }
 
 

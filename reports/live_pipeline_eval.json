@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-02T19:54:55.443849",
+  "discovery_prompt": "Found 12 live match feed(s) right now (plus 16 unseen multi-format matches). Which match would you like to start analyzing?",
+  "rss_news_status": {
+    "added": 20,
+    "feeds": [
+      {
+        "source": "ESPNcricinfo RSS",
+        "status": "ok",
+        "items_parsed": 10
+      },
+      {
+        "source": "BBC Sport Cricket RSS",
+        "status": "ok",
+        "items_parsed": 10
+      }
+    ],
+    "fetched_at": "2026-12-02T19:54:39.416495"
+  },
+  "overall_latency_p50_ms": 74.2,
+  "overall_latency_p95_ms": 342.0,
+  "time_travel_verified": true,
+  "formats": {
+    "IPL": {
+      "match_id": "sim_ipl_1535465",
+      "fixture": "Gujarat Titans vs Royal Challengers Bengaluru",
+      "venue": "Narendra Modi Stadium, Ahmedabad",
+      "balls_processed": 24,
+      "latency_p50_ms": 72.2,
+      "latency_p95_ms": 95.2,
+      "final_win_probability": 0.451,
+      "draw_probability": null,
+      "wdl_method": null,
+      "time_travel_exact": true
+    },
+    "T20": {
+      "match_id": "sim_t20_1562330",
+      "fixture": "Malaysia vs China",
+      "venue": "Bayuemas Oval, Kuala Lumpur",
+      "balls_processed": 24,
+      "latency_p50_ms": 80.0,
+      "latency_p95_ms": 137.8,
+      "final_win_probability": 0.296,
+      "draw_probability": null,
+      "wdl_method": null,
+      "time_travel_exact": true
+    },
+    "ODI": {
+      "match_id": "sim_odi_1562348",
+      "fixture": "United Arab Emirates vs Nepal",
+      "venue": "University of Doha for Science and Technology",
+      "balls_processed": 24,
+      "latency_p50_ms": 327.9,
+      "latency_p95_ms": 357.6,
+      "final_win_probability": 0.369,
+      "draw_probability": null,
+      "wdl_method": null,
+      "time_travel_exact": true
+    },
+    "TEST": {
+      "match_id": "sim_test_1525663",
+      "fixture": "Bangladesh vs South Africa",
+      "venue": "SuperSport Park, Centurion",
+      "balls_processed": 24,
+      "latency_p50_ms": 7.6,
+      "latency_p95_ms": 20.0,
+      "final_win_probability": 0.339,
+      "draw_probability": 0.162,
+      "wdl_method": "CALIBRATED_LGBM_TEST_WDL",
+      "time_travel_exact": true
+    }
+  },
+  "gates": {
+    "latency_p95_lt_500ms": true,
+    "time_travel_verified": true,
+    "all_4_formats_ran": true,
+    "all_passed": true
+  }
+}

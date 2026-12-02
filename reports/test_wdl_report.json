@@ -1,0 +1,30 @@
+{
+  "generated_at": "2026-12-02T19:20:44.614685",
+  "splits": {
+    "train_matches": 723,
+    "train_checkpoints": 102382,
+    "val_matches": 81,
+    "val_checkpoints": 10851,
+    "holdout_matches": 125,
+    "holdout_checkpoints": 15948
+  },
+  "temperature": 1.0436,
+  "holdout_metrics": {
+    "model_logloss": 0.7117,
+    "baseline_logloss": 0.9992,
+    "logloss_delta": -0.2875,
+    "logloss_delta_95ci_cluster": [
+      -0.3703,
+      -0.2313
+    ],
+    "model_multiclass_brier": 0.418,
+    "baseline_multiclass_brier": 0.6065,
+    "accuracy_pct": 68.59,
+    "ece_pct": 2.0
+  },
+  "gates": {
+    "beats_baseline_logloss": true,
+    "ece_lt_5_pct": true,
+    "all_passed": true
+  }
+}

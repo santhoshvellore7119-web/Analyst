@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-12-02T19:52:00.536491",
+  "formats": {
+    "IPL": {
+      "val_matches": 200,
+      "val_checkpoints": 1584,
+      "holdout_matches": 160,
+      "holdout_checkpoints": 1264,
+      "raw_logloss": 0.5567,
+      "calibrated_logloss": 0.5543,
+      "raw_brier": 0.1887,
+      "calibrated_brier": 0.1896,
+      "raw_ece_pct": 5.31,
+      "calibrated_ece_pct": 4.12,
+      "pass": true
+    },
+    "T20": {
+      "val_matches": 220,
+      "val_checkpoints": 1625,
+      "holdout_matches": 160,
+      "holdout_checkpoints": 1198,
+      "raw_logloss": 0.5617,
+      "calibrated_logloss": 0.5106,
+      "raw_brier": 0.181,
+      "calibrated_brier": 0.172,
+      "raw_ece_pct": 10.02,
+      "calibrated_ece_pct": 4.84,
+      "pass": true
+    },
+    "ODI": {
+      "val_matches": 180,
+      "val_checkpoints": 1645,
+      "holdout_matches": 130,
+      "holdout_checkpoints": 1174,
+      "raw_logloss": 0.5413,
+      "calibrated_logloss": 0.5032,
+      "raw_brier": 0.1844,
+      "calibrated_brier": 0.1706,
+      "raw_ece_pct": 8.18,
+      "calibrated_ece_pct": 3.08,
+      "pass": true
+    }
+  },
+  "all_passed": true
+}

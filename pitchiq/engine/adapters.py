@@ -1383,41 +1383,88 @@ class CricinfoRssAdapter(BaseProviderAdapter):
 
 class ReplayAdapter(BaseProviderAdapter):
     """
-    Replays historical match deliveries with configurable pacing.
-    Serves as the testing, simulation, and demonstration engine.
+    Replays historical match deliveries with configurable pacing across IPL, T20, ODI, and TEST.
+    Serves as the testing, simulation, and unseen holdout evaluation engine.
     Provenance: REPLAY / HISTORICAL (never claimed as real-time).
     """
 
-    def __init__(self, match_id: Optional[str] = None, speed_multiplier: float = 1.0, base_delay: float = 2.5):
+    FORMAT_FILES = {
+        "IPL": "deliveries.parquet",
+        "T20": "deliveries_t20.parquet",
+        "ODI": "deliveries_odi.parquet",
+        "TEST": "deliveries_test.parquet",
+    }
+
+    def __init__(self, match_id: Optional[str] = None, speed_multiplier: float = 1.0, base_delay: float = 2.5, format_name: str = "T20"):
         super().__init__(provider_id="REPLAY", name="Historical Replay Engine", is_simulated=True, badge="REPLAY")
+        self.raw_selector_id = match_id
+        self.format_name = format_name.upper().strip() if format_name else "T20"
         self.match_id = match_id
+        if match_id and str(match_id).startswith("sim_"):
+            parts = str(match_id).split("_", 2)
+            if len(parts) == 3:
+                self.format_name = parts[1].upper()
+                self.match_id = parts[2]
+        elif match_id and str(match_id).startswith("replay_"):
+            self.match_id = str(match_id)[len("replay_"):]
+            self.format_name = "IPL"
+
         self.speed_multiplier = max(0.1, speed_multiplier)
         self.base_delay = base_delay
         self.deliveries: List[Dict[str, Any]] = []
         self.current_idx = 0
         self._running = False
+        self.match_venue: str = "Unknown Venue"
+        self.match_teams: List[str] = []
 
     async def connect(self) -> bool:
         try:
-            con = duckdb.connect(DUCKDB_PATH, read_only=True)
-            if not self.match_id:
-                row = con.execute("""
-                    SELECT match_id FROM matches 
-                    WHERE season >= 2023 
-                    ORDER BY date DESC LIMIT 1
-                """).fetchone()
-                self.match_id = str(row[0]) if row else "1082591"
+            import pandas as pd
+            d_df = pd.DataFrame()
+            deliv_file = self.FORMAT_FILES.get(self.format_name, "deliveries.parquet")
+            parquet_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "processed", deliv_file)
 
-            d_df = con.execute(
-                "SELECT * FROM deliveries WHERE match_id = ? ORDER BY innings ASC, over ASC, ball ASC",
-                [self.match_id]
-            ).df()
-            con.close()
+            if os.path.exists(parquet_path):
+                p_con = duckdb.connect(database=":memory:")
+                try:
+                    if not self.match_id:
+                        row = p_con.execute(
+                            "SELECT match_id FROM read_parquet(?) ORDER BY season DESC, date DESC LIMIT 1",
+                            [parquet_path],
+                        ).fetchone()
+                        if row:
+                            self.match_id = str(row[0])
+                    d_df = p_con.execute(
+                        "SELECT * FROM read_parquet(?) WHERE CAST(match_id AS VARCHAR) = ? ORDER BY innings ASC, over ASC, ball ASC",
+                        [parquet_path, str(self.match_id)],
+                    ).df()
+                finally:
+                    p_con.close()
+
+            if d_df.empty and os.path.exists(DUCKDB_PATH):
+                con = duckdb.connect(DUCKDB_PATH, read_only=True)
+                if not self.match_id:
+                    row = con.execute("""
+                        SELECT match_id FROM matches 
+                        WHERE season >= 2023 
+                        ORDER BY date DESC LIMIT 1
+                    """).fetchone()
+                    self.match_id = str(row[0]) if row else "1082591"
+
+                d_df = con.execute(
+                    "SELECT * FROM deliveries WHERE match_id = ? ORDER BY innings ASC, over ASC, ball ASC",
+                    [self.match_id]
+                ).df()
+                con.close()
 
             if d_df.empty:
                 return False
 
             self.deliveries = d_df.to_dict(orient="records")
+            first = self.deliveries[0]
+            self.match_venue = str(first.get("venue", "Unknown Venue"))
+            teams = sorted({str(first.get("batting_team", "")), str(first.get("bowling_team", ""))} - {""})
+            self.match_teams = teams
             self.current_idx = 0
             self.is_connected = True
             self._running = True
@@ -1461,32 +1508,52 @@ class ReplayAdapter(BaseProviderAdapter):
             raw = self.deliveries[self.current_idx]
             self.current_idx += 1
 
+            def _safe_int(key: str, default: int = 0) -> int:
+                val = raw.get(key, default)
+                if val is None or (isinstance(val, float) and val != val):
+                    return default
+                return int(val)
+
+            def _safe_float(key: str, default: float = 0.0) -> float:
+                val = raw.get(key, default)
+                if val is None or (isinstance(val, float) and val != val):
+                    return default
+                return float(val)
+
+            fmt_val = self.format_name if self.format_name in ("IPL", "T20", "ODI", "TEST") else str(raw.get("format", "T20")).upper()
+            balls_rem = min(1000, max(0, _safe_int("balls_remaining", 120)))
+            wkts_val = min(10, max(0, _safe_int("wickets", 0)))
+            over_val = min(400, max(0, _safe_int("over", 0)))
+            ball_val = min(20, max(1, _safe_int("ball", 1)))
+
             delivery = CanonicalDelivery(
                 match_id=str(raw.get("match_id", self.match_id)),
                 provider="REPLAY",
-                format="T20",
+                format=fmt_val,
                 ball_seq=self.current_idx,
-                innings=int(raw.get("innings", 1)),
-                over=int(raw.get("over", 0)),
-                ball=int(raw.get("ball", 1)),
-                is_legal=bool(raw.get("outcome_class", 0) != 8),
-                batter=str(raw.get("batter", "Striker")),
-                bowler=str(raw.get("bowler", "Bowler")),
-                non_striker=str(raw.get("non_striker", "Non-Striker")),
-                runs_batter=int(raw.get("batter_runs", 0)),
-                runs_extras=int(raw.get("extra_runs", 0)),
-                total_runs=int(raw.get("total_runs", 0)),
-                is_wicket=bool(raw.get("is_wicket", 0)),
-                wicket_kind=str(raw.get("wicket_kind", "")),
-                dismissed_player=str(raw.get("dismissed_player", "")),
-                batter_hand=str(raw.get("batter_hand", "RHB")),
-                bowler_type=str(raw.get("bowler_type", "Right-arm Pace")),
-                current_score=int(raw.get("current_score", 0)),
-                wickets=int(raw.get("wickets", 0)),
-                balls_remaining=int(raw.get("balls_remaining", 120)),
-                target=int(raw.get("target", 0)),
-                runs_needed=int(raw.get("runs_needed", 0)),
-                phase=str(raw.get("phase", "middle")),
+                innings=min(4, max(1, _safe_int("innings", 1))),
+                over=over_val,
+                ball=ball_val,
+                is_legal=bool(_safe_int("outcome_class", 0) != 8),
+                batter=str(raw.get("batter") or "Striker"),
+                bowler=str(raw.get("bowler") or "Bowler"),
+                non_striker=str(raw.get("non_striker") or "Non-Striker"),
+                runs_batter=min(6, max(0, _safe_int("batter_runs", 0))),
+                runs_extras=min(10, max(0, _safe_int("extra_runs", 0))),
+                total_runs=min(12, max(0, _safe_int("total_runs", 0))),
+                is_wicket=bool(_safe_int("is_wicket", 0)),
+                wicket_kind=str(raw.get("wicket_kind") or ""),
+                dismissed_player=str(raw.get("dismissed_player") or ""),
+                batter_hand=str(raw.get("batter_hand") or "RHB"),
+                bowler_type=str(raw.get("bowler_type") or "Right-arm Pace"),
+                current_score=max(0, _safe_int("current_score", 0)),
+                wickets=wkts_val,
+                balls_remaining=balls_rem,
+                target=max(0, _safe_int("target", 0)),
+                runs_needed=max(0, _safe_int("runs_needed", 0)),
+                crr=max(0.0, _safe_float("crr", 0.0)),
+                rrr=max(0.0, _safe_float("rrr", 0.0)),
+                phase=str(raw.get("phase") or "middle"),
                 timestamp=time.time()
             )
 

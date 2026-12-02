@@ -32,6 +32,9 @@ from pitchiq.engine.recorder import feed_recorder
 from pitchiq.models.continuous_learner import continuous_learner
 from pitchiq.data.schema import CanonicalDelivery
 from pitchiq.engine.ai_copilot import ai_copilot
+from pitchiq.engine.match_selector import discover_all_sources
+from pitchiq.engine.analyst_posts import analyst_feed
+from pitchiq.engine.accumulator import match_accumulator
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
@@ -825,15 +828,124 @@ async def connect_live_match(req: ConnectLiveMatchRequest):
             "match_id": req.match_id
         }
     else: # REPLAY
-        raw_match_id = req.match_id.replace("replay_", "")
-        await live_feed.switch_adapter("REPLAY", match_id=raw_match_id)
+        await live_feed.switch_adapter("REPLAY", match_id=req.match_id)
         return {
             "success": True,
             "status": "CONNECTED",
             "operating_mode": "HISTORICAL_REPLAY",
             "provenance_badge": "REPLAY",
-            "match_id": req.match_id
+            "match_id": req.match_id,
+            "format": live_feed.current_format,
+            "venue": live_feed.current_venue,
         }
+
+
+class SelectMatchRequest(BaseModel):
+    match_id: str
+    provider_id: Optional[str] = None
+    format: Optional[str] = None
+    speed: float = 1.0
+
+
+class AnalystPostRequest(BaseModel):
+    text: str
+    author: str = "Cricket Analyst"
+    role: str = "Analyst"
+    source: str = "USER_NOTE"
+    ball_seq: Optional[int] = None
+
+
+@app.get("/api/live/all-sources")
+async def get_all_live_sources(include_simulated: bool = True):
+    """
+    Discovers all available matches across LIVE commercial feeds, public ESPNcricinfo RSS scores,
+    and unseen (>=2024) multi-format holdout matches (IPL, T20, ODI, TEST) so the user can choose.
+    """
+    return await discover_all_sources(include_simulated_holdouts=include_simulated)
+
+
+@app.post("/api/live/select-match")
+async def select_match_to_analyze(req: SelectMatchRequest):
+    """Switches the live accumulator to the user's selected live or multi-format replay match."""
+    provider = (req.provider_id or "").upper().strip()
+    if not provider:
+        if req.match_id.startswith("rss_"):
+            provider = "PUBLIC_RSS"
+        elif req.match_id.startswith("cric_"):
+            provider = "CRICDATA"
+        elif req.match_id.startswith("cricbuzz_"):
+            provider = "CRICBUZZ"
+        elif req.match_id.startswith("sm_"):
+            provider = "SPORTMONKS"
+        elif req.match_id.startswith("ent_"):
+            provider = "ENTITY_SPORTS"
+        else:
+            provider = "REPLAY"
+
+    if provider in ["CRICDATA", "CRICBUZZ", "SPORTMONKS", "ENTITY_SPORTS", "PUBLIC_RSS"]:
+        return await live_feed.connect_live_match(provider_id=provider, match_id=req.match_id)
+
+    await live_feed.switch_adapter("REPLAY", match_id=req.match_id, format=req.format or "T20", speed=req.speed)
+    if live_feed.connection_status != "CONNECTED":
+        raise HTTPException(status_code=404, detail=live_feed.last_error or "Match not found for replay.")
+    return {
+        "success": True,
+        "status": "CONNECTED",
+        "operating_mode": live_feed.operating_mode.value,
+        "provenance_badge": live_feed.provenance_badge,
+        "match_id": live_feed.current_match_id,
+        "format": live_feed.current_format,
+        "venue": live_feed.current_venue,
+        "team1": live_feed.current_team1,
+        "team2": live_feed.current_team2,
+    }
+
+
+@app.get("/api/live/analyst-posts")
+async def get_live_analyst_posts(refresh: bool = False, limit: int = 12):
+    """Fetches public ESPNcricinfo/BBC cricket RSS & analyst/player posts scored by topic and tactical edge."""
+    import asyncio
+    await asyncio.to_thread(analyst_feed.fetch_public_rss_posts, 4.0, refresh)
+    kws = [k for k in (live_feed.current_team1, live_feed.current_team2, live_feed.current_venue) if k]
+    return analyst_feed.summarize(match_keywords=kws, limit=limit)
+
+
+@app.post("/api/live/analyst-posts")
+async def submit_analyst_post(req: AnalystPostRequest):
+    """Ingests and classifies an analyst or cricketer post immediately into the active accumulator."""
+    try:
+        entry = analyst_feed.add_post(
+            text=req.text,
+            author=req.author,
+            role=req.role,
+            source=req.source,
+            ball_seq=req.ball_seq,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    kws = [k for k in (live_feed.current_team1, live_feed.current_team2, live_feed.current_venue) if k]
+    return {"post": entry, "summary": analyst_feed.summarize(match_keywords=kws, limit=12)}
+
+
+@app.get("/api/live/timeline")
+async def get_live_timeline(limit: int = 120):
+    """Returns indexed ball-by-ball timeline markers so users can jump back to any previous ball."""
+    items = match_accumulator.get_index_summary(limit=limit)
+    return {
+        "match_id": live_feed.current_match_id,
+        "format": live_feed.current_format,
+        "total_balls": len(match_accumulator.timeline),
+        "timeline": items,
+    }
+
+
+@app.get("/api/live/ball/{ball_seq}")
+async def get_timeline_ball_snapshot(ball_seq: int):
+    """Returns the complete analytical snapshot for a specific previous delivery sequence number."""
+    frame = match_accumulator.get_frame(ball_seq)
+    if not frame:
+        raise HTTPException(status_code=404, detail=f"Ball snapshot {ball_seq} not found in timeline.")
+    return frame
 
 # Autonomous Continuous Learning Endpoints
 @app.post("/api/model/adapt")
