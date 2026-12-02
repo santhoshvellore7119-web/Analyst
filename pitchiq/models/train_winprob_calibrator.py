@@ -2,9 +2,13 @@
 Trains and evaluates the PitchIQ Limited-Overs Win-Probability Calibrator (IPL, T20, ODI).
 
 Uses strict temporal splits:
-- Fits strictly monotone Beta calibration (`p_cal = sigmoid(w_pos * log(p) + w_neg * log(1-p) + b)`)
-  per (format, innings) purely on 2021-2023 validation rollouts.
-- Evaluates LogLoss, Brier, and 10-bin ECE strictly out-of-sample on unseen >=2024 matches.
+- Collects validation checkpoints (2021 <= season <= 2023) and ALL/large unseen holdout
+  checkpoints (season >= 2024: all 213 IPL, 260 T20, 220 ODI matches) from coupled
+  PitchIQSimulator rollouts (n_sims=350).
+- Inside validation (<=2023), runs 5-fold GroupKFold (by match_id) to select the best
+  strictly monotone calibrator among Platt and regularized Beta without touching holdout.
+- Evaluates LogLoss (with 500x match-clustered bootstrap 95% CI), Brier, and 10-bin ECE
+  strictly out-of-sample on unseen >=2024 matches.
 """
 
 import argparse
@@ -13,12 +17,13 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import brier_score_loss, log_loss
+from sklearn.model_selection import GroupKFold
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -41,8 +46,8 @@ def _collect_format_checkpoints(
     deliv_file: str,
     match_file: str,
     checkpoint_overs: List[int],
-    max_val_matches: int = 220,
-    max_ho_matches: int = 160,
+    max_val_matches: int = 260,
+    max_ho_matches: int = 260,
 ) -> pd.DataFrame:
     df = pd.read_parquet(DATA_DIR / deliv_file)
     m_df = pd.read_parquet(DATA_DIR / match_file)
@@ -96,7 +101,7 @@ def _collect_format_checkpoints(
                 "batter_hand": str(r.batter_hand),
                 "bowler_type": str(r.bowler_type),
             }
-            res = sim.simulate_innings(state, n_sims=260, seed=RANDOM_SEED + idx)
+            res = sim.simulate_innings(state, n_sims=350, seed=RANDOM_SEED + idx)
             rows.append({
                 "match_id": str(r.match_id),
                 "split": split_name,
@@ -115,16 +120,94 @@ def _collect_format_checkpoints(
     return pd.DataFrame(rows)
 
 
+def _logit(p: np.ndarray) -> np.ndarray:
+    pc = np.clip(p, 1e-3, 1.0 - 1e-3)
+    return np.log(pc / (1.0 - pc))
+
+
 def _beta_features(p: np.ndarray) -> np.ndarray:
     pc = np.clip(p, 1e-3, 1.0 - 1e-3)
     return np.column_stack([np.log(pc), np.log(1.0 - pc)])
 
 
+def _fit_best_calibrator_cv(p_v: np.ndarray, y_v: np.ndarray, groups_v: np.ndarray) -> Tuple[str, Dict[str, Any]]:
+    """Selects lowest match-grouped CV LogLoss calibrator strictly within validation set."""
+    gkf = GroupKFold(n_splits=5)
+    candidates = [
+        ("platt_0.5", "platt", 0.5),
+        ("platt_2.0", "platt", 2.0),
+        ("beta_0.5", "beta", 0.5),
+        ("beta_2.0", "beta", 2.0),
+    ]
+    best_name = "platt_2.0"
+    best_kind = "platt"
+    best_c = 2.0
+    best_cv_ll = float("inf")
+
+    for name, kind, c_val in candidates:
+        X = _logit(p_v).reshape(-1, 1) if kind == "platt" else _beta_features(p_v)
+        oof = np.empty(len(y_v), dtype=np.float64)
+        for tr_i, te_i in gkf.split(X, y_v, groups_v):
+            lr = LogisticRegression(C=c_val, max_iter=500, random_state=RANDOM_SEED)
+            lr.fit(X[tr_i], y_v[tr_i])
+            oof[te_i] = lr.predict_proba(X[te_i])[:, 1]
+        cv_ll = float(log_loss(y_v, np.clip(oof, 1e-4, 1 - 1e-4)))
+        if cv_ll < best_cv_ll:
+            best_cv_ll = cv_ll
+            best_name = name
+            best_kind = kind
+            best_c = c_val
+
+    X_all = _logit(p_v).reshape(-1, 1) if best_kind == "platt" else _beta_features(p_v)
+    lr_final = LogisticRegression(C=best_c, max_iter=500, random_state=RANDOM_SEED)
+    lr_final.fit(X_all, y_v)
+    if best_kind == "platt":
+        return best_name, {
+            "method": "platt",
+            "a": round(max(0.25, float(lr_final.coef_[0][0])), 5),
+            "b": round(float(lr_final.intercept_[0]), 5),
+        }
+    return best_name, {
+        "method": "beta",
+        "w_pos": round(max(0.05, float(lr_final.coef_[0][0])), 5),
+        "w_neg": round(min(-0.05, float(lr_final.coef_[0][1])), 5),
+        "b": round(float(lr_final.intercept_[0]), 5),
+    }
+
+
+def _apply_cal(p: np.ndarray, params: Dict[str, Any]) -> np.ndarray:
+    pc = np.clip(p, 1e-3, 1.0 - 1e-3)
+    if params.get("method") == "beta":
+        z = params["w_pos"] * np.log(pc) + params["w_neg"] * np.log(1.0 - pc) + params["b"]
+    else:
+        z = params["a"] * np.log(pc / (1.0 - pc)) + params["b"]
+    return 1.0 / (1.0 + np.exp(-np.clip(z, -15.0, 15.0)))
+
+
+def _cluster_bootstrap_delta_ll(match_ids: np.ndarray, y: np.ndarray, p_cal: np.ndarray, p_raw: np.ndarray, n_boot: int = 500) -> Tuple[float, float]:
+    eps = 1e-12
+    pc = np.clip(p_cal, eps, 1.0 - eps)
+    pr = np.clip(p_raw, eps, 1.0 - eps)
+    df = pd.DataFrame({
+        "match_id": match_ids,
+        "ll_cal": -(y * np.log(pc) + (1 - y) * np.log(1 - pc)),
+        "ll_raw": -(y * np.log(pr) + (1 - y) * np.log(1 - pr)),
+    })
+    per_m = df.groupby("match_id")[["ll_cal", "ll_raw"]].mean().values
+    rng = np.random.default_rng(RANDOM_SEED)
+    deltas = np.empty(n_boot, dtype=np.float64)
+    n_m = len(per_m)
+    for i in range(n_boot):
+        s = per_m[rng.integers(0, n_m, size=n_m)]
+        deltas[i] = float(np.mean(s[:, 0]) - np.mean(s[:, 1]))
+    return round(float(np.percentile(deltas, 2.5)), 4), round(float(np.percentile(deltas, 97.5)), 4)
+
+
 def train_calibrator(use_cache: bool = True) -> Dict[str, Any]:
     configs = [
-        ("IPL", "deliveries.parquet", "matches.parquet", [0, 5, 10, 15], 200, 160),
-        ("T20", "deliveries_t20.parquet", "matches_t20.parquet", [0, 5, 10, 15], 220, 160),
-        ("ODI", "deliveries_odi.parquet", "matches_odi.parquet", [0, 10, 20, 30, 40], 180, 130),
+        ("IPL", "deliveries.parquet", "matches.parquet", [0, 5, 10, 15], 220, 220),
+        ("T20", "deliveries_t20.parquet", "matches_t20.parquet", [0, 5, 10, 15], 260, 260),
+        ("ODI", "deliveries_odi.parquet", "matches_odi.parquet", [0, 10, 20, 30, 40], 220, 220),
     ]
 
     if use_cache and CACHE_PATH.exists():
@@ -147,35 +230,23 @@ def train_calibrator(use_cache: bool = True) -> Dict[str, Any]:
         val_df = sub_fmt[sub_fmt["split"] == "val"]
         ho_df = sub_fmt[sub_fmt["split"] == "holdout"]
         ho_preds = np.empty(len(ho_df), dtype=np.float64)
+        selected_methods = {}
 
         for inn in (1, 2):
             v_sub = val_df[val_df["innings"] == inn]
             h_mask = (ho_df["innings"] == inn).values
             h_sub = ho_df[h_mask]
-            p_raw_h = np.clip(h_sub["p_raw"].values, 1e-3, 1.0 - 1e-3)
+            p_raw_h = h_sub["p_raw"].values
 
-            if len(v_sub) >= 40 and v_sub["y"].nunique() == 2:
-                X_v = _beta_features(v_sub["p_raw"].values)
-                y_v = v_sub["y"].values
-                lr = LogisticRegression(C=2.0, max_iter=500, random_state=RANDOM_SEED)
-                lr.fit(X_v, y_v)
-                w_pos = max(0.05, float(lr.coef_[0][0]))
-                w_neg = min(-0.05, float(lr.coef_[0][1]))
-                b = float(lr.intercept_[0])
-
-                X_h = _beta_features(p_raw_h)
-                z_h = w_pos * X_h[:, 0] + w_neg * X_h[:, 1] + b
-                ho_preds[h_mask] = 1.0 / (1.0 + np.exp(-np.clip(z_h, -15.0, 15.0)))
+            if len(v_sub) >= 60 and v_sub["y"].nunique() == 2 and v_sub["match_id"].nunique() >= 5:
+                chosen_name, params = _fit_best_calibrator_cv(
+                    v_sub["p_raw"].values, v_sub["y"].values, v_sub["match_id"].values
+                )
             else:
-                w_pos, w_neg, b = 1.0, -1.0, 0.0
-                ho_preds[h_mask] = p_raw_h
-
-            calibrators[f"{fmt}_{inn}"] = {
-                "method": "beta",
-                "w_pos": round(w_pos, 5),
-                "w_neg": round(w_neg, 5),
-                "b": round(b, 5),
-            }
+                chosen_name, params = "identity", {"method": "platt", "a": 1.0, "b": 0.0}
+            selected_methods[str(inn)] = chosen_name
+            calibrators[f"{fmt}_{inn}"] = params
+            ho_preds[h_mask] = _apply_cal(p_raw_h, params)
 
         y_ho = ho_df["y"].values
         p_raw_ho = ho_df["p_raw"].values
@@ -185,6 +256,7 @@ def train_calibrator(use_cache: bool = True) -> Dict[str, Any]:
         cal_brier = float(brier_score_loss(y_ho, ho_preds))
         raw_ece = float(_expected_calibration_error(y_ho, p_raw_ho)) * 100.0
         cal_ece = float(_expected_calibration_error(y_ho, ho_preds)) * 100.0
+        ci_lo, ci_hi = _cluster_bootstrap_delta_ll(ho_df["match_id"].values, y_ho, ho_preds, p_raw_ho)
 
         passed = (cal_ll <= raw_ll) and (cal_ece < 5.0)
         if not passed:
@@ -195,8 +267,11 @@ def train_calibrator(use_cache: bool = True) -> Dict[str, Any]:
             "val_checkpoints": int(len(val_df)),
             "holdout_matches": int(ho_df["match_id"].nunique()),
             "holdout_checkpoints": int(len(ho_df)),
+            "cv_selected": selected_methods,
             "raw_logloss": round(raw_ll, 4),
             "calibrated_logloss": round(cal_ll, 4),
+            "logloss_delta": round(cal_ll - raw_ll, 4),
+            "logloss_delta_95ci_cluster": [ci_lo, ci_hi],
             "raw_brier": round(raw_brier, 4),
             "calibrated_brier": round(cal_brier, 4),
             "raw_ece_pct": round(raw_ece, 2),
@@ -205,15 +280,16 @@ def train_calibrator(use_cache: bool = True) -> Dict[str, Any]:
         }
         print(
             f"[WinProb Calibrator {fmt}] ho_matches={eval_report[fmt]['holdout_matches']} | "
-            f"LogLoss {raw_ll:.4f} -> {cal_ll:.4f} | Brier {raw_brier:.4f} -> {cal_brier:.4f} | "
-            f"ECE {raw_ece:.2f}% -> {cal_ece:.2f}% | pass={passed}"
+            f"LogLoss {raw_ll:.4f} -> {cal_ll:.4f} (CI {ci_lo}..{ci_hi}) | "
+            f"Brier {raw_brier:.4f} -> {cal_brier:.4f} | "
+            f"ECE {raw_ece:.2f}% -> {cal_ece:.2f}% | cv={selected_methods} | pass={passed}"
         )
 
     os.makedirs(SAVED_PATH.parent, exist_ok=True)
     with open(SAVED_PATH, "w", encoding="utf-8") as f:
         json.dump(
             {
-                "version": "0.3.0",
+                "version": "0.4.0",
                 "trained_at": datetime.now().isoformat(),
                 "calibrators": calibrators,
             },

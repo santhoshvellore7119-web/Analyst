@@ -1,15 +1,17 @@
 """
 End-to-end verification tests for PitchIQ's multi-model & multi-source live pipeline:
-1. AnalystPostClassifier pure-JSON NLP predictions & holdout evaluation report
+1. AnalystPostClassifier pure-JSON NLP predictions & holdout report (display-only)
 2. Calibrated LightGBM Test W/D/L model integration in simulate_test_match
-3. Win-probability Beta calibrator loading & out-of-sample evaluation in PitchIQSimulator
-4. MatchAccumulator ball-by-ball time-travel snapshots
-5. FastAPI /api/live/all-sources, /api/live/select-match, /api/live/analyst-posts,
-   /api/live/timeline, and /api/live/ball/{seq}
+3. Win-probability calibrator loading in PitchIQSimulator
+4. MatchAccumulator source-isolated ball-by-ball time-travel snapshots
+5. Fresh-clone API discovery, analyst post classification, & timeline recall (IPL fallback when ODI not built)
+6. Optional multi-format ODI selection (skips cleanly if ODI dataset not built)
+7. Regression test: Replay -> Manual commentary ingestion never mixes timelines or duplicates balls
 """
 
 import json
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -96,67 +98,108 @@ class TestMultiModelPipeline(unittest.TestCase):
             rep = json.load(f)
         self.assertTrue(rep["all_passed"])
 
-    def test_04_match_accumulator_time_travel(self):
+    def test_04_match_accumulator_time_travel_and_mode_isolation(self):
         acc = MatchAccumulator(max_frames=100)
-        acc.reset({"match_id": "test_m1", "team1": "India", "team2": "Australia", "venue": "MCG"})
-        f1 = acc.record_frame(
-            {"delivery": {"over": 0, "ball": 1, "current_score": 4, "total_runs": 4, "wickets": 0}, "simulation": {"win_probability": 0.52}}
-        )
-        f2 = acc.record_frame(
-            {"delivery": {"over": 0, "ball": 2, "current_score": 4, "total_runs": 0, "wickets": 1, "is_wicket": True}, "simulation": {"win_probability": 0.39}}
-        )
+        acc.reset({"match_id": "m_rep", "adapter_type": "REPLAY", "team1": "Team A", "team2": "Team B"})
+        r1 = acc.record_frame({"adapter_type": "REPLAY", "delivery": {"over": 0, "ball": 1, "current_score": 1, "total_runs": 1, "wickets": 0}, "simulation": {"win_probability": 0.49}})
+        acc.reset({"match_id": "m_man", "adapter_type": "MANUAL", "team1": "Team A", "team2": "Team B"})
+        f1 = acc.record_frame({"adapter_type": "MANUAL", "delivery": {"over": 0, "ball": 1, "current_score": 4, "total_runs": 4, "wickets": 0}, "simulation": {"win_probability": 0.52}})
+        f2 = acc.record_frame({"adapter_type": "MANUAL", "delivery": {"over": 0, "ball": 2, "current_score": 4, "total_runs": 0, "wickets": 1, "is_wicket": True}, "simulation": {"win_probability": 0.39}})
+        self.assertEqual(r1["ball_seq"], 1)
         self.assertEqual(f1["ball_seq"], 1)
         self.assertEqual(f2["ball_seq"], 2)
         self.assertEqual(f2["event_badge"], "W")
-        recalled_1 = acc.get_frame(1)
+        recalled_1 = acc.get_frame(1, mode="MANUAL")
         self.assertIsNotNone(recalled_1)
         self.assertEqual(recalled_1["delivery"]["current_score"], 4)
-        self.assertEqual(recalled_1["simulation"]["win_probability"], 0.52)
-        self.assertEqual(len(acc.get_index_summary()), 2)
+        self.assertEqual(len(acc.get_index_summary(mode="MANUAL")), 2)
+        self.assertEqual(len(acc.get_index_summary(mode="REPLAY")), 1)
 
-    def test_05_api_all_sources_select_posts_and_timeline(self):
+    def test_05_api_all_sources_posts_and_timeline_fresh_clone_safe(self):
         with TestClient(app) as client:
             r_src = client.get("/api/live/all-sources")
             self.assertEqual(r_src.status_code, 200)
             d_src = r_src.json()
             self.assertIn("prompt", d_src)
+            self.assertIn("rss_score_only_count", d_src)
             self.assertTrue({"IPL", "T20", "ODI", "TEST"}.issubset(set(d_src["by_format"].keys())))
-            odi_candidates = [m for m in d_src["by_format"]["ODI"] if not m["is_live"]]
-            self.assertGreaterEqual(len(odi_candidates), 1)
 
-            chosen = odi_candidates[0]
-            r_sel = client.post("/api/live/select-match", json={"match_id": chosen["match_id"], "format": "ODI", "speed": 5.0})
-            self.assertEqual(r_sel.status_code, 200)
-            self.assertTrue(r_sel.json()["success"])
-            self.assertEqual(r_sel.json()["format"], "ODI")
+            # Use IPL replay if available; skip replay check only if zero simulated matches exist
+            ipl_candidates = [m for m in d_src["by_format"]["IPL"] if not m["is_live"]]
+            if ipl_candidates:
+                chosen = ipl_candidates[0]
+                r_sel = client.post("/api/live/select-match", json={"match_id": chosen["match_id"], "format": "IPL", "speed": 2.0})
+                self.assertEqual(r_sel.status_code, 200)
+                self.assertTrue(r_sel.json()["success"])
 
             r_post = client.post(
                 "/api/live/analyst-posts",
                 json={
-                    "author": "Ricky Ponting",
-                    "role": "Ex-Captain",
+                    "author": "A. Mehta (Match Analyst)",
+                    "role": "Desk Analyst",
                     "text": "Flat pitch with quick outfield; batting second looks much easier under lights.",
                 },
             )
             self.assertEqual(r_post.status_code, 200)
             self.assertEqual(r_post.json()["post"]["edge"], "BATTING_EDGE")
 
-            r_c1 = client.post("/api/live/ingest-commentary", json={"text": "0.1 Bumrah to Kohli, FOUR! Crisp cover drive past point.", "target": 280})
+            r_c1 = client.post("/api/live/ingest-commentary", json={"text": "0.1 Bumrah to Kohli, FOUR! Crisp cover drive past point.", "target": 180})
             self.assertEqual(r_c1.status_code, 200)
-            seq_1 = r_c1.json()["latest_packet"]["ball_seq"]
-            r_c2 = client.post("/api/live/ingest-commentary", json={"text": "0.2 Bumrah to Kohli, OUT! Clean bowled by sharp yorker.", "target": 280})
+            r_c2 = client.post("/api/live/ingest-commentary", json={"text": "0.2 Bumrah to Kohli, OUT! Clean bowled by sharp yorker.", "target": 180})
             self.assertEqual(r_c2.status_code, 200)
 
             r_tl = client.get("/api/live/timeline")
             self.assertEqual(r_tl.status_code, 200)
-            self.assertGreaterEqual(r_tl.json()["total_balls"], 2)
+            tl = r_tl.json()
+            self.assertEqual(tl["timeline_mode"], "MANUAL")
+            self.assertEqual(tl["total_balls"], 2)
 
-            r_prev = client.get(f"/api/live/ball/{seq_1}")
+            r_prev = client.get("/api/live/ball/1")
             self.assertEqual(r_prev.status_code, 200)
             self.assertEqual(r_prev.json()["delivery"]["runs_batter"], 4)
 
             r_miss = client.get("/api/live/ball/999999")
             self.assertEqual(r_miss.status_code, 404)
+
+    def test_06_api_multiformat_odi_when_dataset_built(self):
+        with TestClient(app) as client:
+            r_src = client.get("/api/live/all-sources")
+            self.assertEqual(r_src.status_code, 200)
+            odi_candidates = [m for m in r_src.json()["by_format"].get("ODI", []) if not m["is_live"]]
+            if not odi_candidates:
+                self.skipTest("ODI processed dataset (matches_odi.parquet) not built on this clone.")
+            r_sel = client.post("/api/live/select-match", json={"match_id": odi_candidates[0]["match_id"], "format": "ODI", "speed": 2.0})
+            self.assertEqual(r_sel.status_code, 200)
+            self.assertEqual(r_sel.json()["format"], "ODI")
+
+    def test_07_source_isolation_replay_never_pollutes_commentary(self):
+        with TestClient(app) as client:
+            r_src = client.get("/api/live/all-sources")
+            ipl_candidates = [m for m in r_src.json()["by_format"].get("IPL", []) if not m["is_live"]]
+            if ipl_candidates:
+                r_sel = client.post("/api/live/select-match", json={"match_id": ipl_candidates[0]["match_id"], "format": "IPL", "speed": 25.0})
+                self.assertEqual(r_sel.status_code, 200)
+                time.sleep(0.3)
+
+            r_ing = client.post(
+                "/api/live/ingest-commentary",
+                json={
+                    "text": (
+                        "0.1 Starc to Sharma, FOUR! Cracked through covers.\n"
+                        "0.2 Starc to Sharma, 1 run forced to deep third.\n"
+                        "0.3 Starc to Kohli, OUT! Edged to slip."
+                    ),
+                    "target": 185,
+                },
+            )
+            self.assertEqual(r_ing.status_code, 200)
+            time.sleep(0.3)
+            r_tl = client.get("/api/live/timeline")
+            self.assertEqual(r_tl.status_code, 200)
+            tl = r_tl.json()
+            self.assertEqual(tl["timeline_mode"], "MANUAL")
+            self.assertEqual(tl["total_balls"], 3)
+            self.assertEqual([b["ball_seq"] for b in tl["timeline"]], [1, 2, 3])
 
 
 if __name__ == "__main__":

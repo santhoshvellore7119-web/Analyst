@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-02T19:54:55.443849",
-  "discovery_prompt": "Found 12 live match feed(s) right now (plus 16 unseen multi-format matches). Which match would you like to start analyzing?",
+  "generated_at": "2026-12-02T23:54:44.519458",
+  "discovery_prompt": "0 commercial ball-by-ball API feeds configured; found 16 RSS score-only headlines (aggregate scores only, not ball-by-ball) and 16 unseen multi-format replay matches. Choose a match to inspect or replay:",
   "rss_news_status": {
     "added": 20,
     "feeds": [
@@ -15,10 +15,10 @@
         "items_parsed": 10
       }
     ],
-    "fetched_at": "2026-12-02T19:54:39.416495"
+    "fetched_at": "2026-12-02T23:54:30.448985"
   },
-  "overall_latency_p50_ms": 74.2,
-  "overall_latency_p95_ms": 342.0,
+  "overall_latency_p50_ms": 86.2,
+  "overall_latency_p95_ms": 258.2,
   "time_travel_verified": true,
   "formats": {
     "IPL": {
@@ -26,9 +26,9 @@
       "fixture": "Gujarat Titans vs Royal Challengers Bengaluru",
       "venue": "Narendra Modi Stadium, Ahmedabad",
       "balls_processed": 24,
-      "latency_p50_ms": 72.2,
-      "latency_p95_ms": 95.2,
-      "final_win_probability": 0.451,
+      "latency_p50_ms": 56.6,
+      "latency_p95_ms": 60.6,
+      "final_win_probability": 0.471,
       "draw_probability": null,
       "wdl_method": null,
       "time_travel_exact": true
@@ -38,9 +38,9 @@
       "fixture": "Malaysia vs China",
       "venue": "Bayuemas Oval, Kuala Lumpur",
       "balls_processed": 24,
-      "latency_p50_ms": 80.0,
-      "latency_p95_ms": 137.8,
-      "final_win_probability": 0.296,
+      "latency_p50_ms": 104.6,
+      "latency_p95_ms": 137.9,
+      "final_win_probability": 0.435,
       "draw_probability": null,
       "wdl_method": null,
       "time_travel_exact": true
@@ -50,9 +50,9 @@
       "fixture": "United Arab Emirates vs Nepal",
       "venue": "University of Doha for Science and Technology",
       "balls_processed": 24,
-      "latency_p50_ms": 327.9,
-      "latency_p95_ms": 357.6,
-      "final_win_probability": 0.369,
+      "latency_p50_ms": 252.1,
+      "latency_p95_ms": 317.4,
+      "final_win_probability": 0.35,
       "draw_probability": null,
       "wdl_method": null,
       "time_travel_exact": true
@@ -62,8 +62,8 @@
       "fixture": "Bangladesh vs South Africa",
       "venue": "SuperSport Park, Centurion",
       "balls_processed": 24,
-      "latency_p50_ms": 7.6,
-      "latency_p95_ms": 20.0,
+      "latency_p50_ms": 6.0,
+      "latency_p95_ms": 9.7,
       "final_win_probability": 0.339,
       "draw_probability": 0.162,
       "wdl_method": "CALIBRATED_LGBM_TEST_WDL",

@@ -132,15 +132,32 @@ async def discover_all_sources(include_simulated_holdouts: bool = True) -> Dict[
         f = item["format"] if item["format"] in by_format else "T20"
         by_format[f].append(item)
 
-    if live_matches:
-        prompt = f"Found {len(live_matches)} live match feed(s) right now (plus {len(simulated_matches)} unseen multi-format matches). Which match would you like to start analyzing?"
+    ball_by_ball_live_count = sum(1 for m in live_matches if m["telemetry_tier"] == "BALL_BY_BALL")
+    rss_score_only_count = sum(1 for m in live_matches if m["provenance_badge"] == "RSS_SCORE_ONLY")
+
+    if ball_by_ball_live_count > 0:
+        prompt = (
+            f"Found {ball_by_ball_live_count} ball-by-ball live match feed(s) "
+            f"(+ {rss_score_only_count} RSS score-only headlines and {len(simulated_matches)} unseen multi-format replay matches). "
+            "Which match would you like to start analyzing?"
+        )
+    elif rss_score_only_count > 0:
+        prompt = (
+            f"0 commercial ball-by-ball API feeds configured; found {rss_score_only_count} RSS score-only headlines "
+            f"(aggregate scores only, not ball-by-ball) and {len(simulated_matches)} unseen multi-format replay matches. "
+            "Choose a match to inspect or replay:"
+        )
     else:
-        prompt = "No commercial ball-by-ball keys or live RSS fixtures active right now. Choose any unseen real holdout match (IPL / T20 / ODI / TEST) below to stream ball-by-ball:"
+        prompt = (
+            f"0 commercial live API keys or RSS headlines active right now. "
+            f"Choose any unseen replay match ({len(simulated_matches)} available) below:"
+        )
 
     return {
         "prompt": prompt,
         "generated_at": datetime.now().isoformat(),
-        "live_count": len(live_matches),
+        "live_count": ball_by_ball_live_count,
+        "rss_score_only_count": rss_score_only_count,
         "simulated_holdout_count": len(simulated_matches),
         "live_matches": live_matches,
         "simulated_matches": simulated_matches,

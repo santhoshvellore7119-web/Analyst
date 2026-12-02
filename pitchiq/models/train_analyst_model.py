@@ -114,6 +114,7 @@ def train_analyst_model(dataset_path: Path = DATASET_PATH) -> Dict[str, Any]:
     report = {
         "generated_at": datetime.now().isoformat(),
         "dataset": str(dataset_path.relative_to(REPO_ROOT)),
+        "scope_note": "Display-only classifier evaluated on a small 240-example hand-authored single-style benchmark (180 train / 60 holdout); does not alter core simulator or LightGBM predictions.",
         "train_count": len(train_recs),
         "holdout_count": len(holdout_recs),
         "holdout_metrics": {

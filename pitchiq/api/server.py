@@ -382,7 +382,8 @@ async def submit_manual_ball(req: ManualBallRequest):
         wicket_kind=req.wicket_kind,
         dismissed_player=req.dismissed_player,
         batter_hand=req.batter_hand,
-        bowler_type=req.bowler_type
+        bowler_type=req.bowler_type,
+        enqueue=False,
     )
     # Process immediately
     packet = await live_feed.process_delivery(deliv)
@@ -393,6 +394,9 @@ async def reset_manual_scorer(match_id: str = "LIVE_MATCH_01", target: int = 0):
     live_feed.manual_scorer = ManualScorerAdapter(match_id=match_id, target=target)
     if live_feed.adapter_type == "MANUAL":
         live_feed.adapter = live_feed.manual_scorer
+        live_feed.win_prob_history = [50.0]
+        live_feed.last_win_prob = 0.5
+        match_accumulator.reset({"match_id": match_id, "adapter_type": "MANUAL"})
     return {"success": True, "match_id": match_id, "target": target}
 
 @app.post("/api/adapter/switch")
@@ -663,7 +667,12 @@ async def ingest_live_commentary_stream(req: CommentaryIngestRequest):
     import re as _re
 
     if live_feed.adapter_type != "MANUAL":
-        await live_feed.switch_adapter("MANUAL", match_id=getattr(live_feed.manual_scorer, "match_id", "LIVE_COMMENTARY"))
+        live_feed.manual_scorer = ManualScorerAdapter(
+            match_id=f"COMMENTARY_{int(time.time())}",
+            target=req.target if req.target and req.target > 0 else 0,
+            format=req.format or "T20",
+        )
+        await live_feed.switch_adapter("MANUAL", match_id=live_feed.manual_scorer.match_id)
     if req.target and req.target > 0:
         live_feed.manual_scorer.state_mgr.target = req.target
         live_feed.manual_scorer.target = req.target
@@ -723,6 +732,7 @@ async def ingest_live_commentary_stream(req: CommentaryIngestRequest):
             is_wicket=is_wicket,
             wicket_kind=wicket_kind,
             dismissed_player=batter_name if is_wicket else "",
+            enqueue=False,
         )
         deliv.commentary = line
         deliv.shot_type = intel.get("shot_type")
@@ -928,23 +938,26 @@ async def submit_analyst_post(req: AnalystPostRequest):
 
 
 @app.get("/api/live/timeline")
-async def get_live_timeline(limit: int = 120):
-    """Returns indexed ball-by-ball timeline markers so users can jump back to any previous ball."""
-    items = match_accumulator.get_index_summary(limit=limit)
+async def get_live_timeline(limit: int = 120, mode: Optional[str] = None):
+    """Returns source-isolated indexed ball-by-ball timeline markers for rewinding to previous balls."""
+    target_mode = mode or match_accumulator.active_mode
+    items = match_accumulator.get_index_summary(limit=limit, mode=target_mode)
     return {
         "match_id": live_feed.current_match_id,
         "format": live_feed.current_format,
-        "total_balls": len(match_accumulator.timeline),
+        "timeline_mode": target_mode,
+        "total_balls": len(match_accumulator.timelines_by_mode.get(str(target_mode).upper(), [])),
         "timeline": items,
     }
 
 
 @app.get("/api/live/ball/{ball_seq}")
-async def get_timeline_ball_snapshot(ball_seq: int):
+async def get_timeline_ball_snapshot(ball_seq: int, mode: Optional[str] = None):
     """Returns the complete analytical snapshot for a specific previous delivery sequence number."""
-    frame = match_accumulator.get_frame(ball_seq)
+    target_mode = mode or match_accumulator.active_mode
+    frame = match_accumulator.get_frame(ball_seq, mode=target_mode)
     if not frame:
-        raise HTTPException(status_code=404, detail=f"Ball snapshot {ball_seq} not found in timeline.")
+        raise HTTPException(status_code=404, detail=f"Ball snapshot {ball_seq} not found in {target_mode} timeline.")
     return frame
 
 # Autonomous Continuous Learning Endpoints

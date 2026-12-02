@@ -3,7 +3,7 @@
 {"id": 3, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Short boundaries at Bengaluru plus a hard dry surface means batters can hit cleanly through the line."}
 {"id": 4, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "No cracks visible on day two pitch, sun baking it down into a batting paradise with minimal grip for spinners."}
 {"id": 5, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Flat red-soil track at Mumbai rolled tightly; ball is skidding onto the bat nicely for aggressive strokeplay."}
-{"id": 6, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Harsha Bhogle notes the surface has lost all moisture early and plays like a 210 par T20 strip."}
+{"id": 6, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Broadcast pitch desk notes the surface has lost all moisture early and plays like a 210 par T20 strip."}
 {"id": 7, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Smooth batting strip at Hyderabad today, even carry and predictable pace favors free scoring from ball one."}
 {"id": 8, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Ex-opener says this oval offers zero sideways swing and true bounce makes chasing totals far easier."}
 {"id": 9, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Dead flat pitch in Adelaide, pacers getting nothing off the seam and outfield runs like lightning."}
@@ -13,7 +13,7 @@
 {"id": 13, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Two-paced sticky surface in Lucknow where cutters are gripping badly and holding up in the pitch."}
 {"id": 14, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Gaping cracks on the Perth strip mean variable bounce and dangerous seam movement for fast bowlers."}
 {"id": 15, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Green top at Wanderers looks lively with live damp grass aiding sharp lateral seam movement."}
-{"id": 16, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Ravichandran Ashwin points out dry footmarks widening fast; ball will rag sideways and turn sharply."}
+{"id": 16, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Match analyst points out dry footmarks widening fast; ball will rag sideways and turn sharply."}
 {"id": 17, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Slow low turner at Mirpur makes timing sixes nearly impossible against slow left-arm spin."}
 {"id": 18, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Damp sub-surface under cover gives seamers tremendous seam angle and extra lift from a length."}
 {"id": 19, "split": "train", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Ball keeping treacherously low on the uneven surface, fast bowlers attacking the stumps hold huge advantage."}

@@ -1,9 +1,9 @@
 """
 Multi-Source Match Accumulator & Ball-by-Ball Time-Travel Index.
 
-Combines real-time delivery telemetry, commentary NLP clues, and live/submitted
-cricketer & analyst posts into a full per-ball snapshot archive so users can rewind
-and inspect any previous delivery across every visual feature in O(1) time.
+Maintains strict source-isolated timelines (e.g., REPLAY vs MANUAL vs LIVE) so
+background replays never mix into manual commentary or live feeds. Stores complete
+per-ball snapshots indexed by `ball_seq` for O(1) historical ball rewind.
 """
 
 from typing import Any, Dict, List, Optional
@@ -12,18 +12,34 @@ from pitchiq.engine.analyst_posts import analyst_feed
 
 
 class MatchAccumulator:
-    """Thread/async-safe per-match timeline index with historical ball inspection."""
+    """Async-safe, source-isolated per-match timeline index with historical ball inspection."""
 
     def __init__(self, max_frames: int = 3000):
         self.max_frames = max_frames
-        self.timeline: List[Dict[str, Any]] = []
-        self._by_seq: Dict[int, Dict[str, Any]] = {}
+        self.active_mode: str = "REPLAY"
+        self.timelines_by_mode: Dict[str, List[Dict[str, Any]]] = {}
+        self._seq_maps_by_mode: Dict[str, Dict[int, Dict[str, Any]]] = {}
         self.match_context: Dict[str, Any] = {}
 
-    def reset(self, context: Optional[Dict[str, Any]] = None) -> None:
-        self.timeline.clear()
-        self._by_seq.clear()
-        self.match_context = dict(context or {})
+    @property
+    def timeline(self) -> List[Dict[str, Any]]:
+        return self.timelines_by_mode.setdefault(self.active_mode, [])
+
+    @property
+    def _by_seq(self) -> Dict[int, Dict[str, Any]]:
+        return self._seq_maps_by_mode.setdefault(self.active_mode, {})
+
+    def reset(self, context: Optional[Dict[str, Any]] = None, clear_all: bool = False) -> None:
+        ctx = dict(context or {})
+        mode = str(ctx.get("adapter_type") or self.active_mode or "REPLAY").upper()
+        self.active_mode = mode
+        if clear_all:
+            self.timelines_by_mode.clear()
+            self._seq_maps_by_mode.clear()
+        else:
+            self.timelines_by_mode[mode] = []
+            self._seq_maps_by_mode[mode] = {}
+        self.match_context = ctx
 
     def build_keywords(self, packet: Optional[Dict[str, Any]] = None) -> List[str]:
         kws: List[str] = []
@@ -40,9 +56,14 @@ class MatchAccumulator:
         return kws
 
     def record_frame(self, packet: Dict[str, Any]) -> Dict[str, Any]:
-        """Enriches an engine packet with scored analyst posts and stores an immutable snapshot."""
+        """Enriches an engine packet with scored analyst posts and stores it in its source-isolated timeline."""
+        mode = str(packet.get("adapter_type") or self.active_mode or "REPLAY").upper()
+        self.active_mode = mode
+        tl = self.timelines_by_mode.setdefault(mode, [])
+        seq_map = self._seq_maps_by_mode.setdefault(mode, {})
+
         d = packet.get("delivery") or {}
-        seq = len(self.timeline) + 1
+        seq = len(tl) + 1
         keywords = self.build_keywords(packet)
         analyst_summary = analyst_feed.summarize(match_keywords=keywords, limit=10)
 
@@ -63,40 +84,48 @@ class MatchAccumulator:
             badge = str(runs)
 
         snapshot = dict(packet)
+        snapshot["timeline_mode"] = mode
         snapshot["ball_seq"] = seq
         snapshot["timeline_index"] = seq - 1
         snapshot["over_ball_label"] = f"{over_num}.{ball_num}"
         snapshot["event_badge"] = badge
         snapshot["analyst_signals"] = analyst_summary
 
-        self.timeline.append(snapshot)
-        self._by_seq[seq] = snapshot
+        tl.append(snapshot)
+        seq_map[seq] = snapshot
 
-        if len(self.timeline) > self.max_frames:
-            evicted = self.timeline.pop(0)
-            self._by_seq.pop(evicted.get("ball_seq"), None)
+        if len(tl) > self.max_frames:
+            evicted = tl.pop(0)
+            seq_map.pop(evicted.get("ball_seq"), None)
 
         return snapshot
 
-    def get_frame(self, ball_seq: int) -> Optional[Dict[str, Any]]:
-        if ball_seq in self._by_seq:
-            return self._by_seq[ball_seq]
-        # Allow 0-based negative or positional lookup fallback
-        if 1 <= ball_seq <= len(self.timeline):
-            return self.timeline[ball_seq - 1]
+    def get_frame(self, ball_seq: int, mode: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        target_mode = str(mode or self.active_mode).upper()
+        seq_map = self._seq_maps_by_mode.get(target_mode, {})
+        tl = self.timelines_by_mode.get(target_mode, [])
+        if ball_seq in seq_map:
+            return seq_map[ball_seq]
+        if 1 <= ball_seq <= len(tl):
+            return tl[ball_seq - 1]
         return None
 
-    def get_latest(self) -> Optional[Dict[str, Any]]:
-        return self.timeline[-1] if self.timeline else None
+    def get_latest(self, mode: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        target_mode = str(mode or self.active_mode).upper()
+        tl = self.timelines_by_mode.get(target_mode, [])
+        return tl[-1] if tl else None
 
-    def get_index_summary(self, limit: int = 120) -> List[Dict[str, Any]]:
-        tail = self.timeline[-limit:] if limit > 0 else self.timeline
+    def get_index_summary(self, limit: int = 120, mode: Optional[str] = None) -> List[Dict[str, Any]]:
+        target_mode = str(mode or self.active_mode).upper()
+        tl = self.timelines_by_mode.get(target_mode, [])
+        tail = tl[-limit:] if limit > 0 else tl
         out: List[Dict[str, Any]] = []
         for f in tail:
             d = f.get("delivery") or {}
             sim = f.get("simulation") or {}
             out.append({
                 "ball_seq": f["ball_seq"],
+                "timeline_mode": f.get("timeline_mode", target_mode),
                 "over_ball": f["over_ball_label"],
                 "innings": d.get("innings", 1),
                 "score": d.get("current_score", 0),

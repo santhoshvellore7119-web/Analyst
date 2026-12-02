@@ -1614,6 +1614,11 @@ class ManualScorerAdapter(BaseProviderAdapter):
         return self.state_mgr.legal_balls
 
     async def connect(self) -> bool:
+        while not self.queue.empty():
+            try:
+                self.queue.get_nowait()
+            except Exception:
+                break
         self.is_connected = True
         self._running = True
         return True
@@ -1630,7 +1635,8 @@ class ManualScorerAdapter(BaseProviderAdapter):
         dismissed_player: str = "",
         non_striker: Optional[str] = None,
         batter_hand: str = "RHB",
-        bowler_type: str = "Right-arm Pace"
+        bowler_type: str = "Right-arm Pace",
+        enqueue: bool = True,
     ) -> CanonicalDelivery:
         """
         Processes a ball submitted via UI or CLI scorer.
@@ -1649,7 +1655,8 @@ class ManualScorerAdapter(BaseProviderAdapter):
             batter_hand=batter_hand,
             bowler_type=bowler_type
         )
-        self.queue.put_nowait(delivery)
+        if enqueue:
+            self.queue.put_nowait(delivery)
         return delivery
 
     async def stream(self) -> AsyncGenerator[CanonicalDelivery, None]:

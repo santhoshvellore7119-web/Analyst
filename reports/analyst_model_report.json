@@ -1,15 +1,16 @@
 {
-  "generated_at": "2026-12-02T19:15:44.136932",
+  "generated_at": "2026-12-02T23:38:52.688784",
   "dataset": "tests\\fixtures\\analyst_posts_labelled.jsonl",
+  "scope_note": "Display-only classifier evaluated on a small 240-example hand-authored single-style benchmark (180 train / 60 holdout); does not alter core simulator or LightGBM predictions.",
   "train_count": 180,
   "holdout_count": 60,
   "holdout_metrics": {
     "topic_accuracy_pct": 96.67,
     "topic_macro_f1": 0.9666,
-    "topic_logloss": 0.9091,
+    "topic_logloss": 0.9092,
     "edge_accuracy_pct": 88.33,
     "edge_macro_f1": 0.8844,
-    "edge_logloss": 0.7275
+    "edge_logloss": 0.7279
   },
   "gates": {
     "topic_acc_ge_85_pct": true,

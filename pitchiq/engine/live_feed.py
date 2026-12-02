@@ -74,6 +74,7 @@ class LiveFeedManager:
         self.latency_samples: List[float] = []
         self.last_delivery: Optional[Dict[str, Any]] = None
         self.task: Optional[asyncio.Task] = None
+        self._session_seq: int = 0
         self.event_counter: int = 0
         self.start_time: float = time.time()
         self.last_event_timestamp: Optional[float] = None
@@ -106,13 +107,18 @@ class LiveFeedManager:
     async def switch_adapter(self, adapter_type: str, **kwargs):
         """
         Switches the active data feed adapter and explicitly updates operating mode & provenance.
-        Supported types:
-        - REAL_LIVE (with provider_id='CRICDATA' or 'CRICBUZZ', match_id)
-        - MANUAL (or MANUAL_LIVE)
-        - HTTP_POLL
-        - REPLAY (or HISTORICAL_REPLAY)
-        - SIMULATED_DEMO
+        Cancels any running adapter task cleanly and isolates timelines per source session.
         """
+        was_running = self.is_running
+        self._session_seq += 1
+        prev_task = self.task
+        self.stop()
+        if prev_task and not prev_task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(prev_task), timeout=0.5)
+            except (asyncio.CancelledError, asyncio.TimeoutError, Exception):
+                pass
+
         if self.adapter:
             await self.adapter.close()
 
@@ -123,6 +129,8 @@ class LiveFeedManager:
             self.provenance_badge = "MANUAL"
             self.adapter = self.manual_scorer
             self.adapter_type = "MANUAL"
+            self.current_match_id = kwargs.get("match_id") or getattr(self.manual_scorer, "match_id", "LIVE_MATCH_01")
+            self.current_format = getattr(self.manual_scorer, "format", "T20")
             self.connection_status = "CONNECTED"
             self.last_error = None
         elif norm_type == "HTTP_POLL":
@@ -167,30 +175,9 @@ class LiveFeedManager:
             self.last_error = None
 
         connected = await self.adapter.connect()
-        if connected and norm_type not in ["MANUAL", "MANUAL_LIVE", "SIMULATED", "SIMULATED_DEMO", "HTTP_POLL", "REAL_LIVE", "CRICDATA", "CRICBUZZ", "SPORTMONKS"]:
-            self.current_match_id = getattr(self.adapter, "match_id", match_id)
-            self.current_format = getattr(self.adapter, "format_name", "T20")
-            self.current_venue = getattr(self.adapter, "match_venue", "Unknown Venue")
-            teams = getattr(self.adapter, "match_teams", [])
-            self.current_team1 = teams[0] if len(teams) > 0 else ""
-            self.current_team2 = teams[1] if len(teams) > 1 else ""
-            self.win_prob_history = [50.0]
-            self.last_win_prob = 0.5
-            match_accumulator.reset({
-                "match_id": self.current_match_id,
-                "format": self.current_format,
-                "venue": self.current_venue,
-                "team1": self.current_team1,
-                "team2": self.current_team2,
-            })
-            try:
-                asyncio.create_task(asyncio.to_thread(analyst_feed.fetch_public_rss_posts, 4.0, False))
-            except Exception:
-                pass
         if not connected:
             self.connection_status = "DISCONNECTED"
             self.last_error = getattr(self.adapter, "last_error", "Failed to connect to feed adapter")
-            # Broadcast explicit disconnection error packet
             await self.broadcast({
                 "type": "FEED_STATUS",
                 "operating_mode": self.operating_mode.value,
@@ -200,9 +187,33 @@ class LiveFeedManager:
             })
             return
 
+        if norm_type not in ["MANUAL", "MANUAL_LIVE", "SIMULATED", "SIMULATED_DEMO", "HTTP_POLL", "REAL_LIVE", "CRICDATA", "CRICBUZZ", "SPORTMONKS"]:
+            self.current_match_id = getattr(self.adapter, "match_id", match_id)
+            self.current_format = getattr(self.adapter, "format_name", "T20")
+            self.current_venue = getattr(self.adapter, "match_venue", "Unknown Venue")
+            teams = getattr(self.adapter, "match_teams", [])
+            self.current_team1 = teams[0] if len(teams) > 0 else ""
+            self.current_team2 = teams[1] if len(teams) > 1 else ""
+
+        self.win_prob_history = [50.0]
+        self.last_win_prob = 0.5
+        self.event_counter = 0
+        self.last_delivery = None
+        match_accumulator.reset({
+            "match_id": self.current_match_id,
+            "format": self.current_format,
+            "venue": self.current_venue,
+            "team1": self.current_team1,
+            "team2": self.current_team2,
+            "adapter_type": self.adapter_type,
+        })
+        try:
+            asyncio.create_task(asyncio.to_thread(analyst_feed.fetch_public_rss_posts, 4.0, False))
+        except Exception:
+            pass
+
         self.connection_status = "CONNECTED"
-        if self.is_running:
-            self.stop()
+        if was_running and norm_type not in ["MANUAL", "MANUAL_LIVE"]:
             self.start()
 
     async def connect_live_match(self, provider_id: str, match_id: str) -> Dict[str, Any]:
@@ -306,6 +317,8 @@ class LiveFeedManager:
         self.current_lineup = extracted_lineup if len(extracted_lineup) >= 2 else None
 
         # Step 7: Configure live feed engine
+        self._session_seq += 1
+        self.stop()
         if self.adapter:
             await self.adapter.close()
         self.adapter = adapter
@@ -319,6 +332,8 @@ class LiveFeedManager:
         self.current_team2 = match_info.team2
         self.win_prob_history = [50.0]
         self.last_win_prob = 0.5
+        self.event_counter = 0
+        self.last_delivery = None
         match_accumulator.reset({
             "match_id": match_id,
             "format": match_info.format,
@@ -326,6 +341,7 @@ class LiveFeedManager:
             "team1": match_info.team1,
             "team2": match_info.team2,
             "series": match_info.series_name,
+            "adapter_type": norm_provider,
         })
         try:
             asyncio.create_task(asyncio.to_thread(analyst_feed.fetch_public_rss_posts, 4.0, False))
@@ -397,7 +413,7 @@ class LiveFeedManager:
         except Exception:
             pass
 
-    async def process_delivery(self, delivery: CanonicalDelivery) -> Dict[str, Any]:
+    async def process_delivery(self, delivery: CanonicalDelivery, expected_session: Optional[int] = None) -> Dict[str, Any]:
         """
         Executes the sub-second prediction and analytics pipeline:
         1. Formats game state with all 10 contextual features:
@@ -408,6 +424,8 @@ class LiveFeedManager:
         5. ICC fielding analysis (theoretical model labeled honestly)
         6. Non-blocking AI TV commentary dispatch
         """
+        if expected_session is not None and expected_session != self._session_seq:
+            return {}
         t0 = time.time()
         deliv_dict = delivery.model_dump() if hasattr(delivery, "model_dump") else delivery.dict()
 
@@ -590,6 +608,8 @@ class LiveFeedManager:
             "win_prob_history": self.win_prob_history
         }
 
+        if expected_session is not None and expected_session != self._session_seq:
+            return {}
         enriched_packet = match_accumulator.record_frame(packet)
         await self.broadcast(enriched_packet)
         return enriched_packet
@@ -597,13 +617,14 @@ class LiveFeedManager:
     async def _run_loop(self):
         """
         Asynchronous consumer loop for active adapter stream with automatic recovery.
-        Recovers after transient API failure without crashing or dropping connection.
+        Exits immediately if the session sequence changes (e.g., adapter switched).
         """
         self.is_running = True
+        loop_session = self._session_seq
         consecutive_failures = 0
         max_retries = 5
 
-        while self.is_running and consecutive_failures < max_retries:
+        while self.is_running and loop_session == self._session_seq and consecutive_failures < max_retries:
             try:
                 if not self.adapter.is_connected:
                     ok = await self.adapter.connect()
@@ -617,12 +638,12 @@ class LiveFeedManager:
                 self.connection_status = "STREAMING"
                 consecutive_failures = 0
                 async for delivery in self.adapter.stream():
-                    if not self.is_running:
+                    if not self.is_running or loop_session != self._session_seq:
                         break
                     if delivery is not None:
-                        await self.process_delivery(delivery)
+                        await self.process_delivery(delivery, expected_session=loop_session)
 
-                if not self.is_running:
+                if not self.is_running or loop_session != self._session_seq:
                     break
                 await asyncio.sleep(2.0)
 
