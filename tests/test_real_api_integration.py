@@ -691,6 +691,49 @@ class TestRealApiIntegration(unittest.TestCase):
         self.assertIsNone(cd_balls[1].batter_hand)
         self.assertIsNone(cd_balls[1].bowler_type)
 
+    def test_15_cricbuzz_format_innings_and_style_fidelity(self):
+        """Verifies RapidApiCricbuzzAdapter uses real format, inningsId, and player styles without hardcoding."""
+        def cb_mock(endpoint: str, params=None):
+            if endpoint == "mcenter/v1/5501/comm":
+                return {
+                    "matchHeader": {"matchFormat": "ODI"},
+                    "miniscore": {"inningsId": 2, "batTeam": {"teamScore": 120, "teamWkts": 3}},
+                    "commentaryList": [
+                        {
+                            "overNumber": 21.3,
+                            "event": "FOUR",
+                            "commText": "Slashed hard through extra cover!",
+                            "batsmanStriker": {"batName": "Left Opener", "batStyle": "Left-hand bat"},
+                            "batsmanNonStriker": {"batName": "Partner"},
+                            "bowlerStriker": {"bowlName": "Left Spinner", "bowlStyle": "Slow left-arm orthodox"},
+                        },
+                        {
+                            "overNumber": 21.2,
+                            "inningsId": 2,
+                            "event": "DOT",
+                            "commText": "Defended back cleanly.",
+                            "batsmanStriker": {"batName": "Left Opener"},
+                            "batsmanNonStriker": {"batName": "Partner"},
+                            "bowlerStriker": {"bowlName": "Left Spinner"},
+                        },
+                    ],
+                }
+            return None
+
+        cb = RapidApiCricbuzzAdapter(api_key="CB_KEY", mock_client=cb_mock)
+        asyncio.run(cb.connect())
+        balls = asyncio.run(cb.fetch_ball_by_ball("cricbuzz_5501"))
+        self.assertEqual(len(balls), 2)
+        # Reversed chronologically -> 21.2 is index 0, 21.3 is index 1
+        self.assertEqual(balls[0].format, "ODI")
+        self.assertEqual(balls[0].innings, 2)
+        self.assertIsNone(balls[0].batter_hand)
+        self.assertIsNone(balls[0].bowler_type)
+        self.assertEqual(balls[1].format, "ODI")
+        self.assertEqual(balls[1].innings, 2)
+        self.assertEqual(balls[1].batter_hand, "LHB")
+        self.assertEqual(balls[1].bowler_type, "Slow left-arm orthodox")
+
 
 if __name__ == "__main__":
     unittest.main()

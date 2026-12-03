@@ -883,16 +883,13 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
                     t2 = minfo.get("team2", {}).get("teamName", "Team 2")
                     vinfo = minfo.get("venueInfo", {})
                     venue = f"{vinfo.get('ground', '')}, {vinfo.get('city', '')}".strip(", ") or "International Stadium"
-                    raw_fmt = str(minfo.get("matchFormat", "T20")).upper()
-                    if "ODI" in raw_fmt:
-                        fmt = "ODI"
-                    elif "TEST" in raw_fmt:
-                        fmt = "TEST"
-                    else:
-                        fmt = "T20"
+                    fmt = _normalize_cricket_format(minfo.get("matchFormat", "T20"))
+                    norm_mid = f"cricbuzz_{mid}"
+                    self._match_formats[norm_mid] = fmt
+                    self._match_formats[mid] = fmt
 
                     matches.append(CanonicalMatch(
-                        match_id=f"cricbuzz_{mid}",
+                        match_id=norm_mid,
                         provider="CRICBUZZ",
                         provider_match_id=mid,
                         format=fmt,
@@ -964,6 +961,18 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
         new_deliveries: List[CanonicalDelivery] = []
 
         miniscore = data.get("miniscore") or {}
+        match_hdr = data.get("matchHeader") or {}
+        score_details = miniscore.get("matchScoreDetails") or {}
+        raw_hdr_fmt = match_hdr.get("matchFormat") or score_details.get("matchFormat") or data.get("matchFormat")
+        if raw_hdr_fmt:
+            match_format = _normalize_cricket_format(raw_hdr_fmt)
+            self._match_formats[norm_id] = match_format
+        else:
+            match_format = self._match_formats.get(norm_id) or self._match_formats.get(raw_id) or "T20"
+
+        default_innings = int(miniscore.get("inningsId") or len(score_details.get("inningsScoreList") or []) or 1)
+        default_innings = max(1, min(4, default_innings))
+
         bat_team = miniscore.get("batTeam") or {}
         sc_runs = bat_team.get("teamScore")
         sc_wkts = bat_team.get("teamWkts")
@@ -1017,14 +1026,27 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
             bowler_info = item.get("bowlerStriker") or {}
             bowler_name = bowler_info.get("bowlName", "Bowler") if isinstance(bowler_info, dict) else str(bowler_info)
 
+            raw_bhand = (
+                (striker_info.get("batStyle") or striker_info.get("battingStyle") or striker_info.get("batter_hand"))
+                if isinstance(striker_info, dict)
+                else None
+            ) or item.get("batter_hand")
+            raw_btype = (
+                (bowler_info.get("bowlStyle") or bowler_info.get("bowlingStyle") or bowler_info.get("bowler_type"))
+                if isinstance(bowler_info, dict)
+                else None
+            ) or item.get("bowler_type")
+            item_innings = int(item.get("inningsId") or item.get("innings") or default_innings)
+            item_innings = max(1, min(4, item_innings))
+
             from pitchiq.engine.commentary_parser import commentary_parser
             intel = commentary_parser.parse(comm_text)
 
             delivery = CanonicalDelivery(
                 match_id=norm_id,
                 provider="CRICBUZZ",
-                format="T20",
-                innings=1,
+                format=match_format,
+                innings=item_innings,
                 over=over_val,
                 ball=ball_val,
                 ball_seq=ball_seq,
@@ -1032,8 +1054,8 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
                 batter=striker_name,
                 bowler=bowler_name,
                 non_striker=non_striker_name,
-                batter_hand="RHB",
-                bowler_type="Right-arm Pace",
+                batter_hand=_normalize_batter_hand(raw_bhand),
+                bowler_type=_normalize_bowler_type(raw_btype),
                 runs_batter=runs_batter,
                 runs_extras=extra_runs,
                 total_runs=runs_batter + extra_runs,

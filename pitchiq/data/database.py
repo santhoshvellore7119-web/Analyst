@@ -6,6 +6,7 @@ scorecards, events, and ML prediction snapshots.
 """
 
 import os
+import time
 import duckdb
 from typing import Optional, Dict, Any, List
 

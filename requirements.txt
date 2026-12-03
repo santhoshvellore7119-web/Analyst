@@ -1,4 +1,4 @@
-# Pinned production dependencies for PitchIQ
+# Pinned production dependencies for PitchIQ (verified on Python 3.12+; for Python 3.10-3.11 run `pip install -e .`)
 duckdb==2.0.1
 fastapi==0.143.0
 lightgbm==4.7.0
