@@ -1,0 +1,148 @@
+{
+  "generated_at": "2026-12-03T18:15:50Z",
+  "elapsed_seconds": 138.49,
+  "commercial_keys_configured": false,
+  "discover_unconfigured_status": "UNCONFIGURED",
+  "public_rss_live_network": {
+    "status": "RSS_SCORE_ONLY",
+    "scope": "scores only, not ball-by-ball",
+    "active_count": 19,
+    "sample_titles": [
+      "New South Wales 362/8 * v Western Australia",
+      "Victoria 237/3 * v Queensland",
+      "South Australia 254/9 * v Tasmania"
+    ]
+  },
+  "unseen_full_match_parity": {
+    "matches_checked": 10,
+    "deliveries_checked": 2424,
+    "all_passed": true,
+    "results": [
+      {
+        "match_id": "1535465",
+        "season": 2026,
+        "deliveries": 233,
+        "inn1_score": "155/8 (20.0)",
+        "inn2_score": "161/5 (18.0)",
+        "target_set": 156,
+        "coach_report_deliveries": 233,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1535464",
+        "season": 2026,
+        "deliveries": 241,
+        "inn1_score": "214/6 (20.0)",
+        "inn2_score": "219/3 (18.4)",
+        "target_set": 215,
+        "coach_report_deliveries": 241,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1535463",
+        "season": 2026,
+        "deliveries": 252,
+        "inn1_score": "243/8 (20.0)",
+        "inn2_score": "196/10 (19.2)",
+        "target_set": 244,
+        "coach_report_deliveries": 252,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1535462",
+        "season": 2026,
+        "deliveries": 249,
+        "inn1_score": "254/5 (20.0)",
+        "inn2_score": "162/10 (19.3)",
+        "target_set": 255,
+        "coach_report_deliveries": 249,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1529313",
+        "season": 2026,
+        "deliveries": 245,
+        "inn1_score": "203/5 (20.0)",
+        "inn2_score": "163/10 (18.4)",
+        "target_set": 204,
+        "coach_report_deliveries": 245,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1529312",
+        "season": 2026,
+        "deliveries": 251,
+        "inn1_score": "205/8 (20.0)",
+        "inn2_score": "175/9 (20.0)",
+        "target_set": 206,
+        "coach_report_deliveries": 251,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1529311",
+        "season": 2026,
+        "deliveries": 239,
+        "inn1_score": "196/6 (20.0)",
+        "inn2_score": "200/3 (18.0)",
+        "target_set": 197,
+        "coach_report_deliveries": 239,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1529310",
+        "season": 2026,
+        "deliveries": 258,
+        "inn1_score": "255/4 (20.0)",
+        "inn2_score": "200/4 (20.0)",
+        "target_set": 256,
+        "coach_report_deliveries": 258,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1529309",
+        "season": 2026,
+        "deliveries": 215,
+        "inn1_score": "229/4 (20.0)",
+        "inn2_score": "140/10 (13.4)",
+        "target_set": 230,
+        "coach_report_deliveries": 215,
+        "mismatches": [],
+        "passed": true
+      },
+      {
+        "match_id": "1529308",
+        "season": 2026,
+        "deliveries": 241,
+        "inn1_score": "147/8 (20.0)",
+        "inn2_score": "148/6 (18.5)",
+        "target_set": 148,
+        "coach_report_deliveries": 241,
+        "mismatches": [],
+        "passed": true
+      }
+    ]
+  },
+  "http_full_match_e2e": {
+    "match_id": "1535465",
+    "balls_submitted_via_http": 233,
+    "inn1_runs_match": true,
+    "inn2_runs_match": true,
+    "target_exact": true,
+    "coach_report_ready": true,
+    "coach_report_balls": 233,
+    "turning_points_count": 5,
+    "md_export_status": 200,
+    "html_export_status": 200
+  },
+  "unverified_without_keys": [
+    "Live commercial HTTP feeds (Sportmonks, Entity Sports, CricketData, RapidAPI Cricbuzz) could not be queried because commercial API tokens are absent from .env."
+  ]
+}
