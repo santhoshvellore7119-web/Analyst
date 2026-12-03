@@ -3,16 +3,16 @@
   "innings_evaluated": 583,
   "win_prob_checkpoints": 2279,
   "win_probability": {
-    "simulator_logloss": 0.5999,
+    "simulator_logloss": 0.5811,
     "resource_baseline_logloss": 0.6519,
-    "simulator_brier": 0.20313,
+    "simulator_brier": 0.20038,
     "resource_baseline_brier": 0.22999,
-    "ece_overall_pct": 5.95,
+    "ece_overall_pct": 3.07,
     "ece_by_over_pct": {
-      "over_0": 9.3,
-      "over_5": 7.66,
-      "over_10": 7.65,
-      "over_15": 4.83
+      "over_0": 4.54,
+      "over_5": 5.38,
+      "over_10": 4.4,
+      "over_15": 5.33
     },
     "beats_baseline": true
   },

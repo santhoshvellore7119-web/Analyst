@@ -779,7 +779,7 @@ class PitchIQSimulator:
             return []
 
         fmt = format.upper()
-        if fmt in ("T20", "ODI"):
+        if fmt in ("IPL", "T20", "ODI"):
             ordered = sorted(batters, key=lambda b: int(b.get("position", 1)))
             full_lineup = list(ordered)
             while len(full_lineup) < 11:

@@ -22,12 +22,32 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from pitchiq.api.server import app
-from pitchiq.engine.accumulator import MatchAccumulator
+from pitchiq.engine.accumulator import MatchAccumulator, match_accumulator
 from pitchiq.engine.analyst_posts import analyst_classifier
+from pitchiq.engine.live_feed import live_feed
 from pitchiq.engine.simulator import simulator
 
 
+def _reset_live_singletons():
+    import asyncio
+    live_feed.stop()
+    try:
+        asyncio.run(live_feed.switch_adapter("MANUAL", match_id="TEST_RESET"))
+    except Exception:
+        pass
+    live_feed.stop()
+    live_feed.win_prob_history = [50.0]
+    live_feed.last_win_prob = 0.5
+    live_feed.event_counter = 0
+    match_accumulator.reset(clear_all=True)
+
+
 class TestMultiModelPipeline(unittest.TestCase):
+    def setUp(self):
+        _reset_live_singletons()
+
+    def tearDown(self):
+        _reset_live_singletons()
     def test_01_analyst_post_classifier_and_report(self):
         self.assertTrue(analyst_classifier.loaded)
         pitch_res = analyst_classifier.classify(
@@ -173,6 +193,9 @@ class TestMultiModelPipeline(unittest.TestCase):
             self.assertEqual(r_sel.json()["format"], "ODI")
 
     def test_07_source_isolation_replay_never_pollutes_commentary(self):
+        import asyncio
+        from pitchiq.engine.adapters import ReplayAdapter
+
         with TestClient(app) as client:
             r_src = client.get("/api/live/all-sources")
             ipl_candidates = [m for m in r_src.json()["by_format"].get("IPL", []) if not m["is_live"]]
@@ -180,6 +203,19 @@ class TestMultiModelPipeline(unittest.TestCase):
                 r_sel = client.post("/api/live/select-match", json={"match_id": ipl_candidates[0]["match_id"], "format": "IPL", "speed": 25.0})
                 self.assertEqual(r_sel.status_code, 200)
                 time.sleep(0.3)
+            else:
+                # Fresh clone without parquet/DuckDB: seed an in-memory REPLAY session and start streaming
+                ad = ReplayAdapter(match_id="MEM_REPLAY", speed_multiplier=25.0, base_delay=0.1)
+                ad.deliveries = [
+                    {"match_id": "MEM_REPLAY", "innings": 1, "over": 0, "ball": i + 1, "batter": "Batter A", "bowler": "Bowler B", "batter_runs": 1, "total_runs": 1, "current_score": i + 1, "wickets": 0, "balls_remaining": 119 - i}
+                    for i in range(4)
+                ]
+                ad.is_connected = True
+                ad._running = True
+                live_feed.adapter = ad
+                live_feed.adapter_type = "REPLAY"
+                live_feed.start()
+                time.sleep(0.25)
 
             r_ing = client.post(
                 "/api/live/ingest-commentary",

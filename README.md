@@ -89,8 +89,10 @@ All features are strictly causal (shifted cumulative sums prior to each match, s
   - **IPL (`213` matches — full `>=2024` holdout)**: Log Loss `0.5669 -> 0.5628` (CI `-0.0192 .. +0.0093`), Brier `0.1924 -> 0.1930`, ECE **`5.63% -> 3.20%`** (`pass=True`; note IPL Log Loss CI straddles zero and Brier ticks `+0.0006` even as calibration improves sharply).
   - **T20I (`260` matches)**: Log Loss `0.5341 -> 0.5043` (CI **`-0.2089 .. -0.0016`**), Brier `0.1775 -> 0.1723`, ECE **`6.50% -> 2.31%`** (`pass=True`).
   - **ODI (`220` matches)**: Log Loss `0.5640 -> 0.5180` (CI **`-0.1113 .. -0.0194`**), Brier `0.1878 -> 0.1758`, ECE **`8.91% -> 2.37%`** (`pass=True`).
-- **Historical 2022–2025 IPL Sim Backtest (`583` innings)**: Pre-calibrator simulator Log Loss `0.5999` vs resource baseline `0.6519`, 80% score interval coverage `75.35%`.
-- **Coupled Top Scorer (`predict_top_scorer()`)**: T20/ODI runs coupled ball-by-ball lineup simulation using causal player priors (Test uses parametric Gamma): Top-1 accuracy **`25.69%`** (vs baseline `23.44%`), Top-3 accuracy **`62.15%`** (vs `61.28%`).
+- **Calibrated 2022–2025 IPL Sim Backtest (`583` innings, `2,279` checkpoints, `reports/simulator_backtest.json`)**:
+  - **Win Probability (calibrator active)**: Log Loss **`0.5811`** (improved from `0.5999` uncalibrated vs resource baseline `0.6519`), Brier **`0.20038`** (vs `0.20313` uncalibrated and `0.22999` baseline), Overall ECE **`3.07%`** (`over_0: 4.54%`, `over_5: 5.38%`, `over_10: 4.40%`, `over_15: 5.33%`; cut nearly in half from `5.95%`, though still above the `< 2.0%` Section 19 calibration target).
+  - **Score Projection & Milestones**: 80% interval covers **`75.35%`** of 288 1st-innings matches (median MAE `29.3` runs). `50+` Brier `0.14871` (vs `0.15049`) and `100+` `0.01493` (vs `0.01500`) marginally beat baseline, while `30+` Brier `0.23826` trails baseline `0.23579`.
+  - **Coupled Top Scorer (`predict_top_scorer()`)**: Top-1 accuracy **`25.69%`** (vs baseline `23.44%`, a narrow edge within sample noise over 583 innings) and Top-3 **`62.15%`** (vs `61.28%`).
 
 ### D. Rule-Based Commentary Parser & Analyst/Cricketer Posts NLP (`analyst_post_model.json`)
 - **Commentary Parser (`210` labelled lines: 150 dev / 60 unseen holdout)**: Shot zone accuracy **`96.67%`**, shot type `100.0%`, pitch length `96.67%`, pitch line `100.0%`, fielder `100.0%`, dismissal `100.0%`. All parses carry the **`FROM_COMMENTARY`** badge.
@@ -98,7 +100,7 @@ All features are strictly causal (shifted cumulative sums prior to each match, s
 
 ### E. Unified Match Selector, Sub-500ms Accumulator & Previous-Ball Time-Travel
 - **All-Format Match Discovery (`GET /api/live/all-sources`, `POST /api/live/select-match`)**: Separately reports **ball-by-ball live feeds** (`0` without commercial keys), **RSS score-only headlines** (aggregate score strings only, not ball-by-ball), and **unseen `>=2024` Cricsheet simulated replays** across built formats (`IPL`, `T20`, `ODI`, `TEST`).
-- **Source-Isolated Time-Travel Timeline (`GET /api/live/timeline`, `GET /api/live/ball/{ball_seq}`)**: `MatchAccumulator` isolates timelines by active source mode (`REPLAY`, `MANUAL`, `LIVE`) so switching from replay to manual commentary never interleaves old replay balls. Stores full per-ball snapshots (`scripts/eval_live_pipeline_all_formats.py`: **4-format p50 `74.2ms`, p95 `342.0ms`**, `< 500ms` gate passed, exact time-travel verified).
+- **Source-Isolated Time-Travel Timeline (`GET /api/live/timeline`, `GET /api/live/ball/{ball_seq}`)**: `MatchAccumulator` isolates timelines by active source mode (`REPLAY`, `MANUAL`, `LIVE`) so switching from replay to manual commentary never interleaves old replay balls. Stores full per-ball snapshots (`scripts/eval_live_pipeline_all_formats.py`: **4-format replay benchmark p50 `86.2ms`, p95 `258.2ms`** — measures local simulated replay processing, not commercial live feeds; `< 500ms` gate passed, exact time-travel verified).
 
 ---
 

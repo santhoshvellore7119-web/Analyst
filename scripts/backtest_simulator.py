@@ -82,6 +82,7 @@ def main():
     bt_df = bt_df[bt_df["innings"].isin([1, 2])]
 
     sim = PitchIQSimulator()
+    sim.multiformat_priors = {}
     orig_venue_par = dict(sim.venue_par)
     orig_batter_priors = dict(sim.batter_priors)
 
@@ -113,6 +114,9 @@ def main():
         v_par = float(g["venue_par"].iloc[0])
         sim.venue_par = {venue: v_par}
         sim.global_par = v_par
+        if "IPL" in sim.format_bundles:
+            sim.format_bundles["IPL"]["venue_par"] = {venue: v_par}
+            sim.format_bundles["IPL"]["global_par"] = v_par
         match_priors = {}
         for bn in lineup_names:
             c_info = causal_bat_lookup.get((mid, bn))
@@ -128,7 +132,7 @@ def main():
         # 1. Start-of-innings coupled simulation (over 0): score coverage, top scorer, milestones
         target = int(g["target"].iloc[0]) if inn == 2 else 0
         start_state = {
-            "format": "T20",
+            "format": "IPL",
             "innings": int(inn),
             "over": 0,
             "ball": 1,
@@ -156,7 +160,7 @@ def main():
                 }
                 for pos, bn in enumerate(lineup_names)
             ],
-            format="T20",
+            format="IPL",
             venue=venue,
             n_sims=600,
             seed=1000 + idx_inn,
@@ -197,7 +201,7 @@ def main():
                 continue
             r0 = cp_rows.iloc[0]
             st = {
-                "format": "T20",
+                "format": "IPL",
                 "innings": int(inn),
                 "over": int(r0["over"]),
                 "ball": int(r0["ball"]),
