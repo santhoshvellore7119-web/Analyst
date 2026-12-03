@@ -31,6 +31,15 @@ def _delivery_to_dict(item: Any) -> Dict[str, Any]:
     return {}
 
 
+def _classify_bowling_family(bowler_type: Optional[str]) -> str:
+    txt = str(bowler_type or "").strip().lower()
+    if any(tok in txt for tok in ("spin", "orthodox", "chinaman", "legbreak", "offbreak", "slow")):
+        return "Spin"
+    if any(tok in txt for tok in ("pace", "fast", "medium", "seam", "swing")):
+        return "Pace"
+    return "Unspecified"
+
+
 def _phase_bucket(fmt: str, over_num: int, phase_val: Optional[str]) -> str:
     if phase_val:
         return str(phase_val).lower()
@@ -295,15 +304,22 @@ def generate_coach_report(
                 "dismissal_evidence": None,
                 "zones": defaultdict(int),
                 "vs_bowlers": defaultdict(lambda: {"runs": 0, "balls": 0, "outs": 0}),
+                "vs_family": defaultdict(lambda: {"runs": 0, "balls": 0, "dots": 0, "outs": 0}),
             },
         )
         bt["runs"] += rb
+        bfam = _classify_bowling_family(btype)
         if not is_wide:
             bt["balls"] += 1
             if rb == 0 and tot == 0:
                 bt["dots"] += 1
             bt["vs_bowlers"][bowler]["runs"] += rb
             bt["vs_bowlers"][bowler]["balls"] += 1
+            if bfam != "Unspecified":
+                bt["vs_family"][bfam]["balls"] += 1
+                bt["vs_family"][bfam]["runs"] += rb
+                if rb == 0 and tot == 0:
+                    bt["vs_family"][bfam]["dots"] += 1
         if rb == 4:
             bt["fours"] += 1
         elif rb == 6:
@@ -344,6 +360,8 @@ def generate_coach_report(
             }
             if target_bat == batter:
                 bt["vs_bowlers"][bowler]["outs"] += 1
+                if bfam != "Unspecified":
+                    bt["vs_family"][bfam]["outs"] += 1
 
         # Bowler analysis
         bw = bowling.setdefault(
@@ -442,6 +460,17 @@ def generate_coach_report(
             {"bowler": bname, "runs": v["runs"], "balls": v["balls"], "outs": v["outs"]}
             for bname, v in sorted(bt["vs_bowlers"].items(), key=lambda kv: -kv[1]["balls"])
         ]
+        pace_vs_spin = {
+            fam: {
+                "runs": fv["runs"],
+                "balls": fv["balls"],
+                "outs": fv["outs"],
+                "strike_rate": round((fv["runs"] * 100.0) / fv["balls"], 1) if fv["balls"] > 0 else 0.0,
+                "dot_pct": round((fv["dots"] * 100.0) / fv["balls"], 1) if fv["balls"] > 0 else 0.0,
+            }
+            for fam, fv in bt.get("vs_family", {}).items()
+            if fv["balls"] > 0
+        }
         batting_out.append({
             "batter": name,
             "runs": runs,
@@ -453,6 +482,7 @@ def generate_coach_report(
             "dot_pct": dot_pct,
             "dismissal": bt["dismissal"],
             "top_scoring_zone": top_zone,
+            "pace_vs_spin": pace_vs_spin,
             "matchups": matchup_rows,
             "coaching_notes": notes,
         })
@@ -740,3 +770,315 @@ def render_coach_report_html(report: Dict[str, Any]) -> str:
   </table>
 </body>
 </html>"""
+
+
+def generate_scouting_dossier(
+    player: Optional[str] = None,
+    team: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Generates a pre-match Scouting & Multi-Session Player/Opposition Dossier.
+
+    Combines recorded academy matches in RuntimeStore with optional read-only historical
+    archives from DuckDB (kept explicitly separated by provenance badge).
+    """
+    from pitchiq.engine.adapters import ManualScorerAdapter
+    from pitchiq.engine.research_engine import research_engine
+
+    q_player = str(player or "").strip()
+    q_team = str(team or "").strip()
+    q_player_low = q_player.lower()
+    q_team_low = q_team.lower()
+
+    saved_list = runtime_store.list_scored_matches(limit=50)
+    sessions: List[Dict[str, Any]] = []
+    agg_bat = {
+        "runs": 0, "balls": 0, "dots": 0, "fours": 0, "sixes": 0, "dismissals": 0,
+        "dismissal_modes": defaultdict(int),
+        "zones": defaultdict(int),
+        "pace_vs_spin": defaultdict(lambda: {"runs": 0, "balls": 0, "dots": 0, "outs": 0}),
+    }
+    agg_bowl = {
+        "legal_balls": 0, "runs_conceded": 0, "wickets": 0, "dots": 0, "wides": 0, "noballs": 0,
+    }
+    team_zones: Dict[str, int] = defaultdict(int)
+    team_matches = 0
+    matched_bat_balls = 0
+    matched_bowl_balls = 0
+
+    for meta in reversed(saved_list):
+        mid = meta["match_id"]
+        full = runtime_store.get_scored_match(mid)
+        if not full or not full.get("actions"):
+            continue
+
+        t1 = str(full.get("team1") or "")
+        t2 = str(full.get("team2") or "")
+        if q_team_low and q_team_low not in t1.lower() and q_team_low not in t2.lower():
+            continue
+
+        tmp = ManualScorerAdapter(
+            match_id=mid,
+            format=full.get("format", "T20"),
+            target=int(full.get("target") or 0),
+            team1=t1,
+            team2=t2,
+            venue=full.get("venue", "Academy Ground"),
+            persist=False,
+        )
+        tmp.action_log = list(full.get("actions") or [])
+        deliveries = [_delivery_to_dict(d) for d in tmp._replay_action_log()]
+        if not deliveries:
+            continue
+
+        if q_team_low:
+            team_matches += 1
+
+        sess_bat = {"runs": 0, "balls": 0, "dots": 0, "fours": 0, "sixes": 0, "dismissal": "not out"}
+        sess_bowl = {"legal_balls": 0, "runs_conceded": 0, "wickets": 0, "dots": 0}
+        player_seen_in_match = False
+
+        for d in deliveries:
+            batter = str(d.get("batter") or "")
+            bowler = str(d.get("bowler") or "")
+            dismissed = str(d.get("dismissed_player") or batter)
+            extra_type = str(d.get("extra_type") or "").lower()
+            is_wide = "wide" in extra_type
+            is_noball = "noball" in extra_type or "no ball" in extra_type
+            is_bye = "bye" in extra_type and "leg" not in extra_type
+            is_legbye = "legbye" in extra_type or "leg-bye" in extra_type
+            is_legal = bool(d.get("is_legal", not (is_wide or is_noball)))
+            rb = int(d.get("runs_batter", 0) or 0)
+            re = int(d.get("runs_extras", 0) or 0)
+            tot = int(d.get("total_runs", rb + re) or 0)
+            btype = d.get("bowler_type") or ""
+            bfam = _classify_bowling_family(btype)
+            sz = d.get("shot_zone")
+            if sz and rb > 0:
+                team_zones[str(sz)] += rb
+
+            matches_player_bat = (not q_player_low) or (q_player_low in batter.lower())
+            if matches_player_bat and q_player_low:
+                player_seen_in_match = True
+                matched_bat_balls += 1
+                agg_bat["runs"] += rb
+                sess_bat["runs"] += rb
+                if not is_wide:
+                    agg_bat["balls"] += 1
+                    sess_bat["balls"] += 1
+                    if rb == 0 and tot == 0:
+                        agg_bat["dots"] += 1
+                        sess_bat["dots"] += 1
+                    if bfam != "Unspecified":
+                        pf = agg_bat["pace_vs_spin"][bfam]
+                        pf["balls"] += 1
+                        pf["runs"] += rb
+                        if rb == 0 and tot == 0:
+                            pf["dots"] += 1
+                if rb == 4:
+                    agg_bat["fours"] += 1
+                    sess_bat["fours"] += 1
+                elif rb == 6:
+                    agg_bat["sixes"] += 1
+                    sess_bat["sixes"] += 1
+                if sz and rb > 0:
+                    agg_bat["zones"][str(sz)] += rb
+                if d.get("is_wicket") and q_player_low in dismissed.lower():
+                    agg_bat["dismissals"] += 1
+                    kind = str(d.get("wicket_kind") or "out").strip()
+                    label = f"{kind} ({btype})" if btype else kind
+                    agg_bat["dismissal_modes"][label] += 1
+                    sess_bat["dismissal"] = label
+                    if bfam != "Unspecified":
+                        agg_bat["pace_vs_spin"][bfam]["outs"] += 1
+
+            if q_player_low and q_player_low in bowler.lower():
+                player_seen_in_match = True
+                matched_bowl_balls += 1
+                rc = re if is_wide else (rb + (1 if re >= 1 else 0) if is_noball else (0 if (is_bye or is_legbye) else tot))
+                agg_bowl["runs_conceded"] += rc
+                sess_bowl["runs_conceded"] += rc
+                if is_legal:
+                    agg_bowl["legal_balls"] += 1
+                    sess_bowl["legal_balls"] += 1
+                    if tot == 0:
+                        agg_bowl["dots"] += 1
+                        sess_bowl["dots"] += 1
+                if is_wide:
+                    agg_bowl["wides"] += 1
+                if is_noball:
+                    agg_bowl["noballs"] += 1
+                if d.get("is_wicket") and "run out" not in str(d.get("wicket_kind") or "").lower():
+                    agg_bowl["wickets"] += 1
+                    sess_bowl["wickets"] += 1
+
+        if (q_player_low and player_seen_in_match) or (not q_player_low and q_team_low):
+            sb = sess_bat["balls"]
+            slb = sess_bowl["legal_balls"]
+            sessions.append({
+                "match_id": mid,
+                "fixture": f"{t1} vs {t2}",
+                "date": time.strftime("%Y-%m-%d", time.gmtime(float(full.get("updated_at") or time.time()))),
+                "runs": sess_bat["runs"],
+                "balls": sb,
+                "strike_rate": round((sess_bat["runs"] * 100.0) / sb, 1) if sb > 0 else None,
+                "dot_pct": round((sess_bat["dots"] * 100.0) / sb, 1) if sb > 0 else None,
+                "dismissal": sess_bat["dismissal"],
+                "wickets": sess_bowl["wickets"],
+                "economy": round((sess_bowl["runs_conceded"] * 6.0) / slb, 2) if slb > 0 else None,
+            })
+
+    historical_archive = None
+    if q_player and research_engine.is_ready():
+        prof = research_engine.get_player_profile(q_player)
+        if prof.get("found"):
+            historical_archive = prof
+
+    pvs_out = {
+        fam: {
+            "runs": fv["runs"],
+            "balls": fv["balls"],
+            "dismissals": fv["outs"],
+            "strike_rate": round((fv["runs"] * 100.0) / fv["balls"], 1) if fv["balls"] > 0 else 0.0,
+            "dot_pct": round((fv["dots"] * 100.0) / fv["balls"], 1) if fv["balls"] > 0 else 0.0,
+        }
+        for fam, fv in agg_bat["pace_vs_spin"].items()
+        if fv["balls"] > 0
+    }
+
+    recs: List[str] = []
+    if agg_bat["balls"] > 0:
+        sr = round((agg_bat["runs"] * 100.0) / agg_bat["balls"], 1)
+        dot_p = round((agg_bat["dots"] * 100.0) / agg_bat["balls"], 1)
+        if agg_bat["balls"] < 6:
+            recs.append(
+                f"Academy sample is small ({agg_bat['balls']} balls faced; {agg_bat['runs']} runs, {sr} SR) — log additional sessions before locking matchups."
+            )
+        else:
+            if "Spin" in pvs_out and pvs_out["Spin"]["balls"] >= 4:
+                sp = pvs_out["Spin"]
+                recs.append(
+                    f"vs Spin (Academy): {sp['runs']} off {sp['balls']} balls ({sp['strike_rate']} SR, {sp['dot_pct']}% dots, {sp['dismissals']} outs)."
+                )
+            if "Pace" in pvs_out and pvs_out["Pace"]["balls"] >= 4:
+                pc = pvs_out["Pace"]
+                recs.append(
+                    f"vs Pace (Academy): {pc['runs']} off {pc['balls']} balls ({pc['strike_rate']} SR, {pc['dot_pct']}% dots, {pc['dismissals']} outs)."
+                )
+            if dot_p >= 45.0:
+                recs.append(f"Dot-ball exposure: {dot_p}% dots across {agg_bat['balls']} balls; prioritize single-rotation drills.")
+        if agg_bat["dismissal_modes"]:
+            top_mode, top_cnt = max(agg_bat["dismissal_modes"].items(), key=lambda kv: kv[1])
+            recs.append(f"Primary dismissal mode: {top_mode} ({top_cnt}x across recorded matches).")
+
+    if historical_archive and historical_archive.get("batting"):
+        hb = historical_archive["batting"]
+        hpvs = hb.get("pace_vs_spin") or {}
+        if "Spin" in hpvs and hpvs["Spin"]["balls"] > 0:
+            sp = hpvs["Spin"]
+            recs.append(
+                f"Historical Cricsheet ({historical_archive['player']}) vs Spin: {sp['runs']} runs / {sp['balls']} balls ({sp['strike_rate']} SR, {sp['dot_pct']}% dots, {sp['dismissals']} outs)."
+            )
+        if "Pace" in hpvs and hpvs["Pace"]["balls"] > 0:
+            pc = hpvs["Pace"]
+            recs.append(
+                f"Historical Cricsheet ({historical_archive['player']}) vs Pace: {pc['runs']} runs / {pc['balls']} balls ({pc['strike_rate']} SR, {pc['dot_pct']}% dots, {pc['dismissals']} outs)."
+            )
+
+    if team_zones:
+        top_tz = max(team_zones.items(), key=lambda kv: kv[1])
+        recs.append(f"Team scoring/concession hotspot ({q_team or 'Academy'}): {top_tz[0]} ({top_tz[1]} tagged runs).")
+
+    ready = bool(sessions or historical_archive)
+    return {
+        "ready": ready,
+        "query": {"player": q_player or None, "team": q_team or None},
+        "academy_summary": {
+            "provenance": "MANUAL_SCORED",
+            "matches_matched": len(sessions) if q_player else team_matches,
+            "batting": {
+                "runs": agg_bat["runs"],
+                "balls": agg_bat["balls"],
+                "strike_rate": round((agg_bat["runs"] * 100.0) / agg_bat["balls"], 1) if agg_bat["balls"] > 0 else 0.0,
+                "dot_pct": round((agg_bat["dots"] * 100.0) / agg_bat["balls"], 1) if agg_bat["balls"] > 0 else 0.0,
+                "fours": agg_bat["fours"],
+                "sixes": agg_bat["sixes"],
+                "dismissals": agg_bat["dismissals"],
+                "dismissal_modes": dict(agg_bat["dismissal_modes"]),
+                "pace_vs_spin": pvs_out,
+                "top_scoring_zones": dict(sorted(agg_bat["zones"].items(), key=lambda kv: -kv[1])[:5]),
+            } if matched_bat_balls > 0 else None,
+            "bowling": {
+                "overs": f"{agg_bowl['legal_balls'] // 6}.{agg_bowl['legal_balls'] % 6}",
+                "legal_balls": agg_bowl["legal_balls"],
+                "runs_conceded": agg_bowl["runs_conceded"],
+                "wickets": agg_bowl["wickets"],
+                "economy": round((agg_bowl["runs_conceded"] * 6.0) / agg_bowl["legal_balls"], 2) if agg_bowl["legal_balls"] > 0 else 0.0,
+                "wides": agg_bowl["wides"],
+                "noballs": agg_bowl["noballs"],
+            } if matched_bowl_balls > 0 else None,
+            "team_scoring_zones": dict(sorted(team_zones.items(), key=lambda kv: -kv[1])[:5]),
+            "session_progression": sessions,
+        },
+        "historical_archive": historical_archive,
+        "recommendations": recs if recs else ["No recorded academy or historical balls matched that player/team yet."],
+    }
+
+
+def render_scouting_dossier_markdown(dossier: Dict[str, Any]) -> str:
+    q = dossier.get("query") or {}
+    label = q.get("player") or q.get("team") or "Squad"
+    lines = [f"# PitchIQ Pre-Match Scouting & Player Dossier — {label}", ""]
+    lines.append("## Coaching & Opposition Takeaways")
+    for r in dossier.get("recommendations", []):
+        lines.append(f"- {r}")
+
+    acad = dossier.get("academy_summary") or {}
+    if acad.get("batting"):
+        ab = acad["batting"]
+        lines.extend([
+            "",
+            "## Academy / Grassroots Batting (MANUAL_SCORED)",
+            f"- Totals: {ab['runs']} runs ({ab['balls']} balls, SR {ab['strike_rate']}, Dot% {ab['dot_pct']}%, {ab['dismissals']} outs)",
+        ])
+        for fam, fv in (ab.get("pace_vs_spin") or {}).items():
+            lines.append(f"- vs {fam}: {fv['runs']} off {fv['balls']} balls (SR {fv['strike_rate']}, Dot% {fv['dot_pct']}%, {fv['dismissals']} outs)")
+
+    if acad.get("session_progression"):
+        lines.extend(["", "## Multi-Match Progression", "| Date | Fixture | Runs | Balls | SR | Dot% | Dismissal |", "|---|---|---:|---:|---:|---:|---|"])
+        for s in acad["session_progression"]:
+            lines.append(f"| {s['date']} | {s['fixture']} | {s['runs']} | {s['balls']} | {s['strike_rate']} | {s['dot_pct']}% | {s['dismissal']} |")
+
+    hist = dossier.get("historical_archive") or {}
+    if hist.get("found") and hist.get("batting"):
+        hb = hist["batting"]
+        lines.extend([
+            "",
+            f"## Historical Cricsheet Reference — {hist.get('player')} (HISTORICAL_DB)",
+            f"- {hb['runs']} runs / {hb['balls']} balls across {hb['matches']} matches (SR {hb['strike_rate']}, Dot% {hb['dot_pct']}%)",
+        ])
+        for fam, fv in (hb.get("pace_vs_spin") or {}).items():
+            lines.append(f"- vs {fam}: {fv['runs']} off {fv['balls']} balls (SR {fv['strike_rate']}, Dot% {fv['dot_pct']}%, {fv['dismissals']} outs)")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_scouting_dossier_html(dossier: Dict[str, Any]) -> str:
+    q = dossier.get("query") or {}
+    label = html.escape(str(q.get("player") or q.get("team") or "Squad"))
+    recs = "".join(f"<li>{html.escape(str(r))}</li>" for r in dossier.get("recommendations", []))
+    acad = dossier.get("academy_summary") or {}
+    prog_rows = "".join(
+        f"<tr><td>{html.escape(str(s['date']))}</td><td>{html.escape(str(s['fixture']))}</td>"
+        f"<td>{s['runs']}</td><td>{s['balls']}</td><td>{s['strike_rate']}</td>"
+        f"<td>{s['dot_pct']}%</td><td>{html.escape(str(s['dismissal']))}</td></tr>"
+        for s in acad.get("session_progression", [])
+    )
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8" /><title>PitchIQ Scouting — {label}</title>
+<style>body{{font-family:system-ui,sans-serif;margin:32px auto;max-width:920px;color:#0f172a}}
+table{{width:100%;border-collapse:collapse;margin-top:12px}}th,td{{border:1px solid #cbd5e1;padding:8px;text-align:left}}th{{background:#e2e8f0}}</style></head>
+<body><h1>PitchIQ Pre-Match Scouting Dossier — {label}</h1>
+<ul>{recs}</ul>
+<h2>Session-by-Session Progression</h2>
+<table><thead><tr><th>Date</th><th>Fixture</th><th>R</th><th>B</th><th>SR</th><th>Dot%</th><th>Dismissal</th></tr></thead>
+<tbody>{prog_rows}</tbody></table></body></html>"""

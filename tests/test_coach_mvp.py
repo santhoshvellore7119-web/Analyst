@@ -182,6 +182,32 @@ class TestGrassrootsCoachMVP(unittest.TestCase):
             bad_fmt = client.get("/api/coach/report/export", params={"match_id": "SESSION_1", "format": "xml"})
             self.assertEqual(bad_fmt.status_code, 422)
 
+            # Pre-Match Scouting Dossier & Pace-vs-Spin splits across saved academy sessions
+            self.assertIn("Spin", bat_p1["pace_vs_spin"])
+            scout = client.get("/api/coach/scouting", params={"player": "Player One", "team": "U19 Blue"}).json()
+            self.assertTrue(scout["ready"])
+            pvs = scout["academy_summary"]["batting"]["pace_vs_spin"]
+            self.assertEqual(pvs["Spin"]["balls"], 7)
+            self.assertEqual(pvs["Spin"]["runs"], 4)
+            self.assertEqual(pvs["Spin"]["dismissals"], 1)
+            self.assertEqual(pvs["Pace"]["balls"], 3)
+            self.assertEqual(pvs["Pace"]["runs"], 11)
+            self.assertEqual(len(scout["academy_summary"]["session_progression"]), 2)
+
+            scout_md = client.get("/api/coach/scouting/export", params={"player": "Player One", "format": "md"})
+            self.assertEqual(scout_md.status_code, 200)
+            self.assertIn("Pre-Match Scouting & Player Dossier", scout_md.text)
+
+            scout_html = client.get("/api/coach/scouting/export", params={"player": "Player One", "format": "html"})
+            self.assertEqual(scout_html.status_code, 200)
+            self.assertIn("Session-by-Session Progression", scout_html.text)
+
+            # Data-grounded AI Cricket Analyst Q&A uses recorded Spin stats instead of static templates
+            chat_resp = client.post("/api/ai/chat", json={"message": "Why is Player One struggling against spin?"}).json()
+            self.assertIn("SQLITE_ACADEMY_RECORDS", chat_resp["evidence_sources"])
+            self.assertTrue(any("Spin" in f and "4" in f and "7" in f for f in chat_resp["evidence_facts"]))
+            self.assertNotIn("1.8 runs per over", chat_resp["tactical_advice"])
+
 
 if __name__ == "__main__":
     unittest.main()

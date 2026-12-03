@@ -546,5 +546,130 @@ class ResearchEngine:
         finally:
             con.close()
 
+    def get_player_profile(self, player_name: str) -> Dict[str, Any]:
+        """Returns Pace-vs-Spin, phase, dismissal-kind, and bowling profile from DuckDB."""
+        name_clean = str(player_name or "").strip()
+        if not name_clean or not self.is_ready():
+            return {"found": False, "player": name_clean, "dataset_ready": self.is_ready()}
+
+        con = self.get_connection()
+        try:
+            pattern = f"%{name_clean.lower()}%"
+            bat_row = con.execute(
+                """
+                SELECT
+                    MIN(batter) AS canonical_name,
+                    COUNT(DISTINCT match_id) AS matches,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                    COALESCE(SUM(batter_runs), 0) AS runs,
+                    COALESCE(SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END), 0) AS fours,
+                    COALESCE(SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END), 0) AS sixes,
+                    COALESCE(SUM(CASE WHEN batter_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END), 0) AS dots,
+                    COALESCE(SUM(is_wicket), 0) AS dismissals
+                FROM deliveries
+                WHERE LOWER(batter) LIKE ?
+                """,
+                [pattern],
+            ).fetchone()
+
+            total_balls = int(bat_row[2] or 0) if bat_row else 0
+            canonical = str(bat_row[0] or name_clean) if bat_row and bat_row[0] else name_clean
+
+            pace_spin_rows = con.execute(
+                """
+                SELECT
+                    CASE
+                        WHEN LOWER(COALESCE(bowler_type, '')) LIKE '%spin%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%orthodox%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%chinaman%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%legbreak%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%offbreak%'
+                        THEN 'Spin'
+                        ELSE 'Pace'
+                    END AS bowl_cat,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                    COALESCE(SUM(batter_runs), 0) AS runs,
+                    COALESCE(SUM(is_wicket), 0) AS dismissals,
+                    COALESCE(SUM(CASE WHEN batter_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END), 0) AS dots
+                FROM deliveries
+                WHERE LOWER(batter) LIKE ?
+                GROUP BY 1
+                """,
+                [pattern],
+            ).fetchall()
+
+            pace_vs_spin: Dict[str, Dict[str, Any]] = {}
+            for cat, b_cnt, r_sum, w_sum, d_sum in pace_spin_rows:
+                bc = int(b_cnt or 0)
+                rs = int(r_sum or 0)
+                ws = int(w_sum or 0)
+                ds = int(d_sum or 0)
+                pace_vs_spin[str(cat)] = {
+                    "balls": bc,
+                    "runs": rs,
+                    "dismissals": ws,
+                    "strike_rate": round((rs * 100.0) / bc, 1) if bc > 0 else 0.0,
+                    "dot_pct": round((ds * 100.0) / bc, 1) if bc > 0 else 0.0,
+                }
+
+            dismissal_rows = con.execute(
+                """
+                SELECT COALESCE(NULLIF(TRIM(wicket_kind), ''), 'out') AS kind, COUNT(*) AS cnt
+                FROM deliveries
+                WHERE LOWER(batter) LIKE ? AND is_wicket = 1
+                GROUP BY 1
+                ORDER BY cnt DESC
+                LIMIT 5
+                """,
+                [pattern],
+            ).fetchall()
+
+            bowl_row = con.execute(
+                """
+                SELECT
+                    COUNT(DISTINCT match_id) AS matches,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS legal_balls,
+                    COALESCE(SUM(total_runs), 0) AS runs_conceded,
+                    COALESCE(SUM(CASE WHEN is_wicket = 1 AND LOWER(COALESCE(wicket_kind, '')) NOT LIKE '%run out%' THEN 1 ELSE 0 END), 0) AS wickets
+                FROM deliveries
+                WHERE LOWER(bowler) LIKE ?
+                """,
+                [pattern],
+            ).fetchone()
+
+            bowl_balls = int(bowl_row[1] or 0) if bowl_row else 0
+            if total_balls == 0 and bowl_balls == 0:
+                return {"found": False, "player": name_clean, "dataset_ready": True}
+
+            total_runs = int(bat_row[3] or 0)
+            total_dots = int(bat_row[6] or 0)
+            return {
+                "found": True,
+                "dataset_ready": True,
+                "player": canonical,
+                "batting": {
+                    "matches": int(bat_row[1] or 0),
+                    "balls": total_balls,
+                    "runs": total_runs,
+                    "fours": int(bat_row[4] or 0),
+                    "sixes": int(bat_row[5] or 0),
+                    "strike_rate": round((total_runs * 100.0) / total_balls, 1) if total_balls > 0 else 0.0,
+                    "dot_pct": round((total_dots * 100.0) / total_balls, 1) if total_balls > 0 else 0.0,
+                    "dismissals": int(bat_row[7] or 0),
+                    "pace_vs_spin": pace_vs_spin,
+                    "dismissal_modes": {str(k): int(c) for k, c in dismissal_rows},
+                },
+                "bowling": {
+                    "matches": int(bowl_row[0] or 0),
+                    "legal_balls": bowl_balls,
+                    "overs": f"{bowl_balls // 6}.{bowl_balls % 6}",
+                    "runs_conceded": int(bowl_row[2] or 0),
+                    "wickets": int(bowl_row[3] or 0),
+                    "economy": round((int(bowl_row[2] or 0) * 6.0) / bowl_balls, 2) if bowl_balls > 0 else 0.0,
+                } if bowl_balls > 0 else None,
+            }
+        finally:
+            con.close()
+
 
 research_engine = ResearchEngine()

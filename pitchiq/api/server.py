@@ -38,8 +38,11 @@ from pitchiq.engine.accumulator import match_accumulator
 from pitchiq.engine.persistence import runtime_store
 from pitchiq.engine.coach_report import (
     generate_coach_report,
+    generate_scouting_dossier,
     render_coach_report_html,
     render_coach_report_markdown,
+    render_scouting_dossier_html,
+    render_scouting_dossier_markdown,
 )
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
@@ -688,6 +691,29 @@ async def export_coach_report(match_id: Optional[str] = None, format: str = "md"
         return JSONResponse(content=report)
     raise HTTPException(status_code=422, detail="Unsupported export format. Choose 'md', 'html', or 'json'.")
 
+@app.get("/api/coach/scouting")
+async def get_coach_scouting(player: Optional[str] = None, team: Optional[str] = None):
+    """Generates a pre-match player or opposition scouting dossier across saved & archive matches."""
+    return generate_scouting_dossier(player=player, team=team)
+
+@app.get("/api/coach/scouting/export")
+async def export_coach_scouting(player: Optional[str] = None, team: Optional[str] = None, format: str = "md"):
+    """Exports the Pre-Match Scouting Dossier as Markdown, printable HTML, or JSON."""
+    dossier = generate_scouting_dossier(player=player, team=team)
+    label = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in str(player or team or "squad"))
+    fmt = format.strip().lower()
+    if fmt in ("md", "markdown"):
+        return Response(
+            content=render_scouting_dossier_markdown(dossier),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="pitchiq_scouting_{label}.md"'},
+        )
+    if fmt == "html":
+        return HTMLResponse(content=render_scouting_dossier_html(dossier))
+    if fmt == "json":
+        return JSONResponse(content=dossier)
+    raise HTTPException(status_code=422, detail="Unsupported export format. Choose 'md', 'html', or 'json'.")
+
 @app.post("/api/adapter/switch")
 async def switch_adapter_endpoint(req: AdapterSwitchRequest):
     await live_feed.switch_adapter(
@@ -1283,8 +1309,14 @@ class AIChatRequest(BaseModel):
 
 @app.post("/api/ai/chat")
 async def chat_with_copilot(req: AIChatRequest):
-    """Answers user tactical prompts with local Ollama Claude Code / Qwen model and analytical engine."""
-    state = req.match_state or live_feed.last_delivery or {}
+    """Answers user tactical and coaching prompts grounded in live match, SQLite, and DuckDB evidence."""
+    state = dict(req.match_state or live_feed.last_delivery or {})
+    if "active_coach_report" not in state:
+        deliveries, meta, frames = _resolve_coach_report_inputs()
+        if deliveries or frames:
+            state["active_coach_report"] = generate_coach_report(
+                deliveries, match_meta=meta, timeline_frames=frames, include_cross_match_trends=False
+            )
     advice = ai_copilot.get_tactical_copilot_advice(state, user_query=req.message)
     return advice
 

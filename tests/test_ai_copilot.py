@@ -41,6 +41,11 @@ class TestAICricketCopilot(unittest.TestCase):
         self.assertIn("tactical_advice", advice)
         self.assertIn("key_recommendation", advice)
         self.assertIn("engine", advice)
+        self.assertIn("evidence_sources", advice)
+        self.assertIn("sample_balls", advice)
+        self.assertNotIn("confidence", advice)
+        self.assertNotIn("41% dot ball", advice["tactical_advice"])
+        self.assertNotIn("1.8 runs per over", advice["tactical_advice"])
         self.assertTrue(len(advice["tactical_advice"]) > 15)
 
     def test_match_brief_synthesis(self):
@@ -51,13 +56,19 @@ class TestAICricketCopilot(unittest.TestCase):
                 "team2": "South Africa",
                 "winner": "India",
                 "venue": "Kensington Oval",
-                "player_of_match": "Virat Kohli"
-            }
+                "player_of_match": "Top Batter"
+            },
+            "deliveries": [
+                {"innings": 1, "over": 0, "ball": 1, "batter": "Top Batter", "bowler": "Bowler X", "runs_batter": 6, "runs_extras": 0, "total_runs": 6, "is_legal": True, "is_wicket": False},
+                {"innings": 1, "over": 0, "ball": 2, "batter": "Top Batter", "bowler": "Bowler X", "runs_batter": 0, "runs_extras": 0, "total_runs": 0, "is_legal": True, "is_wicket": True, "wicket_kind": "bowled"},
+            ],
         }
         brief = ai_copilot.synthesize_match_brief(match_details)
         self.assertIn("executive_brief", brief)
         self.assertIn("key_performer", brief)
-        self.assertEqual(brief["key_performer"], "Virat Kohli")
+        self.assertEqual(brief["key_performer"], "Top Batter")
+        self.assertNotIn("7.2 RPO", brief["executive_brief"])
+        self.assertIn("6/1", brief["executive_brief"])
 
     def test_ai_copilot_api_endpoints(self):
         from fastapi.testclient import TestClient

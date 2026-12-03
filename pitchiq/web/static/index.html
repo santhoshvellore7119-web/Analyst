@@ -901,10 +901,11 @@
                   </div>
                   <!-- Quick Prompt Chips -->
                   <div class="flex flex-wrap gap-1 text-[10px]">
-                    <button onclick="quickPromptAI('What is the death overs bowling plan?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Death Plan</button>
-                    <button onclick="quickPromptAI('How to trap this batter on the crease?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Wicket Trap</button>
-                    <button onclick="quickPromptAI('Suggest field placement adjustments.')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Field Gaps</button>
+                    <button onclick="quickPromptAI('Why is the batter struggling against spin?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">vs Spin Analysis</button>
+                    <button onclick="quickPromptAI('Where are we leaking runs and boundaries?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Run Leaks</button>
+                    <button onclick="quickPromptAI('What is the best bowling plan right now?')" class="px-2 py-0.5 rounded bg-surface-900 border border-slate-800 hover:border-teal-500/40 text-slate-400 hover:text-white transition">Bowling Plan</button>
                   </div>
+                  <div id="ai-evidence-list" class="text-[10px] text-slate-400 space-y-0.5"></div>
                 </div>
               </div>
             </div>
@@ -1155,8 +1156,42 @@
                   <i data-lucide="zap" class="w-4 h-4"></i> Activate Manual Scorer Feed
                 </button>
                 <button onclick="resetManualMatch()" class="px-3 py-2 bg-surface-900 hover:bg-slate-800 text-slate-300 rounded-lg text-xs font-medium border border-slate-700">
-                  Reset Match
+                  Start New Match
                 </button>
+              </div>
+            </div>
+
+            <!-- Match Fixture Metadata & Saved Session Loader -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-surface-900/50 p-3 rounded-xl border border-slate-800">
+              <div>
+                <label class="text-[11px] text-slate-400">Match ID:</label>
+                <input type="text" id="scorer-match-id" value="ACADEMY_MATCH_01" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-500">
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Home Team:</label>
+                <input type="text" id="scorer-team1" value="Home XI" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-500">
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Visitors / Opposition:</label>
+                <input type="text" id="scorer-team2" value="Visitors XI" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-500">
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Format:</label>
+                <select id="scorer-format" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-500">
+                  <option value="T20">T20 (20 ov)</option>
+                  <option value="ODI">ODI (50 ov)</option>
+                  <option value="TEST">TEST</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Venue:</label>
+                <input type="text" id="scorer-venue" value="Academy Ground" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-500">
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Load Saved Match:</label>
+                <select id="scorer-saved-select" onchange="loadSelectedSavedMatch()" class="w-full mt-1 bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-brand-500">
+                  <option value="">-- Saved Sessions --</option>
+                </select>
               </div>
             </div>
 
@@ -1235,7 +1270,7 @@
                 <button onclick="submitBallAction(6, 0, null, false)" class="p-3 bg-purple-950/60 hover:bg-purple-900 border border-purple-500/40 text-purple-400 rounded-xl text-center font-extrabold text-sm transition">
                   SIX (6)
                 </button>
-                <button onclick="submitBallAction(0, 0, null, true, 'bowled')" class="p-3 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-400 rounded-xl text-center font-extrabold text-sm transition">
+                <button onclick="submitBallAction(0, 0, null, true, document.getElementById('scorer-wicket-kind')?.value || 'caught')" class="p-3 bg-rose-950/60 hover:bg-rose-900 border border-rose-500/40 text-rose-400 rounded-xl text-center font-extrabold text-sm transition">
                   WICKET
                 </button>
                 <button onclick="submitBallAction(0, 1, 'wide', false)" class="p-3 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-sm transition">
@@ -1244,6 +1279,25 @@
                 <button onclick="submitBallAction(0, 1, 'noball', false)" class="p-3 bg-amber-950/60 hover:bg-amber-900 border border-amber-500/40 text-amber-400 rounded-xl text-center font-extrabold text-sm transition">
                   NO BALL
                 </button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-slate-800/70">
+                <div>
+                  <label class="text-[10px] text-slate-400">Wicket Type:</label>
+                  <select id="scorer-wicket-kind" class="w-full mt-0.5 bg-surface-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+                    <option value="caught">Caught</option>
+                    <option value="bowled">Bowled</option>
+                    <option value="lbw">LBW</option>
+                    <option value="run out">Run Out</option>
+                    <option value="stumped">Stumped</option>
+                    <option value="hit wicket">Hit Wicket</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400">Next Batter (on Wicket):</label>
+                  <input type="text" id="scorer-new-batter" placeholder="Incoming batter..." class="w-full mt-0.5 bg-surface-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200">
+                </div>
+                <button onclick="submitBallAction(0, 1, 'bye', false)" class="mt-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold">BYE (+1)</button>
+                <button onclick="submitBallAction(0, 1, 'legbye', false)" class="mt-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold">LEG-BYE (+1)</button>
               </div>
             </div>
 
@@ -1277,6 +1331,21 @@
               <div id="scorer-scorecard-panel" class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs text-slate-300">
                 <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 text-slate-500 italic">Scorecard updates automatically as deliveries are recorded.</div>
                 <div id="coach-report-preview" class="p-3 rounded-lg bg-surface-950 border border-slate-800 text-slate-500 italic">Click "Generate Coach Report" for evidence-backed dismissal patterns, concession zones &amp; training priorities.</div>
+              </div>
+
+              <!-- Pre-Match Player & Opposition Scouting Dossier -->
+              <div class="pt-3 border-t border-slate-800 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-semibold text-white">Pre-Match Player &amp; Opposition Scouting (Pace vs Spin &amp; Trends)</span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <input type="text" id="scout-player-input" placeholder="Player name..." class="bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white outline-none focus:border-teal-500">
+                    <input type="text" id="scout-team-input" placeholder="Team (optional)..." class="bg-surface-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white outline-none focus:border-teal-500">
+                    <button onclick="loadScoutingDossier()" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition">Scout Player / Team</button>
+                    <button onclick="exportScoutingDossier('html')" class="px-2.5 py-1 bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 rounded-lg text-xs font-semibold">Scouting PDF View</button>
+                    <button onclick="exportScoutingDossier('md')" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold">Scouting .MD</button>
+                  </div>
+                </div>
+                <div id="scouting-dossier-preview" class="p-3 rounded-lg bg-surface-950 border border-slate-800 text-xs text-slate-400 italic">Search a player or opposition team across saved academy matches and Cricsheet archives.</div>
               </div>
             </div>
           </div>
@@ -3403,13 +3472,50 @@
     }
 
     async function resetManualMatch() {
+      const matchId = (document.getElementById('scorer-match-id')?.value.trim()) || 'ACADEMY_MATCH_01';
+      const team1 = (document.getElementById('scorer-team1')?.value.trim()) || 'Home XI';
+      const team2 = (document.getElementById('scorer-team2')?.value.trim()) || 'Visitors XI';
+      const fmt = (document.getElementById('scorer-format')?.value) || 'T20';
+      const venue = (document.getElementById('scorer-venue')?.value.trim()) || 'Academy Ground';
       try {
-        await fetch('/api/scorer/reset', { method: 'POST' });
+        const qs = new URLSearchParams({ match_id: matchId, format: fmt, team1: team1, team2: team2, venue: venue });
+        await fetch(`/api/scorer/reset?${qs.toString()}`, { method: 'POST' });
         winHistory = [50];
         drawWinChart();
-        alert('Match reset to 0/0 (Over 0.0).');
+        refreshScorerScorecard();
+        refreshSavedMatchesDropdown();
       } catch (e) {
         console.error('Reset match error:', e);
+      }
+    }
+
+    async function refreshSavedMatchesDropdown() {
+      const sel = document.getElementById('scorer-saved-select');
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/scorer/matches');
+        const data = await res.json();
+        const items = data.matches || [];
+        sel.innerHTML = '<option value="">-- Saved Sessions --</option>' + items.map(m =>
+          `<option value="${m.match_id}">${m.team1} vs ${m.team2} (${m.balls_recorded}b)</option>`
+        ).join('');
+      } catch (e) {
+        console.error('refreshSavedMatchesDropdown failed:', e);
+      }
+    }
+
+    async function loadSelectedSavedMatch() {
+      const sel = document.getElementById('scorer-saved-select');
+      const mid = sel?.value;
+      if (!mid) return;
+      try {
+        const res = await fetch(`/api/scorer/load/${encodeURIComponent(mid)}`, { method: 'POST' });
+        if (res.ok) {
+          refreshScorerScorecard();
+          loadCoachReportPreview();
+        }
+      } catch (e) {
+        console.error('loadSelectedSavedMatch failed:', e);
       }
     }
 
@@ -3420,6 +3526,7 @@
       const bowlerType = document.getElementById('scorer-bowler-type') ? document.getElementById('scorer-bowler-type').value : 'Right-arm Pace';
       const shotZone = document.getElementById('scorer-shot-zone') ? document.getElementById('scorer-shot-zone').value : '';
       const pitchLength = document.getElementById('scorer-pitch-length') ? document.getElementById('scorer-pitch-length').value : '';
+      const newBatter = document.getElementById('scorer-new-batter') ? document.getElementById('scorer-new-batter').value.trim() : '';
 
       try {
         const res = await fetch('/api/scorer/submit', {
@@ -3433,6 +3540,7 @@
             extra_type: extraType,
             is_wicket: isWicket,
             wicket_kind: wicketKind || (isWicket ? 'caught' : ''),
+            new_batter: (isWicket && newBatter) ? newBatter : null,
             batter_hand: batterHand,
             bowler_type: bowlerType,
             shot_zone: shotZone || null,
@@ -3440,10 +3548,15 @@
           })
         });
         const data = await res.json();
+        if (isWicket && newBatter && document.getElementById('scorer-batter')) {
+          document.getElementById('scorer-batter').value = newBatter;
+          document.getElementById('scorer-new-batter').value = '';
+        }
         if (data.success && data.pipeline_packet) {
           handleLiveDelivery(data.pipeline_packet);
         }
         refreshScorerScorecard();
+        refreshSavedMatchesDropdown();
       } catch (e) {
         console.error('Submit ball error:', e);
       }
@@ -3544,6 +3657,37 @@
       } catch (e) {
         console.error('loadCoachReportPreview failed:', e);
       }
+    }
+
+    async function loadScoutingDossier() {
+      const box = document.getElementById('scouting-dossier-preview');
+      if (!box) return;
+      const player = document.getElementById('scout-player-input')?.value.trim() || '';
+      const team = document.getElementById('scout-team-input')?.value.trim() || '';
+      const qs = new URLSearchParams();
+      if (player) qs.set('player', player);
+      if (team) qs.set('team', team);
+      try {
+        const res = await fetch(`/api/coach/scouting?${qs.toString()}`);
+        const d = await res.json();
+        const recs = (d.recommendations || []).map(r => `<li>• ${r}</li>`).join('');
+        box.innerHTML = `
+          <div class="space-y-1.5 text-xs text-slate-200">
+            <div class="font-bold text-emerald-400">Scouting Brief: ${player || team || 'Academy Squad'}</div>
+            <ul class="space-y-1">${recs}</ul>
+          </div>`;
+      } catch (e) {
+        console.error('loadScoutingDossier failed:', e);
+      }
+    }
+
+    function exportScoutingDossier(fmt) {
+      const player = document.getElementById('scout-player-input')?.value.trim() || '';
+      const team = document.getElementById('scout-team-input')?.value.trim() || '';
+      const qs = new URLSearchParams({ format: fmt || 'md' });
+      if (player) qs.set('player', player);
+      if (team) qs.set('team', team);
+      window.open(`/api/coach/scouting/export?${qs.toString()}`, '_blank');
     }
 
     // Center Studio View Controller & State
@@ -3862,17 +4006,25 @@
         if (tacBox) {
           tacBox.textContent = data.tactical_advice || data.key_recommendation || 'No tactical recommendation available.';
         }
+        const evBox = document.getElementById('ai-evidence-list');
+        if (evBox) {
+          const srcs = (data.evidence_sources || []).join(', ');
+          const facts = (data.evidence_facts || []).slice(0, 3).map(f => `<div>• ${f}</div>`).join('');
+          evBox.innerHTML = facts
+            ? `<div class="text-teal-400 font-semibold">Sources: ${srcs} (${data.sample_balls || 0} balls)</div>${facts}`
+            : `<div class="text-slate-500">Sources: ${srcs || 'LIVE_MATCH_STATE'}</div>`;
+        }
         if (feed && (data.tactical_advice || data.key_recommendation)) {
           const item = document.createElement('div');
           item.className = 'p-2 rounded bg-teal-950/40 border border-teal-500/30 text-teal-300 text-[11px]';
-          item.innerHTML = `<span class="font-bold text-teal-200">[AI Copilot]:</span> ${data.tactical_advice || data.key_recommendation}`;
+          item.innerHTML = `<span class="font-bold text-teal-200">[${data.engine || 'Grounded Analyst'}]:</span> ${data.tactical_advice || data.key_recommendation}`;
           feed.prepend(item);
           while (feed.children.length > 25) feed.removeChild(feed.lastChild);
         }
       } catch (e) {
         console.error('Error asking AI copilot:', e);
         if (tacBox) {
-          tacBox.textContent = 'Tactical advice: Bowl disciplined length on off-stump channel with deep backward square leg and deep midwicket protection.';
+          tacBox.textContent = 'Copilot request failed — check server status or verify API key.';
         }
       } finally {
         if (btn) btn.disabled = false;
@@ -4702,7 +4854,11 @@
       };
     })();
 
-    window.addEventListener('DOMContentLoaded', initPlatform);
+    window.addEventListener('DOMContentLoaded', () => {
+      initPlatform();
+      refreshSavedMatchesDropdown();
+      refreshScorerScorecard();
+    });
   </script>
 </body>
 </html>
