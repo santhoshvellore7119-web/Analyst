@@ -591,6 +591,106 @@ class TestRealApiIntegration(unittest.TestCase):
         self.assertEqual(pkt["commentary_intel"]["shot_zone"], "Extra Cover")
         self.assertIn("win_probability", pkt["simulation"])
 
+    def test_14_provider_status_innings_and_metadata_fidelity(self):
+        """Verifies fixes for Sportmonks status, Entity Sports chase innings, and CricketData style/format."""
+        # 1. Sportmonks must not classify FINISHED/ABAN/NS as LIVE
+        def sm_mock(endpoint: str, params=None):
+            if endpoint == "livescores":
+                return {
+                    "data": [
+                        {"id": 1, "status": "1st Innings", "type": "T20", "localteam": {"name": "A"}, "visitorteam": {"name": "B"}},
+                        {"id": 2, "status": "Finished", "type": "ODI", "localteam": {"name": "C"}, "visitorteam": {"name": "D"}},
+                        {"id": 3, "status": "NS", "type": "TEST", "localteam": {"name": "E"}, "visitorteam": {"name": "F"}},
+                        {"id": 4, "status": "Aban.", "type": "T20", "localteam": {"name": "G"}, "visitorteam": {"name": "H"}},
+                    ]
+                }
+            return None
+
+        sm = SportmonksAdapter(api_token="SM_KEY", mock_client=sm_mock)
+        asyncio.run(sm.connect())
+        sm_matches = asyncio.run(sm.discover_live_matches())
+        by_id = {m.match_id: m.match_status for m in sm_matches}
+        self.assertEqual(by_id["sm_1"], "LIVE")
+        self.assertEqual(by_id["sm_2"], "COMPLETED")
+        self.assertEqual(by_id["sm_3"], "SCHEDULED")
+        self.assertEqual(by_id["sm_4"], "ABANDONED")
+
+        # 2. Entity Sports must fetch chase innings (innings 2+)
+        def ent_chase_mock(endpoint: str, params=None):
+            if endpoint == "matches/8801/live":
+                return {
+                    "status": "ok",
+                    "response": {"format_str": "ODI", "live_inning_number": 2, "innings": [{"number": 1}, {"number": 2}]},
+                }
+            if endpoint == "matches/8801/innings/1/commentary":
+                return {
+                    "status": "ok",
+                    "response": {
+                        "commentaries": [
+                            {"event": "ball", "innings": 1, "over": 0, "ball": 1, "run": 1, "batsman_name": "Batter 1", "bowler_name": "Bowler 1", "commentary": "Pushed to mid-off"}
+                        ]
+                    },
+                }
+            if endpoint == "matches/8801/innings/2/commentary":
+                return {
+                    "status": "ok",
+                    "response": {
+                        "commentaries": [
+                            {"event": "ball", "innings": 2, "over": 3, "ball": 4, "run": 6, "batsman_name": "Chaser", "bowler_name": "Spinner", "commentary": "Launched straight for six"}
+                        ]
+                    },
+                }
+            return None
+
+        ent = EntitySportsAdapter(api_token="ENT_KEY", mock_client=ent_chase_mock)
+        asyncio.run(ent.connect())
+        ent_balls = asyncio.run(ent.fetch_ball_by_ball("ent_8801"))
+        self.assertEqual(len(ent_balls), 2)
+        self.assertEqual(ent_balls[0].innings, 1)
+        self.assertEqual(ent_balls[1].innings, 2)
+        self.assertEqual(ent_balls[1].format, "ODI")
+        self.assertEqual(ent_balls[1].runs_batter, 6)
+        self.assertEqual(ent_balls[1].ball_seq, 2)
+
+        # 3. CricketData must infer format and preserve LHB/bowlingStyle or None instead of hardcoding T20/RHB/Pace
+        def cd_mock(endpoint: str, params=None):
+            if endpoint == "match_bbb":
+                return {
+                    "status": "success",
+                    "data": {
+                        "matchType": "odi",
+                        "bbb": [
+                            {
+                                "inning": 1,
+                                "over": 0,
+                                "ball": 1,
+                                "runs": 4,
+                                "batsman": {"name": "Left Batter", "battingStyle": "Left-hand bat"},
+                                "bowler": {"name": "Left Spinner", "bowlingStyle": "Slow left-arm orthodox"},
+                            },
+                            {
+                                "inning": 1,
+                                "over": 0,
+                                "ball": 2,
+                                "runs": 0,
+                                "batsman": {"name": "Mystery Batter"},
+                                "bowler": {"name": "Mystery Bowler"},
+                            },
+                        ],
+                    },
+                }
+            return None
+
+        cd = CricketDataOrgAdapter(api_key="CD_KEY", mock_client=cd_mock)
+        asyncio.run(cd.connect())
+        cd_balls = asyncio.run(cd.fetch_ball_by_ball("cric_odi_99"))
+        self.assertEqual(len(cd_balls), 2)
+        self.assertEqual(cd_balls[0].format, "ODI")
+        self.assertEqual(cd_balls[0].batter_hand, "LHB")
+        self.assertEqual(cd_balls[0].bowler_type, "Slow left-arm orthodox")
+        self.assertIsNone(cd_balls[1].batter_hand)
+        self.assertIsNone(cd_balls[1].bowler_type)
+
 
 if __name__ == "__main__":
     unittest.main()

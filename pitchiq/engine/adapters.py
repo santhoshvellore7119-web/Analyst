@@ -218,6 +218,53 @@ class BaseProviderAdapter(FeedAdapter):
         return []
 
 
+_SM_FINISHED_STATUSES = {"FINISHED", "FT", "COMPLETED"}
+_SM_ABANDONED_STATUSES = {"ABAN.", "ABANDONED", "CANCL.", "CANCELLED", "NO RESULT", "NR"}
+_SM_SCHEDULED_STATUSES = {"NS", "UPCOMING", "SCHEDULED", "POSTP.", "POSTPONED", "DELAYED"}
+
+
+def _normalize_cricket_format(raw_fmt: Any) -> str:
+    """Normalize provider format strings into T20, ODI, or TEST."""
+    val = str(raw_fmt or "T20").upper()
+    if "ODI" in val or "LIST A" in val:
+        return "ODI"
+    if "TEST" in val or "FIRST" in val or "4-DAY" in val:
+        return "TEST"
+    return "T20"
+
+
+def _normalize_batter_hand(raw_style: Any) -> Optional[str]:
+    """Parse LHB/RHB batting hand from provider metadata, or None when unprovided."""
+    if not raw_style:
+        return None
+    val = str(raw_style).strip().lower()
+    if "lhb" in val or "left" in val:
+        return "LHB"
+    if "rhb" in val or "right" in val:
+        return "RHB"
+    return None
+
+
+def _normalize_bowler_type(raw_style: Any) -> Optional[str]:
+    """Preserve provider bowling style cleanly, or None when omitted."""
+    if not raw_style:
+        return None
+    val = str(raw_style).strip()
+    return val or None
+
+
+def _normalize_sportmonks_status(raw_status: Any) -> str:
+    """Map Sportmonks fixture status to LIVE, SCHEDULED, COMPLETED, or ABANDONED."""
+    val = str(raw_status or "").strip().upper()
+    if not val or val in _SM_SCHEDULED_STATUSES:
+        return "SCHEDULED"
+    if val in _SM_ABANDONED_STATUSES:
+        return "ABANDONED"
+    if val in _SM_FINISHED_STATUSES:
+        return "COMPLETED"
+    return "LIVE"
+
+
 class CricketDataOrgAdapter(BaseProviderAdapter):
     """
     Live API client for CricketData.org (formerly CricAPI).
@@ -235,6 +282,7 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
         self.mock_client = mock_client
         self._running = False
         self.active_match_id: Optional[str] = None
+        self._match_formats: Dict[str, str] = {}
 
     async def connect(self) -> bool:
         if not self.api_key and not self.mock_client:
@@ -295,8 +343,11 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
                 t2 = team_info[1].get("name", "Team 2") if len(team_info) > 1 else m.get("teams", ["Team 1", "Team 2"])[1]
 
                 raw_id = str(m.get("id"))
+                norm_mid = f"cric_{raw_id}"
+                self._match_formats[norm_mid] = fmt
+                self._match_formats[raw_id] = fmt
                 match = CanonicalMatch(
-                    match_id=f"cric_{raw_id}",
+                    match_id=norm_mid,
                     provider="CRICDATA",
                     provider_match_id=raw_id,
                     format=fmt,
@@ -383,6 +434,13 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
         sc_runs = bbb_data.get("totalRuns") or (bbb_data.get("score")[0].get("r") if isinstance(bbb_data.get("score"), list) and bbb_data.get("score") else None)
         sc_wkts = bbb_data.get("totalWickets") or (bbb_data.get("score")[0].get("w") if isinstance(bbb_data.get("score"), list) and bbb_data.get("score") else None)
 
+        raw_match_type = bbb_data.get("matchType") or bbb_data.get("format") or data.get("matchType")
+        if raw_match_type:
+            match_format = _normalize_cricket_format(raw_match_type)
+            self._match_formats[norm_id] = match_format
+        else:
+            match_format = self._match_formats.get(norm_id) or self._match_formats.get(raw_id) or "T20"
+
         all_deliveries: List[CanonicalDelivery] = []
         new_deliveries: List[CanonicalDelivery] = []
         for idx, item in enumerate(deliveries_list):
@@ -393,6 +451,19 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
             bowler_name = bowler_info.get("name", "Bowler") if isinstance(bowler_info, dict) else str(bowler_info)
             non_striker_info = item.get("nonStriker") or {}
             non_striker_name = non_striker_info.get("name", "Non-Striker") if isinstance(non_striker_info, dict) else str(non_striker_info)
+
+            raw_batter_style = (
+                (batsman_info.get("battingStyle") or batsman_info.get("batter_hand"))
+                if isinstance(batsman_info, dict)
+                else None
+            ) or item.get("battingStyle") or item.get("batter_hand")
+            raw_bowler_style = (
+                (bowler_info.get("bowlingStyle") or bowler_info.get("bowler_type"))
+                if isinstance(bowler_info, dict)
+                else None
+            ) or item.get("bowlingStyle") or item.get("bowler_type")
+            batter_hand = _normalize_batter_hand(raw_batter_style)
+            bowler_type = _normalize_bowler_type(raw_bowler_style)
 
             runs_batter = int(item.get("runs", 0))
             extra_runs = int(item.get("extras", 0))
@@ -410,7 +481,7 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
             delivery = CanonicalDelivery(
                 match_id=norm_id,
                 provider="CRICDATA",
-                format="T20",
+                format=match_format,
                 innings=int(item.get("inning", 1)),
                 over=int(item.get("over", 0)),
                 ball=int(item.get("ball", 1)),
@@ -419,8 +490,8 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
                 batter=batter_name,
                 bowler=bowler_name,
                 non_striker=non_striker_name,
-                batter_hand="RHB",
-                bowler_type="Right-arm Pace",
+                batter_hand=batter_hand,
+                bowler_type=bowler_type,
                 runs_batter=runs_batter,
                 runs_extras=extra_runs,
                 total_runs=runs_batter + extra_runs,
@@ -485,6 +556,7 @@ class SportmonksAdapter(BaseProviderAdapter):
         self.mock_client = mock_client
         self._running = False
         self.active_match_id: Optional[str] = None
+        self._match_formats: Dict[str, str] = {}
 
     async def connect(self) -> bool:
         if not self.api_token and not self.mock_client:
@@ -540,7 +612,7 @@ class SportmonksAdapter(BaseProviderAdapter):
                     team1=t1,
                     team2=t2,
                     date=str(m.get("starting_at", ""))[:10] or time.strftime("%Y-%m-%d"),
-                    match_status="LIVE" if str(m.get("status", "NS")).upper() not in {"FINISHED", "ABAN.", "NS"} else "LIVE"
+                    match_status=_normalize_sportmonks_status(m.get("status")),
                 ))
             except Exception:
                 continue
@@ -571,7 +643,7 @@ class SportmonksAdapter(BaseProviderAdapter):
             team1=t1,
             team2=t2,
             date=str(m.get("starting_at", ""))[:10] or time.strftime("%Y-%m-%d"),
-            match_status="COMPLETED" if str(m.get("status", "")).upper() == "FINISHED" else "LIVE",
+            match_status=_normalize_sportmonks_status(m.get("status")),
         )
 
     async def fetch_scorecard(self, match_id: str) -> Optional[Dict[str, Any]]:
@@ -754,6 +826,7 @@ class RapidApiCricbuzzAdapter(BaseProviderAdapter):
         self.mock_client = mock_client
         self._running = False
         self.active_match_id: Optional[str] = None
+        self._match_formats: Dict[str, str] = {}
 
     async def connect(self) -> bool:
         if not self.api_key and not self.mock_client:
@@ -1034,6 +1107,7 @@ class EntitySportsAdapter(BaseProviderAdapter):
         self.mock_client = mock_client
         self._running = False
         self.active_match_id: Optional[str] = None
+        self._match_formats: Dict[str, str] = {}
 
     async def connect(self) -> bool:
         if not self.api_token and not self.mock_client:
@@ -1076,10 +1150,12 @@ class EntitySportsAdapter(BaseProviderAdapter):
         for m in items:
             try:
                 mid = str(m.get("match_id"))
-                raw_fmt = str(m.get("format_str", "T20")).upper()
-                fmt = "ODI" if "ODI" in raw_fmt else ("TEST" if "TEST" in raw_fmt else "T20")
+                fmt = _normalize_cricket_format(m.get("format_str", "T20"))
+                norm_mid = f"ent_{mid}"
+                self._match_formats[norm_mid] = fmt
+                self._match_formats[mid] = fmt
                 matches.append(CanonicalMatch(
-                    match_id=f"ent_{mid}",
+                    match_id=norm_mid,
                     provider="ENTITY_SPORTS",
                     provider_match_id=mid,
                     format=fmt,
@@ -1127,69 +1203,128 @@ class EntitySportsAdapter(BaseProviderAdapter):
         raw_id = match_id.replace("ent_", "")
         loop = asyncio.get_event_loop()
         t0 = time.perf_counter()
-        data = await loop.run_in_executor(None, self._http_get, f"matches/{raw_id}/innings/1/commentary", None)
-        delay_ms = (time.perf_counter() - t0) * 1000.0
-        resp = (data or {}).get("response") or {}
-        comms = [c for c in (resp.get("commentaries") or []) if c.get("event") == "ball" or c.get("ball") is not None]
-        if not comms:
-            return []
+
+        live_data = await loop.run_in_executor(None, self._http_get, f"matches/{raw_id}/live", None)
+        live_resp = (live_data or {}).get("response") if isinstance(live_data, dict) else {}
+        if not isinstance(live_resp, dict):
+            live_resp = {}
+
+        if live_resp.get("format_str"):
+            match_format = _normalize_cricket_format(live_resp.get("format_str"))
+            self._match_formats[norm_id] = match_format
+        else:
+            match_format = self._match_formats.get(norm_id) or self._match_formats.get(raw_id) or "T20"
+
+        innings_numbers: List[int] = []
+        raw_innings = live_resp.get("innings") or []
+        if isinstance(raw_innings, list):
+            for inn in raw_innings:
+                if isinstance(inn, dict) and inn.get("number") is not None:
+                    innings_numbers.append(int(inn["number"]))
+        if live_resp.get("live_inning_number") is not None:
+            cur_inn = int(live_resp["live_inning_number"])
+            if cur_inn not in innings_numbers:
+                innings_numbers.append(cur_inn)
+
+        if innings_numbers:
+            target_innings = sorted({i for i in innings_numbers if 1 <= i <= 4})
+        else:
+            # Probe sequentially up to format ceiling (4 for Test, 2 otherwise), stopping on empty/stale repeat
+            target_innings = [1, 2, 3, 4] if match_format == "TEST" else [1, 2]
 
         from pitchiq.engine.commentary_parser import commentary_parser
+
         all_deliveries: List[CanonicalDelivery] = []
         new_deliveries: List[CanonicalDelivery] = []
-        for idx, item in enumerate(comms):
-            ball_seq = idx + 1
-            comm_text = str(item.get("commentary") or "")
-            intel = commentary_parser.parse(comm_text)
-            runs_val = int(item.get("run", 0) or 0)
-            extra_type = ""
-            runs_extras = 0
-            runs_batter = runs_val
-            if item.get("wideball"):
-                extra_type = "wide"
-                runs_extras = max(1, runs_val)
-                runs_batter = 0
-            elif item.get("noball"):
-                extra_type = "noball"
-                runs_extras = 1
-                runs_batter = max(0, runs_val - 1)
-            is_wicket = bool(item.get("wicket_batsman_id") or item.get("how_out"))
-            batter_name = str(item.get("batsman_name") or "Striker")
-            bowler_name = str(item.get("bowler_name") or "Bowler")
+        seen_keys: Set[tuple] = set()
+        last_raw_data: Dict[str, Any] = live_data if isinstance(live_data, dict) else {}
+        ball_seq = 0
 
-            delivery = CanonicalDelivery(
-                match_id=norm_id,
-                provider="ENTITY_SPORTS",
-                format="T20",
-                innings=int(item.get("innings", 1) or 1),
-                over=int(item.get("over", 0) or 0),
-                ball=max(1, int(item.get("ball", 1) or 1)),
-                ball_seq=ball_seq,
-                is_legal=extra_type not in ("wide", "noball"),
-                batter=batter_name,
-                bowler=bowler_name,
-                non_striker="Non-Striker",
-                runs_batter=runs_batter,
-                runs_extras=runs_extras,
-                total_runs=runs_batter + runs_extras,
-                extra_type=extra_type,
-                is_wicket=is_wicket,
-                wicket_kind=str(item.get("how_out") or (intel.get("dismissal_kind") or "")),
-                dismissed_player=batter_name if is_wicket else "",
-                fielders_involved=[intel["fielder_involved"]] if intel.get("fielder_involved") else [],
-                shot_type=intel.get("shot_type"),
-                shot_zone=intel.get("shot_zone"),
-                pitch_line=intel.get("pitch_line"),
-                pitch_length=intel.get("pitch_length"),
-                commentary=comm_text or None,
-                speed_kmh=None,
-                timestamp=time.time(),
+        for inn_num in target_innings:
+            data = await loop.run_in_executor(
+                None, self._http_get, f"matches/{raw_id}/innings/{inn_num}/commentary", None
             )
-            all_deliveries.append(delivery)
-            if ball_seq > since_seq:
-                new_deliveries.append(delivery)
+            if isinstance(data, dict):
+                last_raw_data = data
+            resp = (data or {}).get("response") or {}
+            comms = [c for c in (resp.get("commentaries") or []) if c.get("event") == "ball" or c.get("ball") is not None]
+            if not comms:
+                if not innings_numbers and inn_num > 1:
+                    break
+                continue
+            # If probing without /live metadata and endpoint returned a different innings' payload, stop
+            if not innings_numbers and inn_num > 1:
+                first_inn = comms[0].get("innings")
+                if first_inn is not None and int(first_inn) != inn_num:
+                    break
 
-        return self._finalize_ball_fetch(norm_id, all_deliveries, new_deliveries, data, delay_ms)
+            inn_fmt = _normalize_cricket_format(resp.get("format_str") or match_format)
+            for item in comms:
+                item_inn = int(item.get("innings", inn_num) or inn_num)
+                item_over = int(item.get("over", 0) or 0)
+                item_ball = max(1, int(item.get("ball", 1) or 1))
+                comm_text = str(item.get("commentary") or "")
+                dedup_key = (item_inn, item_over, item_ball, str(item.get("batsman_name") or ""), comm_text)
+                if dedup_key in seen_keys:
+                    continue
+                seen_keys.add(dedup_key)
+
+                ball_seq += 1
+                intel = commentary_parser.parse(comm_text)
+                runs_val = int(item.get("run", 0) or 0)
+                extra_type = ""
+                runs_extras = 0
+                runs_batter = runs_val
+                if item.get("wideball"):
+                    extra_type = "wide"
+                    runs_extras = max(1, runs_val)
+                    runs_batter = 0
+                elif item.get("noball"):
+                    extra_type = "noball"
+                    runs_extras = 1
+                    runs_batter = max(0, runs_val - 1)
+                is_wicket = bool(item.get("wicket_batsman_id") or item.get("how_out"))
+                batter_name = str(item.get("batsman_name") or "Striker")
+                bowler_name = str(item.get("bowler_name") or "Bowler")
+
+                delivery = CanonicalDelivery(
+                    match_id=norm_id,
+                    provider="ENTITY_SPORTS",
+                    format=inn_fmt,
+                    innings=item_inn,
+                    over=item_over,
+                    ball=item_ball,
+                    ball_seq=ball_seq,
+                    is_legal=extra_type not in ("wide", "noball"),
+                    batter=batter_name,
+                    bowler=bowler_name,
+                    non_striker=str(item.get("non_striker_name") or "Non-Striker"),
+                    batter_hand=_normalize_batter_hand(item.get("batting_style") or item.get("batter_hand")),
+                    bowler_type=_normalize_bowler_type(item.get("bowling_style") or item.get("bowler_type")),
+                    runs_batter=runs_batter,
+                    runs_extras=runs_extras,
+                    total_runs=runs_batter + runs_extras,
+                    extra_type=extra_type,
+                    is_wicket=is_wicket,
+                    wicket_kind=str(item.get("how_out") or (intel.get("dismissal_kind") or "")),
+                    dismissed_player=batter_name if is_wicket else "",
+                    fielders_involved=[intel["fielder_involved"]] if intel.get("fielder_involved") else [],
+                    shot_type=intel.get("shot_type"),
+                    shot_zone=intel.get("shot_zone"),
+                    pitch_line=intel.get("pitch_line"),
+                    pitch_length=intel.get("pitch_length"),
+                    commentary=comm_text or None,
+                    speed_kmh=None,
+                    timestamp=time.time(),
+                )
+                all_deliveries.append(delivery)
+                if ball_seq > since_seq:
+                    new_deliveries.append(delivery)
+
+        delay_ms = (time.perf_counter() - t0) * 1000.0
+        if not all_deliveries:
+            return []
+        return self._finalize_ball_fetch(norm_id, all_deliveries, new_deliveries, last_raw_data, delay_ms)
 
     async def stream(self, match_id: Optional[str] = None) -> AsyncGenerator[CanonicalDelivery, None]:
         target_id = match_id or self.active_match_id
@@ -1232,6 +1367,7 @@ class CricinfoRssAdapter(BaseProviderAdapter):
         self.mock_xml = mock_xml
         self._running = False
         self.active_match_id: Optional[str] = None
+        self._match_formats: Dict[str, str] = {}
         self._cached_items: Dict[str, Dict[str, Any]] = {}
 
     async def connect(self) -> bool:
@@ -1847,7 +1983,7 @@ class AdapterRegistry:
                     connected = await ad.connect()
                     if connected:
                         matches = await ad.discover_live_matches()
-                        aggregated.extend(matches)
+                        aggregated.extend([m for m in matches if m.match_status == "LIVE"])
                 except Exception as e:
                     ad.last_error = str(e)
 
