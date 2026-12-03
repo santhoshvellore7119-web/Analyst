@@ -117,6 +117,57 @@ def cmd_rollback(args):
         print(f"[FAILED] Rollback failed: {res.get('error')}")
         sys.exit(1)
 
+def cmd_doctor(args):
+    """Runs production readiness & environment health diagnostics."""
+    import json
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    saved_dir = root / "pitchiq" / "models" / "saved"
+    required_artifacts = [
+        "ball_outcome_model.txt",
+        "ball_outcome_model_odi.txt",
+        "ball_outcome_model_test.txt",
+        "test_wdl_model.txt",
+        "winprob_calibrator.json",
+        "analyst_post_model.json",
+        "player_priors_multiformat.json",
+    ]
+    missing_artifacts = [f for f in required_artifacts if not (saved_dir / f).exists()]
+
+    from pitchiq.data.database import has_historical_dataset
+    duck_path = str(root / "pitchiq" / "data" / "pitchiq.duckdb")
+    has_duckdb = has_historical_dataset(duck_path)
+
+    from pitchiq.engine.persistence import runtime_store
+    runtime_ok = runtime_store.db_path.exists()
+
+    from pitchiq.engine.ai_copilot import ai_copilot
+    ollama_ok = ai_copilot._check_ollama()
+
+    env_mode = os.getenv("PITCHIQ_ENV", "development").lower()
+    api_keys_set = bool(os.getenv("PITCHIQ_API_KEYS", "").strip())
+    req_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes")
+    allow_rss = os.getenv("ALLOW_PUBLIC_RSS_DISPLAY", "true").lower() in ("1", "true", "yes")
+    commercial_keys = [k for k in ("CRICAPI_KEY", "SPORTMONKS_TOKEN", "RAPIDAPI_KEY", "ENTITY_SPORTS_TOKEN") if os.getenv(k, "").strip()]
+
+    report = {
+        "python": sys.version.split()[0],
+        "env_mode": env_mode,
+        "missing_model_artifacts": missing_artifacts,
+        "historical_duckdb_ready": has_duckdb,
+        "runtime_sqlite_ready": runtime_ok,
+        "auth_enforced": bool(req_key or env_mode == "production" or api_keys_set),
+        "api_keys_configured": api_keys_set,
+        "commercial_live_providers": commercial_keys,
+        "allow_public_rss_display": allow_rss,
+        "ollama_available": ollama_ok,
+    }
+    print(json.dumps(report, indent=2))
+    if missing_artifacts or (env_mode == "production" and not api_keys_set):
+        print("[FAILED] Doctor check detected missing artifacts or unsafe production config (PITCHIQ_ENV=production without PITCHIQ_API_KEYS).")
+        sys.exit(1)
+    print("[OK] PitchIQ environment checks passed.")
+
 def main():
     parser = argparse.ArgumentParser(
         prog="pitchiq",
@@ -158,6 +209,9 @@ def main():
     rb_parser.add_argument("--version", default=None, help="Target snapshot version ID (defaults to previous snapshot)")
     rb_parser.add_argument("--list", dest="list_versions", action="store_true", help="List available snapshots")
 
+    # doctor command
+    subparsers.add_parser("doctor", help="Inspect environment, models, auth, DB, and live feed readiness")
+
     args = parser.parse_args()
 
     if args.command is None or args.command == "run":
@@ -181,6 +235,8 @@ def main():
         cmd_reproduce(args)
     elif args.command == "rollback":
         cmd_rollback(args)
+    elif args.command == "doctor":
+        cmd_doctor(args)
 
 if __name__ == "__main__":
     main()

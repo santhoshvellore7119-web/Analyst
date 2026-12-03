@@ -82,9 +82,11 @@ def resolve_replay_target(match_selector_id: str) -> Dict[str, str]:
 
 async def discover_all_sources(include_simulated_holdouts: bool = True) -> Dict[str, Any]:
     """Queries all configured commercial + public RSS adapters and multi-format holdout matches."""
+    import os
+    allow_rss = os.getenv("ALLOW_PUBLIC_RSS_DISPLAY", "true").lower() in ("1", "true", "yes")
     live_commercial, live_rss = await asyncio.gather(
         adapter_registry.discover_all_live_matches(),
-        adapter_registry.discover_public_rss_matches(),
+        adapter_registry.discover_public_rss_matches() if allow_rss else asyncio.sleep(0, result=[]),
         return_exceptions=True,
     )
     live_raw: List[Any] = []

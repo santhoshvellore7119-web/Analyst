@@ -23,9 +23,13 @@ pip install -e .
 # train causal LightGBM model, evaluate gates, and exit non-zero on failure:
 python -m pitchiq.cli reproduce --rebuild
 
+# Run pre-flight environment & security diagnostics:
+python -m pitchiq.cli doctor
+
 # Run full unit/integration test suite:
 python -m pitchiq.cli test
 ```
+- Production / Commercial deployment checklist (BYOK vs SaaS, API auth, signed webhooks, RSS syndication policy): [`docs/COMMERCIAL_DEPLOYMENT.md`](docs/COMMERCIAL_DEPLOYMENT.md)
 
 ### Launch Server & Docker
 ```bash

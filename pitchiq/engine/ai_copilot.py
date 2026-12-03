@@ -82,24 +82,25 @@ class AICricketCopilot:
         wicket_kind = delivery_data.get("wicket_kind", "out")
         over = delivery_data.get("over", 0)
         ball = delivery_data.get("ball", 1)
-        speed = delivery_data.get("live_speed_kmh", round(135.0 + (over % 5) * 2.1, 1))
+        raw_speed = delivery_data.get("speed_kmh") or delivery_data.get("live_speed_kmh")
+        speed_note = f" at {float(raw_speed):.1f} km/h" if raw_speed and float(raw_speed) > 0 else ""
         win_p = round(float(sim_data.get("win_probability", 0.5)) * 100, 1)
 
         if is_wicket:
-            action = f"WICKET! {striker} is {wicket_kind}! Big breakthrough for {bowler} at {speed} km/h!"
+            action = f"WICKET! {striker} is {wicket_kind}! Big breakthrough for {bowler}{speed_note}!"
             analysis = f"Win probability drops sharply to {win_p}%. Pressure shifts completely to the batting side."
         elif runs == 6:
-            action = f"SIX! Massive blow from {striker}! Sits back and launches the {speed} km/h delivery over the boundary rope."
+            action = f"SIX! Massive blow from {striker}! Sits back and launches the delivery{speed_note} over the boundary rope."
             analysis = f"Crucial momentum shift. Win probability rises to {win_p}%."
         elif runs == 4:
-            action = f"FOUR! Superb timing from {striker}, cracking the {speed} km/h delivery off {bowler} through the vacant gap."
+            action = f"FOUR! Superb timing from {striker}, cracking the delivery off {bowler}{speed_note} through the vacant gap."
             analysis = f"Calculated aggression. Pressure metric relaxes as run rate climbs."
         elif runs == 0 and extras == 0:
-            action = f"Dot ball. {bowler} hits a disciplined hard length at {speed} km/h. {striker} defends cautiously."
+            action = f"Dot ball. {bowler} hits a disciplined hard length{speed_note}. {striker} defends cautiously."
             analysis = f"Pressure index builds. Required rate nudging upward."
         else:
             total = runs + extras
-            action = f"{total} run{'s' if total > 1 else ''}. Pushed into the outfield by {striker} off {bowler} ({speed} km/h)."
+            action = f"{total} run{'s' if total > 1 else ''}. Pushed into the outfield by {striker} off {bowler}{speed_note}."
             analysis = f"Steady rotation of strike. Win probability stable at {win_p}%."
 
         return f"{over}.{ball}: {action} {analysis}"
@@ -109,16 +110,16 @@ class AICricketCopilot:
         Produces deep tactical advice combining LightGBM model outputs,
         win probability trajectories, and local LLM insights.
         """
-        score = state.get("current_score", 140)
-        wickets = state.get("wickets", 3)
-        over = state.get("over", 15)
-        ball = state.get("ball", 3)
-        target = state.get("target", 185)
-        crr = state.get("crr", 9.1)
-        rrr = state.get("rrr", 10.4)
-        striker = state.get("striker", "V Kohli")
-        bowler = state.get("bowler", "JJ Bumrah")
-        phase = state.get("phase", "death")
+        score = state.get("current_score", 0)
+        wickets = state.get("wickets", 0)
+        over = state.get("over", 0)
+        ball = state.get("ball", 1)
+        target = state.get("target", 0)
+        crr = state.get("crr", 0.0)
+        rrr = state.get("rrr", 0.0)
+        striker = state.get("batter") or state.get("striker") or "Striker"
+        bowler = state.get("bowler") or "Bowler"
+        phase = state.get("phase", "middle")
 
         prompt = (
             f"Cricket match situation: Score {score}/{wickets} in over {over}.{ball}. Target: {target}. "

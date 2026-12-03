@@ -652,7 +652,7 @@
               <!-- Quick Action Pills -->
               <div class="flex items-center gap-2">
                 <button onclick="openTool('radar')" class="px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
-                  <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i> Radar: 4 Live Matches
+                  <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i> <span id="radar-pill-label">Live Match Radar</span>
                 </button>
                 <button onclick="openLiveMatchSetupModal()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
                   <i data-lucide="settings" class="w-3.5 h-3.5 text-brand-400"></i> Setup Teams
@@ -692,8 +692,8 @@
               <!-- Projected Score -->
               <div class="bg-surface-950/90 rounded-xl p-3 border border-slate-800/80">
                 <span class="text-[11px] text-slate-400 font-medium block">Projected (p50)</span>
-                <div class="text-2xl font-extrabold text-blue-400 font-mono metric-value mt-1" id="projected-display">165</div>
-                <span class="text-[11px] text-slate-400 block truncate" id="band-display">80% Band: 148 - 182</span>
+                <div class="text-2xl font-extrabold text-blue-400 font-mono metric-value mt-1" id="projected-display">--</div>
+                <span class="text-[11px] text-slate-400 block truncate" id="band-display">80% Band: --</span>
               </div>
 
               <!-- Live Win Probability Gauge & Bar -->
@@ -728,10 +728,10 @@
                   <span id="batter-hand-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-500/10 text-brand-400 border border-brand-500/20">RHB</span>
                 </div>
                 <div class="flex items-center justify-between">
-                  <div class="font-extrabold text-base text-white" id="batter-display">V Kohli</div>
+                  <div class="font-extrabold text-base text-white" id="batter-display">--</div>
                   <div class="text-right">
                     <span class="text-[10px] text-slate-500 block">Milestone P(50+)</span>
-                    <strong class="text-xs font-bold text-brand-400 font-mono" id="milestone-p50">28.4%</strong>
+                    <strong class="text-xs font-bold text-brand-400 font-mono" id="milestone-p50">--</strong>
                   </div>
                 </div>
               </div>
@@ -742,18 +742,18 @@
                   <span class="text-slate-400 font-semibold flex items-center gap-1.5">
                     <i data-lucide="zap" class="w-3.5 h-3.5 text-blue-400"></i> Bowler Spell
                   </span>
-                  <span id="bowler-type-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">Pace</span>
+                  <span id="bowler-type-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-500/10 text-blue-400 border border-blue-500/20">--</span>
                 </div>
                 <div class="flex items-center justify-between">
-                  <div class="font-extrabold text-base text-white" id="bowler-display">JJ Bumrah</div>
+                  <div class="font-extrabold text-base text-white" id="bowler-display">--</div>
                   <div class="text-right">
                     <span class="text-[10px] text-slate-500 block">Exp Economy</span>
-                    <strong class="text-xs font-bold text-blue-400 font-mono" id="bowler-econ">7.8</strong>
+                    <strong class="text-xs font-bold text-blue-400 font-mono" id="bowler-econ">--</strong>
                   </div>
                 </div>
                 <div class="pt-1 flex items-center justify-between text-[11px] text-slate-400">
-                  <span id="ball-speed-badge">Speed: 142.4 km/h</span>
-                  <span class="text-slate-500">Spell: 3.2-0-24-1</span>
+                  <span id="ball-speed-badge">Radar: Unavailable</span>
+                  <span class="text-slate-500" id="bowler-spell-label">Awaiting delivery</span>
                 </div>
               </div>
 
@@ -866,8 +866,8 @@
                     </div>
                     <h3 class="font-bold text-white text-xs">AI Cricket Analyst Copilot</h3>
                   </div>
-                  <span class="flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Ollama Live
+                  <span id="ai-status-badge" class="flex items-center gap-1 text-[10px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700">
+                    <span id="ai-status-dot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> <span id="ai-status-text">Checking Copilot...</span>
                   </span>
                 </div>
 
@@ -877,7 +877,7 @@
                     <i data-lucide="sparkles" class="w-3 h-3"></i> Next Ball Tactical Plan:
                   </span>
                   <p id="ai-tactical-text" class="text-xs text-slate-300 leading-relaxed">
-                    Target the 6th stump channel with slower off-cutters. Batter strike rate drops by 32% against seam angling across outside off stump.
+                    Awaiting active match telemetry or tactical prompt...
                   </p>
                 </div>
 
@@ -918,7 +918,7 @@
                 <i data-lucide="play-circle" class="w-3.5 h-3.5 text-brand-400"></i> One-Tap Live Ball Keypad (Click or press keyboard hotkey to score immediately):
               </span>
               <span class="text-slate-400 text-[11px]">
-                Striker: <strong id="quick-striker-label" class="text-white">V Kohli</strong> | Bowler: <strong id="quick-bowler-label" class="text-white">JJ Bumrah</strong>
+                Striker: <strong id="quick-striker-label" class="text-white">--</strong> | Bowler: <strong id="quick-bowler-label" class="text-white">--</strong>
               </span>
             </div>
 
@@ -2420,6 +2420,10 @@
       try {
         const res = await fetch(`/api/research/match/${matchId}`);
         const data = await res.json();
+        if (!res.ok || !data || !data.match_info) {
+          detailPanel.innerHTML = '<div class="glass-panel rounded-2xl p-8 border border-slate-800 text-center text-slate-400">Historical match dossier unavailable yet (run <code>pitchiq build-data</code> to populate archive).</div>';
+          return;
+        }
         renderResearchMatchDossier(data);
       } catch (e) {
         console.error('Error loading match dossier:', e);
@@ -3515,7 +3519,14 @@
           is_simulated: !m.is_live,
           simulation_notice: !m.is_live ? 'Unseen 2024+ Cricsheet Holdout Replay' : undefined,
         }));
-        if (sourceBadge) sourceBadge.textContent = `LIVE: ${data.live_count} | ALL-FORMAT SIM: ${data.simulated_holdout_count}`;
+        const rssCnt = data.rss_score_only_count || 0;
+        if (sourceBadge) sourceBadge.textContent = `API LIVE: ${data.live_count} | RSS: ${rssCnt} | REPLAY: ${data.simulated_holdout_count}`;
+        const pillLbl = document.getElementById('radar-pill-label');
+        if (pillLbl) {
+          pillLbl.textContent = data.live_count > 0
+            ? `Radar: ${data.live_count} Live API`
+            : (rssCnt > 0 ? `Radar: ${rssCnt} RSS + Replays` : `Radar: ${data.simulated_holdout_count} Replays`);
+        }
         renderRadarMatches();
 
         if (chipsEl) {
@@ -4505,9 +4516,46 @@
       loadEvaluationMetrics();
       loadAllSourcesSelector();
       loadAnalystPosts(false);
+      syncAiCopilotStatus();
       pollLiveStatus();
       setInterval(pollLiveStatus, 5000);
     }
+
+    async function syncAiCopilotStatus() {
+      const badge = document.getElementById('ai-status-badge');
+      const dot = document.getElementById('ai-status-dot');
+      const txt = document.getElementById('ai-status-text');
+      try {
+        const res = await fetch('/api/ai/status');
+        if (!res.ok) return;
+        const st = await res.json();
+        if (st.is_ollama_available) {
+          if (badge) badge.className = 'flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30';
+          if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
+          if (txt) txt.textContent = `Ollama (${st.active_model || 'local'})`;
+        } else {
+          if (badge) badge.className = 'flex items-center gap-1 text-[10px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700';
+          if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+          if (txt) txt.textContent = 'Statistical Rule Mode';
+        }
+      } catch (e) {
+        if (txt) txt.textContent = 'Statistical Rule Mode';
+      }
+    }
+
+    // Inject optional X-API-Key on same-origin mutating requests when configured in browser storage
+    (function wrapFetchForApiKey() {
+      const origFetch = window.fetch.bind(window);
+      window.fetch = function(input, init = {}) {
+        const key = localStorage.getItem('pitchiq_api_key');
+        if (key && typeof input === 'string' && input.startsWith('/')) {
+          const headers = new Headers(init.headers || {});
+          if (!headers.has('X-API-Key')) headers.set('X-API-Key', key);
+          init = { ...init, headers };
+        }
+        return origFetch(input, init);
+      };
+    })();
 
     window.addEventListener('DOMContentLoaded', initPlatform);
   </script>

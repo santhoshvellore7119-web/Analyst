@@ -1,6 +1,9 @@
 # Large data files and databases
 *.duckdb
 *.duckdb.wal
+*.db
+*.db-wal
+*.db-shm
 *.zip
 *.parquet
 *.pkl

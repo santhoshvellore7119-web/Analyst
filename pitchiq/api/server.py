@@ -35,13 +35,15 @@ from pitchiq.engine.ai_copilot import ai_copilot
 from pitchiq.engine.match_selector import discover_all_sources
 from pitchiq.engine.analyst_posts import analyst_feed
 from pitchiq.engine.accumulator import match_accumulator
+from pitchiq.engine.persistence import runtime_store
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REPORT_PATH = os.path.join(REPO_ROOT, "reports", "evaluation_report.json")
-API_AUDIT_LOGS: List[Dict[str, Any]] = []
-REGISTERED_WEBHOOKS: List[Dict[str, Any]] = []
+API_AUDIT_LOGS: List[Dict[str, Any]] = runtime_store.list_audit_logs(500)
+REGISTERED_WEBHOOKS: List[Dict[str, Any]] = runtime_store.list_webhooks()
+live_feed.webhooks = REGISTERED_WEBHOOKS
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -85,22 +87,26 @@ if os.path.exists(STATIC_DIR):
 
 @app.middleware("http")
 async def audit_log_middleware(request: Request, call_next):
-    """Enforces /v1 API key auth & rate limiting and emits structured JSON access logs."""
+    """Enforces API key auth & rate limiting across /v1/* and mutating /api/* routes."""
     t0 = time.time()
     path = request.url.path
     client_host = request.client.host if request.client else "unknown"
 
-    if path.startswith("/v1"):
+    is_protected_surface = path.startswith("/v1") or (
+        path.startswith("/api") and request.method in ("POST", "PUT", "PATCH", "DELETE")
+    )
+    if is_protected_surface:
         configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
-        require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes")
+        is_prod = os.getenv("PITCHIQ_ENV", "development").lower() == "production"
+        require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes") or is_prod
         provided_key = request.headers.get("X-API-Key", "").strip()
         if not provided_key:
             auth_hdr = request.headers.get("Authorization", "")
             if auth_hdr.lower().startswith("bearer "):
                 provided_key = auth_hdr[7:].strip()
 
-        if (configured_keys or require_key) and provided_key not in configured_keys:
-            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key for /v1 endpoint."})
+        if (configured_keys or require_key) and (not configured_keys or provided_key not in configured_keys):
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key."})
 
         rate_limit = int(os.getenv("PITCHIQ_RATE_LIMIT_PER_MIN", "120"))
         if rate_limit > 0:
@@ -131,17 +137,20 @@ async def audit_log_middleware(request: Request, call_next):
         }
         _structured_logger.info(json.dumps(entry))
         if path.startswith("/v1") or path.startswith("/api"):
-            API_AUDIT_LOGS.append(
-                {
-                    "method": request.method,
-                    "path": path,
-                    "status_code": response.status_code,
-                    "latency_ms": latency_ms,
-                    "timestamp": entry["ts"],
-                }
-            )
+            log_row = {
+                "method": request.method,
+                "path": path,
+                "status_code": response.status_code,
+                "latency_ms": latency_ms,
+                "timestamp": entry["ts"],
+            }
+            API_AUDIT_LOGS.append(log_row)
             if len(API_AUDIT_LOGS) > 500:
                 API_AUDIT_LOGS.pop(0)
+            try:
+                runtime_store.append_audit_log(log_row)
+            except Exception:
+                pass
     return response
 
 # Request Models
@@ -620,6 +629,17 @@ async def discover_public_rss_scores():
     Zero-key live score discovery via public ESPNcricinfo RSS (static.cricinfo.com/rss/livescores.xml).
     Scope: scores only, not ball-by-ball. Upstream TTL: 2 minutes ((c) Cricinfo terms).
     """
+    if os.getenv("ALLOW_PUBLIC_RSS_DISPLAY", "true").lower() not in ("1", "true", "yes"):
+        return {
+            "status": "DISABLED_FOR_COMMERCIAL_POLICY",
+            "scope": "scores only, not ball-by-ball",
+            "source": "https://static.cricinfo.com/rss/livescores.xml",
+            "update_rate_minutes": 2,
+            "terms": "Disabled via ALLOW_PUBLIC_RSS_DISPLAY=false (Cricinfo RSS is personal/analytical display only).",
+            "message": "Public RSS disabled by server policy. Configure a commercial ball-by-ball provider key in .env.",
+            "active_count": 0,
+            "matches": [],
+        }
     matches = await adapter_registry.discover_public_rss_matches()
     return {
         "status": "RSS_SCORE_ONLY" if matches else "EMPTY",
@@ -1030,6 +1050,18 @@ class V1WebhookRequest(BaseModel):
     events: List[str] = Field(default_factory=lambda: ["WICKET", "WIN_PROB_SWING", "MILESTONE"])
     min_wpa_swing_pts: float = 5.0
 
+    @field_validator("url")
+    @classmethod
+    def _validate_webhook_url(cls, v: str) -> str:
+        from urllib.parse import urlparse
+        parsed = urlparse(str(v).strip())
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("Webhook URL must be a valid http:// or https:// endpoint.")
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme == "http" and host not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError("Non-local webhooks must use https:// for transport security.")
+        return str(v).strip()
+
 class V1CommentaryRequest(BaseModel):
     text: str
 
@@ -1134,14 +1166,15 @@ async def v1_field_efficiency(req: V1FieldEfficiencyRequest):
 
 @app.post("/v1/webhooks")
 async def v1_register_webhook(req: V1WebhookRequest):
-    """Registers an alert webhook subscription for wickets, milestones, and WPA swings."""
+    """Registers an alert webhook subscription durably for wickets, milestones, and WPA swings."""
     hook = {
-        "webhook_id": f"wh_{len(REGISTERED_WEBHOOKS) + 1}",
+        "webhook_id": f"wh_{len(REGISTERED_WEBHOOKS) + 1}_{int(time.time())}",
         "url": req.url,
         "events": req.events,
         "min_wpa_swing_pts": req.min_wpa_swing_pts,
         "created_at": time.time(),
     }
+    runtime_store.add_webhook(hook)
     REGISTERED_WEBHOOKS.append(hook)
     live_feed.webhooks = REGISTERED_WEBHOOKS
     return {"api_version": "v1", "registered": True, "webhook": hook}
@@ -1149,7 +1182,13 @@ async def v1_register_webhook(req: V1WebhookRequest):
 
 @app.get("/v1/webhooks")
 async def v1_list_webhooks():
-    return {"api_version": "v1", "webhooks": REGISTERED_WEBHOOKS, "recent_alerts": live_feed.alert_history}
+    hooks = runtime_store.list_webhooks()
+    return {
+        "api_version": "v1",
+        "webhooks": hooks,
+        "recent_alerts": live_feed.alert_history,
+        "recent_deliveries": runtime_store.list_webhook_deliveries(25),
+    }
 
 
 @app.get("/v1/models")
@@ -1162,8 +1201,9 @@ async def v1_models():
 
 @app.get("/v1/audit-logs")
 async def v1_audit_logs(limit: int = 50):
-    """Returns audit log entries for recent API calls."""
-    return {"api_version": "v1", "count": len(API_AUDIT_LOGS), "logs": API_AUDIT_LOGS[-limit:]}
+    """Returns durable audit log entries for recent API calls."""
+    logs = runtime_store.list_audit_logs(limit=limit)
+    return {"api_version": "v1", "count": len(logs), "logs": logs}
 
 
 @app.get("/api/live/discrepancies")

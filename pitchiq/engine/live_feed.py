@@ -10,7 +10,12 @@ Sub-second ML prediction pipeline, trajectory calculations, and honest provenanc
 """
 
 import asyncio
+import hashlib
+import hmac
+import json
+import os
 import time
+import httpx
 import numpy as np
 from enum import Enum
 from typing import Dict, Any, List, Optional, Set
@@ -38,6 +43,7 @@ from pitchiq.engine.arbitrator import cross_check_arbitrator, ServiceTier
 from pitchiq.engine.recorder import feed_recorder
 from pitchiq.engine.analyst_posts import analyst_feed
 from pitchiq.engine.accumulator import match_accumulator
+from pitchiq.engine.persistence import runtime_store
 
 
 class OperatingMode(str, Enum):
@@ -80,8 +86,9 @@ class LiveFeedManager:
         self.last_event_timestamp: Optional[float] = None
         self.last_win_prob: float = 0.5
         self.current_lineup: Optional[List[str]] = None
-        self.webhooks: List[Dict[str, Any]] = []
+        self.webhooks: List[Dict[str, Any]] = runtime_store.list_webhooks()
         self.alert_history: List[Dict[str, Any]] = []
+        self._webhook_transport: Optional[httpx.AsyncBaseTransport] = None
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
@@ -398,6 +405,41 @@ class LiveFeedManager:
             "history_balls_ingested": len(ball_history)
         }
 
+    async def _dispatch_webhooks(self, alerts: List[Dict[str, Any]], delivery: Dict[str, Any]) -> None:
+        """Dispatches async signed JSON payloads to matching registered webhooks and records receipts."""
+        secret = os.getenv("PITCHIQ_WEBHOOK_SECRET", "").encode("utf-8")
+        async with httpx.AsyncClient(timeout=3.0, transport=self._webhook_transport) as client:
+            for hook in list(self.webhooks):
+                allowed_events = set(hook.get("events", []))
+                min_swing = float(hook.get("min_wpa_swing_pts", 5.0))
+                matched = [
+                    a for a in alerts
+                    if a["event"] in allowed_events
+                    and (a["event"] != "WIN_PROB_SWING" or abs(float(a.get("wpa_pts", 0.0))) >= min_swing)
+                ]
+                if not matched:
+                    continue
+                payload = json.dumps({
+                    "match_id": delivery.get("match_id"),
+                    "alerts": matched,
+                    "score": f"{delivery.get('current_score', 0)}/{delivery.get('wickets', 0)}",
+                    "over_ball": f"{delivery.get('over', 0)}.{delivery.get('ball', 1)}",
+                    "timestamp": time.time(),
+                }).encode("utf-8")
+                headers = {"Content-Type": "application/json", "X-PitchIQ-Event": matched[0]["event"]}
+                if secret:
+                    sig = hmac.new(secret, payload, hashlib.sha256).hexdigest()
+                    headers["X-PitchIQ-Signature"] = f"sha256={sig}"
+                try:
+                    resp = await client.post(hook["url"], content=payload, headers=headers)
+                    runtime_store.record_webhook_delivery(
+                        hook["webhook_id"], matched[0]["event"], resp.status_code, 200 <= resp.status_code < 300
+                    )
+                except Exception as exc:
+                    runtime_store.record_webhook_delivery(
+                        hook["webhook_id"], matched[0]["event"], None, False, str(exc)[:160]
+                    )
+
     async def _async_commentary_broadcast(self, deliv_dict: Dict[str, Any], sim_res: Dict[str, Any]):
         """Non-blocking background worker to generate and broadcast AI TV commentary."""
         try:
@@ -566,14 +608,17 @@ class LiveFeedManager:
         if alerts_triggered:
             self.alert_history.extend(alerts_triggered)
             self.alert_history = self.alert_history[-100:]
+            if self.webhooks:
+                asyncio.create_task(self._dispatch_webhooks(alerts_triggered, deliv_dict))
 
-        # Persist delivery into DuckDB asynchronously only when replay/recorder needs it, avoiding write-lock spikes
-        async def _persist_delivery():
-            try:
-                await asyncio.to_thread(db_manager.insert_delivery, delivery)
-            except Exception:
-                pass
-        asyncio.create_task(_persist_delivery())
+        # Persist live/manual deliveries into DuckDB asynchronously (skip REPLAY so historical reads never write-lock)
+        if self.operating_mode != OperatingMode.HISTORICAL_REPLAY:
+            async def _persist_delivery():
+                try:
+                    await asyncio.to_thread(db_manager.insert_delivery, delivery)
+                except Exception:
+                    pass
+            asyncio.create_task(_persist_delivery())
 
         # Dispatch non-blocking AI commentary task only when WebSocket UI clients are actively connected
         if self.active_connections:

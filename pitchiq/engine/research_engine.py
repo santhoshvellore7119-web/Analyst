@@ -7,6 +7,7 @@ scorecards, over-by-over worm comparisons, phase breakdowns, and turning points.
 import os
 import duckdb
 from typing import Dict, Any, List, Optional
+from pitchiq.data.database import has_historical_dataset
 
 DUCKDB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "pitchiq.duckdb")
 
@@ -14,11 +15,16 @@ class ResearchEngine:
     def __init__(self, db_path: str = DUCKDB_PATH):
         self.db_path = db_path
 
+    def is_ready(self) -> bool:
+        return has_historical_dataset(self.db_path)
+
     def get_connection(self):
         return duckdb.connect(self.db_path, read_only=True)
 
     def get_filter_options(self) -> Dict[str, Any]:
         """Returns unique seasons, teams, and venues for filter dropdowns."""
+        if not self.is_ready():
+            return {"seasons": [], "teams": [], "venues": [], "total_matches": 0, "dataset_ready": False}
         con = self.get_connection()
         try:
             seasons = [r[0] for r in con.execute("SELECT DISTINCT season FROM matches ORDER BY season DESC").fetchall()]
@@ -50,6 +56,8 @@ class ResearchEngine:
         offset: int = 0
     ) -> Dict[str, Any]:
         """Filters and returns matches from DuckDB with pagination."""
+        if not self.is_ready():
+            return {"total": 0, "limit": limit, "offset": offset, "matches": [], "dataset_ready": False}
         con = self.get_connection()
         try:
             where_clauses = ["1=1"]
@@ -110,6 +118,8 @@ class ResearchEngine:
 
     def get_match_details(self, match_id: str) -> Optional[Dict[str, Any]]:
         """Returns comprehensive dossier for a specific match: scorecards, worm, and phase breakdowns."""
+        if not self.is_ready():
+            return None
         con = self.get_connection()
         try:
             m_res = con.execute("SELECT * FROM matches WHERE match_id = ?", [match_id]).df()
@@ -249,6 +259,8 @@ class ResearchEngine:
         Computes 360-degree wagon wheel shot distribution for a match.
         Derives authentic shot angles, distances, and quadrant aggregates.
         """
+        if not self.is_ready():
+            return {"match_id": match_id, "shots": [], "quadrants": {}, "dataset_ready": False}
         con = self.get_connection()
         try:
             where_clause = "match_id = ? AND total_runs > 0"
@@ -335,6 +347,8 @@ class ResearchEngine:
         Calculates pitch length and line telemetry with realistic bounce lengths.
         Classifications: Yorker, Full, Good Length, Short.
         """
+        if not self.is_ready():
+            return {"match_id": match_id, "deliveries": [], "summary": {}, "dataset_ready": False}
         con = self.get_connection()
         try:
             where_clause = "match_id = ?"
@@ -424,6 +438,22 @@ class ResearchEngine:
             shrunk_sr = (balls * raw_sr + C * prior_sr) / (balls + C)
         Prior strength C defaults to 30 balls to prevent small-sample distortion.
         """
+        if not self.is_ready():
+            return {
+                "found": False,
+                "batter": batter,
+                "bowler": bowler,
+                "balls_faced": 0,
+                "runs_scored": 0,
+                "dismissals": 0,
+                "raw_strike_rate": 0.0,
+                "shrunk_strike_rate": 130.5,
+                "shrunk_dot_pct": 38.2,
+                "prior_strike_rate": 130.5,
+                "prior_weight_balls": prior_weight,
+                "confidence_tier": "PRIOR_ONLY",
+                "dataset_ready": False,
+            }
         con = self.get_connection()
         try:
             b_norm = batter.strip().lower()

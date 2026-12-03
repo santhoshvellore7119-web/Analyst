@@ -10,6 +10,7 @@ from typing import Dict, Any, List, Optional
 from pitchiq.engine.simulator import simulator
 from pitchiq.engine.ball_tracking import ball_tracker
 from pitchiq.engine.field_optimizer import field_optimizer
+from pitchiq.data.database import has_historical_dataset
 
 DUCKDB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "pitchiq.duckdb")
 
@@ -23,6 +24,8 @@ class MatchReplayEngine:
 
     def load_match(self, match_id: str) -> bool:
         """Loads all deliveries and metadata for a specific match from DuckDB."""
+        if not has_historical_dataset(DUCKDB_PATH):
+            return False
         try:
             con = duckdb.connect(DUCKDB_PATH, read_only=True)
             m_df = con.execute("SELECT * FROM matches WHERE match_id = ?", [match_id]).df()
@@ -44,6 +47,8 @@ class MatchReplayEngine:
 
     def get_available_matches(self, limit: int = 15) -> List[Dict[str, Any]]:
         """Returns list of popular/recent IPL matches available for replay."""
+        if not has_historical_dataset(DUCKDB_PATH):
+            return []
         try:
             con = duckdb.connect(DUCKDB_PATH, read_only=True)
             res = con.execute("""
