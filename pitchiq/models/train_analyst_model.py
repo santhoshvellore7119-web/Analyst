@@ -124,9 +124,15 @@ def train_analyst_model(
         if ext_recs:
             external_metrics = _eval_split(vectorizer, topic_clf, edge_clf, ext_recs)
 
+    ext_topic_ok = bool(external_metrics and external_metrics["topic_accuracy_pct"] >= 85.0)
+    ext_edge_ok = bool(external_metrics and external_metrics["edge_accuracy_pct"] >= 85.0)
     gates = {
         "topic_acc_ge_85_pct": topic_acc >= 0.85,
         "edge_acc_ge_85_pct": edge_acc >= 0.85,
+        "in_style_passed": (topic_acc >= 0.85 and edge_acc >= 0.85),
+        "external_style_topic_ge_85_pct": ext_topic_ok,
+        "external_style_edge_ge_85_pct": ext_edge_ok,
+        "external_style_passed": (ext_topic_ok and ext_edge_ok),
         "all_passed": (topic_acc >= 0.85 and edge_acc >= 0.85),
     }
 
@@ -156,9 +162,10 @@ def train_analyst_model(
             else None
         ),
         "scope_note": (
-            "Display-only classifier trained on 180 examples and evaluated on two separate holdouts: "
-            "60 in-style examples plus a 60-example external-style social/ticker benchmark; "
-            "does not alter core simulator or LightGBM predictions."
+            "Display-only classifier trained on 180 examples and evaluated on two 60-example holdouts: "
+            "an out-of-style social/ticker benchmark (76.67% topic / 81.67% edge; external_style_passed=False) "
+            "and an in-style split (96.67% topic / 88.33% edge; all_passed measures in-style only). "
+            "Both sets were written by the project authors; does not alter core simulator or LightGBM predictions."
         ),
         "train_count": len(train_recs),
         "holdout_count": len(holdout_recs),

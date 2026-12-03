@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import ipaddress
 import socket
-from typing import Union
-from urllib.parse import urlparse
+from typing import Dict, List, Optional, Tuple, Union
+from urllib.parse import urlparse, urlunparse
 
 IPAddr = Union[ipaddress.IPv4Address, ipaddress.IPv6Address]
 
@@ -65,8 +65,8 @@ def _looks_like_obfuscated_ip(host: str) -> bool:
     return False
 
 
-def validate_safe_webhook_url(url: str) -> str:
-    """Validate that a webhook URL is a safe public HTTPS target (anti-SSRF).
+def resolve_safe_webhook_ips(url: str) -> Tuple[str, List[str]]:
+    """Validate URL and return (cleaned_url, validated_global_ips).
 
     Rejects:
     - Non-HTTPS schemes (http, file, ftp, etc.)
@@ -99,7 +99,7 @@ def validate_safe_webhook_url(url: str) -> str:
     if ip_obj is not None:
         if _is_blocked_ip(ip_obj):
             raise ValueError(f"Webhook IP '{host}' is blocked (non-public address range).")
-        return cleaned
+        return cleaned, [str(ip_obj)]
 
     if _looks_like_obfuscated_ip(host):
         raise ValueError(f"Webhook host '{host}' uses an unsafe numeric IP representation.")
@@ -113,8 +113,9 @@ def validate_safe_webhook_url(url: str) -> str:
     except socket.gaierror:
         # Offline environments cannot resolve public domains; literal/hostname/rebinding
         # checks above and at live DNS resolution protect against internal targets.
-        return cleaned
+        return cleaned, []
 
+    validated_ips: List[str] = []
     for _, _, _, _, sockaddr in addr_infos:
         resolved_ip_raw = sockaddr[0].split("%", 1)[0]
         resolved_ip = ipaddress.ip_address(resolved_ip_raw)
@@ -122,5 +123,33 @@ def validate_safe_webhook_url(url: str) -> str:
             raise ValueError(
                 f"Webhook host '{host}' resolved to blocked address '{resolved_ip_raw}'."
             )
+        if resolved_ip_raw not in validated_ips:
+            validated_ips.append(resolved_ip_raw)
 
+    return cleaned, validated_ips
+
+
+def validate_safe_webhook_url(url: str) -> str:
+    """Validate that a webhook URL is a safe public HTTPS target (anti-SSRF)."""
+    cleaned, _ = resolve_safe_webhook_ips(url)
     return cleaned
+
+
+def build_pinned_webhook_target(url: str) -> Tuple[str, str, Optional[str], Dict[str, str]]:
+    """Validate URL, resolve DNS once, and return an IP-pinned target eliminating TOCTOU races.
+
+    Returns:
+        (canonical_url, pinned_connect_url, host_header_or_none, httpcore_extensions)
+    """
+    cleaned, resolved_ips = resolve_safe_webhook_ips(url)
+    if not resolved_ips:
+        return cleaned, cleaned, None, {}
+
+    parsed = urlparse(cleaned)
+    hostname = (parsed.hostname or "").strip().rstrip(".")
+    pinned_ip = resolved_ips[0]
+    ip_obj = ipaddress.ip_address(pinned_ip)
+    formatted_ip = f"[{pinned_ip}]" if isinstance(ip_obj, ipaddress.IPv6Address) else pinned_ip
+    netloc_ip = f"{formatted_ip}:{parsed.port}" if parsed.port else formatted_ip
+    pinned_url = urlunparse(parsed._replace(netloc=netloc_ip))
+    return cleaned, pinned_url, parsed.netloc, {"sni_hostname": hostname}

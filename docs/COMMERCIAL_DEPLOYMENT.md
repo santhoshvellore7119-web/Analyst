@@ -31,8 +31,9 @@ ALLOW_PUBLIC_RSS_DISPLAY=false
 
 ### What This Enforces Automatically
 - All `/v1/*` routes and **all `/api/*` routes (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, excluding public `/api/legal`)** reject unauthenticated requests with **HTTP `401`** unless a valid `X-API-Key` or `Authorization: Bearer` header matches `PITCHIQ_API_KEYS` (while `/`, `/health`, `/metrics`, `/legal`, `/api/legal` remain accessible).
+- `GET /metrics` exposes **non-sensitive aggregate counters only** (`latency_p50_ms`, `latency_p95_ms`, `latency_samples`, `active_websocket_connections`, `events_processed_total`) with zero secrets, keys, webhook URLs, or match/user payloads.
 - Fixed-window per-client rate limiting returns **HTTP `429`** with `Retry-After: 60`.
-- Registered webhooks (`POST /v1/webhooks`) enforce `https://` and block SSRF targets (localhost, `.local`/`.internal`/`metadata.google.internal`, private, loopback, link-local `169.254.0.0/16`, CGNAT, and reserved IPs) at both registration and dispatch (`follow_redirects=False`), sign payloads with `X-PitchIQ-Signature: sha256=...`, and persist receipts to SQLite WAL (`pitchiq/data/pitchiq_runtime.db`).
+- Registered webhooks (`POST /v1/webhooks`) enforce `https://` and block SSRF targets (localhost, `.local`/`.internal`/`metadata.google.internal`, private, loopback, link-local `169.254.0.0/16`, CGNAT, and reserved IPs) at registration and dispatch (`follow_redirects=False`). Live webhook dispatch pins the connection directly to the validated IP (preserving `Host` and TLS `sni_hostname`) to close DNS TOCTOU races, signs payloads with `X-PitchIQ-Signature: sha256=...`, and persists receipts to SQLite WAL (`pitchiq/data/pitchiq_runtime.db`).
 - Run pre-flight verification before starting traffic:
 
 ```bash

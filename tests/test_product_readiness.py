@@ -245,6 +245,24 @@ class TestProductReadiness(unittest.TestCase):
             self.assertGreaterEqual(len(deliveries), 1)
             self.assertFalse(deliveries[0]["ok"])
             self.assertIn("SSRF blocked", deliveries[0]["error"] or "")
+
+            # Pinning validated IPs closes DNS TOCTOU windows while preserving Host + SNI
+            from pitchiq.engine.webhook_security import build_pinned_webhook_target
+
+            v4_dns = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 8443))]
+            with patch("pitchiq.engine.webhook_security.socket.getaddrinfo", return_value=v4_dns):
+                canon, pinned, host_hdr, ext = build_pinned_webhook_target("https://hooks.example.com:8443/cb?x=1")
+            self.assertEqual(canon, "https://hooks.example.com:8443/cb?x=1")
+            self.assertEqual(pinned, "https://93.184.216.34:8443/cb?x=1")
+            self.assertEqual(host_hdr, "hooks.example.com:8443")
+            self.assertEqual(ext, {"sni_hostname": "hooks.example.com"})
+
+            v6_dns = [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("2606:2800:220:1:248:1893:25c8:1946", 443, 0, 0))]
+            with patch("pitchiq.engine.webhook_security.socket.getaddrinfo", return_value=v6_dns):
+                _, pinned6, host_hdr6, ext6 = build_pinned_webhook_target("https://hooks.example.com/cb")
+            self.assertEqual(pinned6, "https://[2606:2800:220:1:248:1893:25c8:1946]/cb")
+            self.assertEqual(host_hdr6, "hooks.example.com")
+            self.assertEqual(ext6, {"sni_hostname": "hooks.example.com"})
         finally:
             live_feed._webhook_transport = old_transport
             live_feed.webhooks = old_hooks
@@ -264,6 +282,25 @@ class TestProductReadiness(unittest.TestCase):
         self.assertEqual(ext_metrics["count"], 60)
         self.assertGreater(ext_metrics["topic_accuracy_pct"], 0.0)
         self.assertGreater(ext_metrics["edge_accuracy_pct"], 0.0)
+        self.assertIn("external_style_passed", report["gates"])
+        self.assertFalse(report["gates"]["external_style_passed"])
+
+        html = (REPO_ROOT / "pitchiq" / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("76.7% topic / 81.7% edge out-of-domain", html)
+
+        with TestClient(app) as client:
+            metrics_resp = client.get("/metrics")
+            self.assertEqual(metrics_resp.status_code, 200)
+            self.assertEqual(
+                set(metrics_resp.json().keys()),
+                {
+                    "latency_p50_ms",
+                    "latency_p95_ms",
+                    "latency_samples",
+                    "active_websocket_connections",
+                    "events_processed_total",
+                },
+            )
 
 
 if __name__ == "__main__":

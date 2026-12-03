@@ -1,8 +1,8 @@
 {
-  "generated_at": "2026-12-03T11:48:04.199720",
+  "generated_at": "2026-12-03T12:02:49.228309",
   "dataset": "tests\\fixtures\\analyst_posts_labelled.jsonl",
   "external_dataset": "tests\\fixtures\\analyst_posts_external_style.jsonl",
-  "scope_note": "Display-only classifier trained on 180 examples and evaluated on two separate holdouts: 60 in-style examples plus a 60-example external-style social/ticker benchmark; does not alter core simulator or LightGBM predictions.",
+  "scope_note": "Display-only classifier trained on 180 examples and evaluated on two 60-example holdouts: an out-of-style social/ticker benchmark (76.67% topic / 81.67% edge; external_style_passed=False) and an in-style split (96.67% topic / 88.33% edge; all_passed measures in-style only). Both sets were written by the project authors; does not alter core simulator or LightGBM predictions.",
   "train_count": 180,
   "holdout_count": 60,
   "holdout_metrics": {
@@ -25,6 +25,10 @@
   "gates": {
     "topic_acc_ge_85_pct": true,
     "edge_acc_ge_85_pct": true,
+    "in_style_passed": true,
+    "external_style_topic_ge_85_pct": false,
+    "external_style_edge_ge_85_pct": false,
+    "external_style_passed": false,
     "all_passed": true
   }
 }

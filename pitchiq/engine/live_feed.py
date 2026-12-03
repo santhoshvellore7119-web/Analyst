@@ -23,7 +23,7 @@ from fastapi import WebSocket
 
 from pitchiq.data.schema import CanonicalDelivery
 from pitchiq.data.database import db_manager
-from pitchiq.engine.webhook_security import validate_safe_webhook_url
+from pitchiq.engine.webhook_security import build_pinned_webhook_target
 from pitchiq.engine.adapters import (
     FeedAdapter,
     BaseProviderAdapter,
@@ -423,7 +423,7 @@ class LiveFeedManager:
                 if not matched:
                     continue
                 try:
-                    safe_url = validate_safe_webhook_url(hook["url"])
+                    canonical_url, pinned_url, host_hdr, req_extensions = build_pinned_webhook_target(hook["url"])
                 except ValueError as exc:
                     runtime_store.record_webhook_delivery(
                         hook["webhook_id"], matched[0]["event"], None, False, f"SSRF blocked: {exc}"[:160]
@@ -440,8 +440,19 @@ class LiveFeedManager:
                 if secret:
                     sig = hmac.new(secret, payload, hashlib.sha256).hexdigest()
                     headers["X-PitchIQ-Signature"] = f"sha256={sig}"
+                # Real outbound requests connect directly to the validated IP (Host + SNI)
+                # to eliminate DNS TOCTOU windows; MockTransport tests receive canonical_url.
+                post_url = canonical_url if self._webhook_transport is not None else pinned_url
+                if self._webhook_transport is None and host_hdr:
+                    headers["Host"] = host_hdr
+                post_extensions = req_extensions if self._webhook_transport is None else {}
                 try:
-                    resp = await client.post(safe_url, content=payload, headers=headers)
+                    resp = await client.post(
+                        post_url,
+                        content=payload,
+                        headers=headers,
+                        extensions=post_extensions or None,
+                    )
                     runtime_store.record_webhook_delivery(
                         hook["webhook_id"], matched[0]["event"], resp.status_code, 200 <= resp.status_code < 300
                     )
