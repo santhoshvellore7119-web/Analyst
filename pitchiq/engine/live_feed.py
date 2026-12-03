@@ -65,7 +65,7 @@ class LiveFeedManager:
         self.operating_mode: OperatingMode = OperatingMode.HISTORICAL_REPLAY
         self.provenance_badge: str = "REPLAY"
         self.adapter: FeedAdapter = ReplayAdapter(speed_multiplier=1.0)
-        self.manual_scorer = ManualScorerAdapter()
+        self.manual_scorer = ManualScorerAdapter(persist=True)
         self.state_mgr: Optional[MatchStateManager] = None
         self.adapter_type: str = "REPLAY"
         self.current_match_id: Optional[str] = None
@@ -564,14 +564,16 @@ class LiveFeedManager:
         # Honest 3D Ball tracking trajectory physics
         # Only simulate when genuine radar speed telemetry is present
         speed = delivery.speed_kmh
+        btype = delivery.bowler_type or ""
+        bhand = delivery.batter_hand or "RHB"
         if speed is not None and speed > 0:
-            is_spin = "Spin" in delivery.bowler_type
+            is_spin = "Spin" in btype
             pitch_y = commentary_intel.get("pitch_y_est_m") or (16.4 if is_spin else 15.3)
             traj = ball_tracker.simulate_delivery(
                 speed_kmh=speed,
                 pitch_y=pitch_y,
                 swing_accel=0.4 if is_spin else 0.85,
-                spin_turn_deg=2.4 if "Leg" in delivery.bowler_type else (-2.6 if is_spin else 0.0)
+                spin_turn_deg=2.4 if "Leg" in btype else (-2.6 if is_spin else 0.0)
             )
             traj["telemetry_source"] = "RADAR_TELEMETRY"
             traj["is_simulated"] = True
@@ -599,8 +601,8 @@ class LiveFeedManager:
         field_state = field_optimizer.optimize_field(
             current_fielders=[],
             phase=delivery.phase,
-            batter_hand=delivery.batter_hand,
-            bowler_type=delivery.bowler_type
+            batter_hand=bhand,
+            bowler_type=btype or "Right-arm Pace"
         )
         field_state["tracking_source"] = "THEORETICAL_MODEL"
         field_state["notice"] = "Tactical gap analysis derived from ICC restriction laws. Optical player coordinates unavailable."
@@ -679,6 +681,59 @@ class LiveFeedManager:
         enriched_packet = match_accumulator.record_frame(packet)
         await self.broadcast(enriched_packet)
         return enriched_packet
+
+    async def resync_manual_deliveries(self, deliveries: List[CanonicalDelivery]) -> None:
+        """Rebuilds MANUAL timeline and state after undo, edit, or match load corrections."""
+        self.win_prob_history = [50.0]
+        self.last_win_prob = 0.5
+        frames: List[Dict[str, Any]] = []
+        for deliv in deliveries:
+            d_dict = deliv.model_dump() if hasattr(deliv, "model_dump") else deliv.dict()
+            legal_balls_val = deliv.over * 6 + deliv.ball
+            situation = {
+                "format": deliv.format or self.current_format or "T20",
+                "innings": deliv.innings,
+                "over": deliv.over,
+                "ball": deliv.ball,
+                "legal_balls": legal_balls_val,
+                "current_score": deliv.current_score,
+                "wickets": deliv.wickets,
+                "balls_remaining": deliv.balls_remaining,
+                "crr": deliv.crr,
+                "target": deliv.target,
+                "runs_needed": deliv.runs_needed,
+                "rrr": deliv.rrr,
+                "batter": deliv.batter,
+                "non_striker": deliv.non_striker,
+                "bowler": deliv.bowler,
+                "batter_hand": deliv.batter_hand or "RHB",
+                "bowler_type": deliv.bowler_type or "Right-arm Pace",
+                "venue": self.manual_scorer.venue,
+            }
+            if str(situation["format"]).upper() == "TEST":
+                sim_res = await asyncio.to_thread(simulator.simulate_test_match, situation, n_sims=250)
+            else:
+                sim_res = await asyncio.to_thread(simulator.simulate_innings, situation, n_sims=250)
+            curr_wp = float(sim_res.get("win_probability", 0.5))
+            sim_res["wpa"] = round(curr_wp - self.last_win_prob, 4)
+            self.last_win_prob = curr_wp
+            self.win_prob_history.append(round(curr_wp * 100.0, 1))
+            frames.append({
+                "type": "LIVE_DELIVERY",
+                "operating_mode": OperatingMode.MANUAL_LIVE.value,
+                "provenance_badge": "MANUAL",
+                "adapter_type": "MANUAL",
+                "match_id": deliv.match_id,
+                "delivery": d_dict,
+                "simulation": sim_res,
+                "timestamp": d_dict.get("timestamp", time.time()),
+                "win_prob_history": list(self.win_prob_history[-60:]),
+            })
+        match_accumulator.replace_mode_frames("MANUAL", frames)
+        if deliveries:
+            self.last_delivery = frames[-1]["delivery"]
+        else:
+            self.last_delivery = None
 
     async def _run_loop(self):
         """

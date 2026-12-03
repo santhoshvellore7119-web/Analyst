@@ -1,0 +1,187 @@
+"""
+End-to-end tests for PitchIQ Grassroots Coach MVP:
+1. Manual scorer submit, undo, edit-ball replay, innings transition & SQLite persistence.
+2. Evidence-backed Coach & Scouting Report (batting, bowling, concession zones, WPA turning points,
+   small-sample safeguards, cross-match academy trends) & MD/HTML/JSON exports.
+"""
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from pitchiq.api.server import app
+from pitchiq.engine.adapters import ManualScorerAdapter
+from pitchiq.engine.live_feed import live_feed
+from pitchiq.engine.persistence import RuntimeStore
+
+
+class TestGrassrootsCoachMVP(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._orig_store = live_feed.manual_scorer
+        self._test_db = os.path.join(self._tmp.name, "coach_mvp_test.db")
+        # Swap runtime_store singleton path cleanly for isolated persistence testing
+        import pitchiq.engine.persistence as persistence_mod
+        import pitchiq.engine.coach_report as coach_mod
+        import pitchiq.api.server as server_mod
+
+        self._orig_runtime = persistence_mod.runtime_store
+        self._isolated_store = RuntimeStore(db_path=self._test_db)
+        persistence_mod.runtime_store = self._isolated_store
+        coach_mod.runtime_store = self._isolated_store
+        server_mod.runtime_store = self._isolated_store
+
+    def tearDown(self):
+        import pitchiq.engine.persistence as persistence_mod
+        import pitchiq.engine.coach_report as coach_mod
+        import pitchiq.api.server as server_mod
+
+        persistence_mod.runtime_store = self._orig_runtime
+        coach_mod.runtime_store = self._orig_runtime
+        server_mod.runtime_store = self._orig_runtime
+        live_feed.manual_scorer = self._orig_store
+        self._tmp.cleanup()
+
+    def test_01_scorer_undo_edit_innings_and_sqlite_reload(self):
+        with TestClient(app) as client:
+            rst = client.post(
+                "/api/scorer/reset",
+                params={
+                    "match_id": "ACADEMY_FINAL_01",
+                    "format": "T20",
+                    "team1": "North Academy",
+                    "team2": "South Club",
+                    "venue": "Oval B",
+                },
+            )
+            self.assertEqual(rst.status_code, 200)
+
+            balls = [
+                {"batter": "A Sharma", "bowler": "R Khan", "runs_batter": 0, "shot_zone": "Extra Cover", "pitch_length": "Good"},
+                {"batter": "A Sharma", "bowler": "R Khan", "runs_batter": 0, "shot_zone": "Mid-Off", "pitch_length": "Full"},
+                {"batter": "A Sharma", "bowler": "R Khan", "runs_batter": 4, "shot_zone": "Backward Point", "pitch_length": "Short"},
+                {"batter": "A Sharma", "bowler": "R Khan", "runs_batter": 0, "extra_runs": 1, "extra_type": "wide"},
+                {"batter": "A Sharma", "bowler": "R Khan", "runs_batter": 0, "is_wicket": True, "wicket_kind": "caught", "new_batter": "K Verma", "pitch_length": "Short"},
+            ]
+            for b in balls:
+                resp = client.post("/api/scorer/submit", json=b)
+                self.assertEqual(resp.status_code, 200)
+
+            sc = client.get("/api/scorer/scorecard").json()["scorecard"]
+            inn1 = sc["innings"][0]
+            self.assertEqual(inn1["total_runs"], 5)
+            self.assertEqual(inn1["wickets"], 1)
+            self.assertEqual(inn1["legal_balls"], 4)
+
+            # Undo last ball (the wicket)
+            undo_resp = client.post("/api/scorer/undo")
+            self.assertEqual(undo_resp.status_code, 200)
+            sc_after_undo = undo_resp.json()["scorecard"]
+            self.assertEqual(sc_after_undo["innings"][0]["wickets"], 0)
+            self.assertEqual(sc_after_undo["innings"][0]["legal_balls"], 3)
+
+            # Edit ball #2 (dot -> 6) and verify cumulative replay updates runs cleanly (0 + 6 + 4 + 1w = 11)
+            edit_resp = client.put("/api/scorer/ball/2", json={"runs_batter": 6, "shot_zone": "Midwicket"})
+            self.assertEqual(edit_resp.status_code, 200)
+            sc_after_edit = edit_resp.json()["scorecard"]
+            self.assertEqual(sc_after_edit["innings"][0]["total_runs"], 11)
+
+            # Transition to Innings 2 (target automatically set to 12)
+            nxt = client.post("/api/scorer/innings/complete")
+            self.assertEqual(nxt.status_code, 200)
+            nxt_sc = nxt.json()["scorecard"]
+            self.assertEqual(nxt_sc["current_innings"], 2)
+            self.assertEqual(len(nxt_sc["innings"]), 2)
+            self.assertEqual(nxt_sc["innings"][1]["target"], 12)
+            self.assertEqual(nxt_sc["innings"][0]["total_runs"], 11)
+
+            # Score one ball in chase
+            client.post("/api/scorer/submit", json={"batter": "S Patel", "bowler": "M Ali", "runs_batter": 4, "shot_zone": "Extra Cover"})
+
+            # Saved matches list & reload after resetting live_feed.manual_scorer
+            saved = client.get("/api/scorer/matches").json()["matches"]
+            self.assertTrue(any(m["match_id"] == "ACADEMY_FINAL_01" for m in saved))
+
+            live_feed.manual_scorer = ManualScorerAdapter(match_id="OTHER_EMPTY", persist=True)
+            reloaded = client.post("/api/scorer/load/ACADEMY_FINAL_01")
+            self.assertEqual(reloaded.status_code, 200)
+            reloaded_sc = reloaded.json()["scorecard"]
+            self.assertEqual(reloaded_sc["current_innings"], 2)
+            self.assertEqual(reloaded_sc["innings"][0]["total_runs"], 11)
+            self.assertEqual(reloaded_sc["innings"][1]["total_runs"], 4)
+
+    def test_02_coach_report_evidence_trends_and_exports(self):
+        with TestClient(app) as client:
+            # Match 1 saved to SQLite
+            client.post(
+                "/api/scorer/reset",
+                params={"match_id": "SESSION_1", "format": "T20", "team1": "U19 Blue", "team2": "U19 Gold", "venue": "Net 1"},
+            )
+            for runs, zone in [(0, None), (0, None), (4, "Extra Cover"), (0, None), (0, None), (0, None)]:
+                client.post(
+                    "/api/scorer/submit",
+                    json={"batter": "Player One", "bowler": "Bowler Left", "bowler_type": "Left-arm Spin", "runs_batter": runs, "shot_zone": zone, "pitch_length": "Good"},
+                )
+            client.post(
+                "/api/scorer/submit",
+                json={"batter": "Player One", "bowler": "Bowler Left", "bowler_type": "Left-arm Spin", "runs_batter": 0, "is_wicket": True, "wicket_kind": "lbw", "pitch_length": "Full"},
+            )
+
+            # Match 2 saved to SQLite with same batter -> triggers multi-match trends across 2 matches
+            client.post(
+                "/api/scorer/reset",
+                params={"match_id": "SESSION_2", "format": "T20", "team1": "U19 Blue", "team2": "City XI", "venue": "Main Pitch"},
+            )
+            for runs, zone in [(4, "Midwicket"), (6, "Midwicket"), (1, "Long-On")]:
+                client.post(
+                    "/api/scorer/submit",
+                    json={"batter": "Player One", "bowler": "Bowler Fast", "bowler_type": "Right-arm Pace", "runs_batter": runs, "shot_zone": zone, "pitch_length": "Short"},
+                )
+
+            rep = client.get("/api/coach/report", params={"match_id": "SESSION_1"}).json()
+            self.assertTrue(rep["ready"])
+            self.assertEqual(rep["match_overview"]["deliveries_analyzed"], 7)
+            self.assertEqual(rep["match_overview"]["provenance"], "MANUAL_SCORED")
+            # Batting notes mention high dot rate & dismissal pattern
+            bat_p1 = [b for b in rep["batting_report"] if b["batter"] == "Player One"][0]
+            notes_joined = " ".join(bat_p1["coaching_notes"])
+            self.assertIn("dot-ball", notes_joined.lower())
+            self.assertIn("lbw", notes_joined.lower())
+            self.assertIn("Left-arm Spin", notes_joined)
+            # Turning points recorded from timeline WP swings
+            self.assertGreaterEqual(len(rep["turning_points"]), 1)
+            # Multi-match trend sees Player One in 2 saved matches
+            p1_trend = [t for t in rep["multi_match_trends"] if t["player"] == "Player One"][0]
+            self.assertEqual(p1_trend["matches_recorded"], 2)
+            self.assertEqual(p1_trend["runs"], 15)
+            self.assertEqual(p1_trend["balls_faced"], 10)
+
+            # Small-sample safeguard on SESSION_2 (3 balls < 6)
+            rep2 = client.get("/api/coach/report", params={"match_id": "SESSION_2"}).json()
+            p1_s2_notes = " ".join(rep2["batting_report"][0]["coaching_notes"])
+            self.assertIn("Small sample", p1_s2_notes)
+
+            # Markdown, HTML, JSON export checks
+            md_resp = client.get("/api/coach/report/export", params={"match_id": "SESSION_1", "format": "md"})
+            self.assertEqual(md_resp.status_code, 200)
+            self.assertIn("PitchIQ Coach & Scouting Report", md_resp.text)
+            self.assertIn("Player One", md_resp.text)
+
+            html_resp = client.get("/api/coach/report/export", params={"match_id": "SESSION_1", "format": "html"})
+            self.assertEqual(html_resp.status_code, 200)
+            self.assertIn("window.print()", html_resp.text)
+
+            bad_fmt = client.get("/api/coach/report/export", params={"match_id": "SESSION_1", "format": "xml"})
+            self.assertEqual(bad_fmt.status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()

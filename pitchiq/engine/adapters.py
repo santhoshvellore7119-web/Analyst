@@ -1705,24 +1705,84 @@ class ReplayAdapter(BaseProviderAdapter):
 class ManualScorerAdapter(BaseProviderAdapter):
     """
     Live match scorer adapter. Allows users or analysts to manually input
-    deliveries ball-by-ball for any active live cricket match.
+    deliveries ball-by-ball for any active live cricket match, with full
+    undo/edit correction replay, innings transitions, and SQLite persistence.
     Integrated with MatchStateManager for full MCC cricket law enforcement.
     """
 
-    def __init__(self, match_id: str = "LIVE_MATCH_01", target: int = 0, format: str = "T20"):
+    def __init__(
+        self,
+        match_id: str = "LIVE_MATCH_01",
+        target: int = 0,
+        format: str = "T20",
+        team1: str = "Home XI",
+        team2: str = "Visitors XI",
+        venue: str = "Academy Ground",
+        persist: bool = False,
+    ):
         super().__init__(provider_id="MANUAL", name="PitchIQ Manual Scorer", is_simulated=False, badge="LIVE")
         self.match_id = match_id
         self.target = target
-        self.format = format
+        self.format = str(format or "T20").upper()
+        self.team1 = team1
+        self.team2 = team2
+        self.venue = venue
+        self.persist = persist
         self.queue: asyncio.Queue[CanonicalDelivery] = asyncio.Queue()
         self._running = False
+        self.action_log: List[Dict[str, Any]] = []
 
         # State tracking via MatchStateManager
         self.state_mgr = MatchStateManager(
             match_id=match_id,
-            format=format,
-            target=target
+            format=self.format,
+            target=target,
+            team1=team1,
+            team2=team2,
+            venue=venue,
         )
+
+    def _persist_state(self) -> None:
+        if not self.persist:
+            return
+        from pitchiq.engine.persistence import runtime_store
+        sc = self.state_mgr.get_full_scorecard()
+        runtime_store.save_scored_match({
+            "match_id": self.match_id,
+            "format": self.format,
+            "team1": self.team1,
+            "team2": self.team2,
+            "venue": self.venue,
+            "target": self.state_mgr.target,
+            "current_innings": self.state_mgr.innings,
+            "status": "COMPLETED" if self.state_mgr.is_completed else "IN_PROGRESS",
+            "actions": self.action_log,
+            "summary": {
+                "score": f"{self.state_mgr.current_score}/{self.state_mgr.wickets}",
+                "overs": f"{self.state_mgr.over}.{self.state_mgr.ball}",
+                "innings": sc.get("innings", []),
+            },
+        })
+
+    def _replay_action_log(self) -> List[CanonicalDelivery]:
+        """Reconstructs MatchStateManager deterministically from action_log after undo/edit."""
+        self.state_mgr = MatchStateManager(
+            match_id=self.match_id,
+            format=self.format,
+            target=self.target,
+            team1=self.team1,
+            team2=self.team2,
+            venue=self.venue,
+        )
+        rebuilt: List[CanonicalDelivery] = []
+        for act in self.action_log:
+            if act.get("kind") == "NEXT_INNINGS":
+                self.state_mgr.start_next_innings(target=act.get("target"))
+            elif act.get("kind") == "BALL":
+                params = dict(act.get("params") or {})
+                d = self.state_mgr.process_delivery(**params)
+                rebuilt.append(d)
+        return rebuilt
 
     # Expose attributes for backward compatibility
     @property
@@ -1772,28 +1832,112 @@ class ManualScorerAdapter(BaseProviderAdapter):
         non_striker: Optional[str] = None,
         batter_hand: str = "RHB",
         bowler_type: str = "Right-arm Pace",
+        speed_kmh: Optional[float] = None,
+        new_batter: Optional[str] = None,
+        shot_type: Optional[str] = None,
+        shot_zone: Optional[str] = None,
+        pitch_line: Optional[str] = None,
+        pitch_length: Optional[str] = None,
+        commentary: Optional[str] = None,
         enqueue: bool = True,
     ) -> CanonicalDelivery:
         """
         Processes a ball submitted via UI or CLI scorer.
         Guarantees correct legal ball counting, extras attribution, and strike rotation.
         """
-        delivery = self.state_mgr.process_delivery(
-            batter=batter,
-            bowler=bowler,
-            runs_batter=runs_batter,
-            extra_runs=extra_runs,
-            extra_type=extra_type,
-            is_wicket=is_wicket,
-            wicket_kind=wicket_kind,
-            dismissed_player=dismissed_player,
-            non_striker=non_striker,
-            batter_hand=batter_hand,
-            bowler_type=bowler_type
-        )
+        params = {
+            "batter": batter,
+            "bowler": bowler,
+            "runs_batter": runs_batter,
+            "extra_runs": extra_runs,
+            "extra_type": extra_type,
+            "is_wicket": is_wicket,
+            "wicket_kind": wicket_kind,
+            "dismissed_player": dismissed_player,
+            "non_striker": non_striker,
+            "batter_hand": batter_hand,
+            "bowler_type": bowler_type,
+            "speed_kmh": speed_kmh,
+            "new_batter": new_batter,
+            "shot_type": shot_type,
+            "shot_zone": shot_zone,
+            "pitch_line": pitch_line,
+            "pitch_length": pitch_length,
+            "commentary": commentary,
+        }
+        self.action_log.append({"kind": "BALL", "params": params})
+        delivery = self.state_mgr.process_delivery(**params)
+        self._persist_state()
         if enqueue:
             self.queue.put_nowait(delivery)
         return delivery
+
+    def record_last_win_prob(self, win_prob: Optional[float]) -> None:
+        """Attaches simulation win_probability to the latest BALL action for saved coach turning-point analysis."""
+        if win_prob is None:
+            return
+        for i in range(len(self.action_log) - 1, -1, -1):
+            if self.action_log[i].get("kind") == "BALL":
+                self.action_log[i]["win_probability"] = float(win_prob)
+                self._persist_state()
+                break
+
+    def undo_last_ball(self) -> Dict[str, Any]:
+        """Removes the last recorded delivery and deterministically replays prior state."""
+        last_ball_pos = -1
+        for i in range(len(self.action_log) - 1, -1, -1):
+            if self.action_log[i].get("kind") == "BALL":
+                last_ball_pos = i
+                break
+        if last_ball_pos < 0:
+            raise ValueError("No deliveries recorded to undo.")
+        removed = self.action_log.pop(last_ball_pos)
+        rebuilt = self._replay_action_log()
+        self._persist_state()
+        return {"removed": removed, "deliveries": rebuilt, "scorecard": self.state_mgr.get_full_scorecard()}
+
+    def edit_ball(self, ball_index: int, updates: Dict[str, Any]) -> Dict[str, Any]:
+        """Edits the 1-based Nth recorded delivery and replays the full match state."""
+        ball_positions = [i for i, a in enumerate(self.action_log) if a.get("kind") == "BALL"]
+        if ball_index < 1 or ball_index > len(ball_positions):
+            raise IndexError(f"Delivery index {ball_index} out of range (1..{len(ball_positions)}).")
+        act_idx = ball_positions[ball_index - 1]
+        params = dict(self.action_log[act_idx].get("params") or {})
+        allowed_keys = {
+            "batter", "bowler", "runs_batter", "extra_runs", "extra_type",
+            "is_wicket", "wicket_kind", "dismissed_player", "non_striker",
+            "batter_hand", "bowler_type", "speed_kmh", "new_batter",
+            "shot_type", "shot_zone", "pitch_line", "pitch_length", "commentary",
+        }
+        for k, v in updates.items():
+            if k in allowed_keys and v is not None:
+                params[k] = v
+        self.action_log[act_idx]["params"] = params
+        rebuilt = self._replay_action_log()
+        self._persist_state()
+        return {"edited_index": ball_index, "deliveries": rebuilt, "scorecard": self.state_mgr.get_full_scorecard()}
+
+    def start_next_innings(self, target: Optional[int] = None) -> Dict[str, Any]:
+        """Advances to the next innings (e.g. target chase) and records checkpoint."""
+        self.action_log.append({"kind": "NEXT_INNINGS", "target": target})
+        self.state_mgr.start_next_innings(target=target)
+        self._persist_state()
+        return self.state_mgr.get_full_scorecard()
+
+    def load_from_store(self, match_id: str) -> List[CanonicalDelivery]:
+        """Restores a previously persisted grassroots match from RuntimeStore."""
+        from pitchiq.engine.persistence import runtime_store
+        saved = runtime_store.get_scored_match(match_id)
+        if not saved:
+            raise KeyError(f"Saved match '{match_id}' not found.")
+        self.match_id = saved["match_id"]
+        self.format = saved["format"]
+        self.team1 = saved["team1"]
+        self.team2 = saved["team2"]
+        self.venue = saved["venue"]
+        self.target = int(saved.get("target") or 0)
+        self.action_log = list(saved.get("actions") or [])
+        return self._replay_action_log()
 
     async def stream(self) -> AsyncGenerator[CanonicalDelivery, None]:
         while self._running:

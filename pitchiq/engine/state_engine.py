@@ -77,8 +77,10 @@ class MatchStateManager:
         self.batting_scorecard: Dict[str, Dict[str, Any]] = {}
         self.bowling_scorecard: Dict[str, Dict[str, Any]] = {}
 
-        # Fall of Wickets
+        # Fall of Wickets & Extras & Full Delivery Log
         self.fall_of_wickets: List[Dict[str, Any]] = []
+        self.extras: Dict[str, int] = {"wide": 0, "noball": 0, "bye": 0, "legbye": 0, "total": 0}
+        self.deliveries: List[CanonicalDelivery] = []
 
     def update_day_session(
         self,
@@ -168,7 +170,12 @@ class MatchStateManager:
         speed_kmh: Optional[float] = None,
         new_batter: Optional[str] = None,
         day: Optional[int] = None,
-        session: Optional[int] = None
+        session: Optional[int] = None,
+        shot_type: Optional[str] = None,
+        shot_zone: Optional[str] = None,
+        pitch_line: Optional[str] = None,
+        pitch_length: Optional[str] = None,
+        commentary: Optional[str] = None,
     ) -> CanonicalDelivery:
         """
         Advances the match state machine based on true cricket laws (MCC Laws 18, 21, 22).
@@ -237,12 +244,29 @@ class MatchStateManager:
             rrr=rrr,
             phase=phase,
             speed_kmh=speed_kmh,
+            shot_type=shot_type,
+            shot_zone=shot_zone,
+            pitch_line=pitch_line,
+            pitch_length=pitch_length,
+            commentary=commentary,
             timestamp=time.time()
         )
+        self.deliveries.append(delivery)
 
         # 3. State update AFTER ball
         self.current_score += total_runs
         self.partnership_runs += total_runs
+
+        if extra_runs > 0:
+            self.extras["total"] += extra_runs
+            if is_wide:
+                self.extras["wide"] += extra_runs
+            elif is_noball:
+                self.extras["noball"] += extra_runs
+            elif is_legbye:
+                self.extras["legbye"] += extra_runs
+            elif is_bye:
+                self.extras["bye"] += extra_runs
 
         if is_legal:
             self.legal_balls += 1
@@ -368,15 +392,138 @@ class MatchStateManager:
 
         return delivery
 
+    @staticmethod
+    def _format_scorecard_snapshot(
+        innings_num: int,
+        total_runs: int,
+        wickets: int,
+        over: int,
+        ball: int,
+        legal_balls: int,
+        batting_sc: Dict[str, Dict[str, Any]],
+        bowling_sc: Dict[str, Dict[str, Any]],
+        fow: List[Dict[str, Any]],
+        extras: Dict[str, int],
+        target: int = 0,
+    ) -> Dict[str, Any]:
+        batting_rows = []
+        for name, st in batting_sc.items():
+            balls = int(st.get("balls", 0))
+            runs = int(st.get("runs", 0))
+            sr = round((runs * 100.0) / balls, 1) if balls > 0 else 0.0
+            if st.get("is_out"):
+                kind = (st.get("dismissal_kind") or "out").strip()
+                bowler_n = st.get("bowler") or ""
+                status = f"{kind} b {bowler_n}".strip() if bowler_n and "run out" not in kind.lower() else kind
+            else:
+                status = "not out"
+            batting_rows.append({
+                "batter": name,
+                "runs": runs,
+                "balls": balls,
+                "fours": int(st.get("fours", 0)),
+                "sixes": int(st.get("sixes", 0)),
+                "dots": int(st.get("dots", 0)),
+                "strike_rate": sr,
+                "is_out": bool(st.get("is_out", False)),
+                "dismissal": status,
+            })
+
+        bowling_rows = []
+        for name, st in bowling_sc.items():
+            lb = int(st.get("legal_balls", 0))
+            rc = int(st.get("runs_conceded", 0))
+            overs_str = f"{lb // 6}.{lb % 6}"
+            econ = round((rc * 6.0) / lb, 2) if lb > 0 else 0.0
+            bowling_rows.append({
+                "bowler": name,
+                "overs": overs_str,
+                "legal_balls": lb,
+                "runs_conceded": rc,
+                "wickets": int(st.get("wickets", 0)),
+                "economy": econ,
+                "dots": int(st.get("dots", 0)),
+                "wides": int(st.get("wides", 0)),
+                "noballs": int(st.get("noballs", 0)),
+            })
+
+        return {
+            "innings_num": innings_num,
+            "total_runs": total_runs,
+            "wickets": wickets,
+            "overs": f"{over}.{ball}",
+            "legal_balls": legal_balls,
+            "crr": round((total_runs * 6.0) / legal_balls, 2) if legal_balls > 0 else 0.0,
+            "target": target,
+            "extras": dict(extras),
+            "batting": batting_rows,
+            "bowling": bowling_rows,
+            "fall_of_wickets": list(fow),
+        }
+
+    def get_full_scorecard(self) -> Dict[str, Any]:
+        """Returns structured innings-by-innings batting, bowling, extras, and FOW scorecard."""
+        completed = []
+        for idx, hist in enumerate(self.innings_history):
+            if "batting" in hist and "bowling" in hist:
+                completed.append(hist)
+            else:
+                completed.append({
+                    "innings_num": hist.get("innings_num", idx + 1),
+                    "total_runs": hist.get("total_runs", 0),
+                    "wickets": hist.get("wickets", 0),
+                    "overs": hist.get("overs", "0.0"),
+                    "legal_balls": hist.get("legal_balls", 0),
+                    "batting": [],
+                    "bowling": [],
+                    "fall_of_wickets": [],
+                })
+
+        active = self._format_scorecard_snapshot(
+            innings_num=self.innings,
+            total_runs=self.current_score,
+            wickets=self.wickets,
+            over=self.over,
+            ball=self.ball,
+            legal_balls=self.legal_balls,
+            batting_sc=self.batting_scorecard,
+            bowling_sc=self.bowling_scorecard,
+            fow=self.fall_of_wickets,
+            extras=self.extras,
+            target=self.target,
+        )
+        return {
+            "match_id": self.match_id,
+            "format": self.format,
+            "team1": self.team1,
+            "team2": self.team2,
+            "venue": self.venue,
+            "current_innings": self.innings,
+            "is_completed": self.is_completed,
+            "striker": self.striker,
+            "non_striker": self.non_striker,
+            "current_bowler": self.current_bowler,
+            "partnership": {"runs": self.partnership_runs, "balls": self.partnership_balls},
+            "innings": completed + [active],
+        }
+
     def start_next_innings(self, target: Optional[int] = None) -> None:
         """Transitions match state to the subsequent innings."""
-        self.innings_history.append({
-            "innings_num": self.innings,
-            "total_runs": self.current_score,
-            "wickets": self.wickets,
-            "overs": f"{self.over}.{self.ball}",
-            "legal_balls": self.legal_balls
-        })
+        self.innings_history.append(
+            self._format_scorecard_snapshot(
+                innings_num=self.innings,
+                total_runs=self.current_score,
+                wickets=self.wickets,
+                over=self.over,
+                ball=self.ball,
+                legal_balls=self.legal_balls,
+                batting_sc=self.batting_scorecard,
+                bowling_sc=self.bowling_scorecard,
+                fow=self.fall_of_wickets,
+                extras=self.extras,
+                target=self.target,
+            )
+        )
 
         self.innings += 1
         if target is not None:
@@ -393,5 +540,9 @@ class MatchStateManager:
         self.is_completed = False
         self.partnership_runs = 0
         self.partnership_balls = 0
+        self.batting_scorecard = {}
+        self.bowling_scorecard = {}
+        self.fall_of_wickets = []
+        self.extras = {"wide": 0, "noball": 0, "bye": 0, "legbye": 0, "total": 0}
         self.striker, self.non_striker = "Striker", "Non-striker"
         self.current_bowler = "Bowler"

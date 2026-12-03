@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Optional, List, Dict, Any
 
@@ -36,6 +36,11 @@ from pitchiq.engine.match_selector import discover_all_sources
 from pitchiq.engine.analyst_posts import analyst_feed
 from pitchiq.engine.accumulator import match_accumulator
 from pitchiq.engine.persistence import runtime_store
+from pitchiq.engine.coach_report import (
+    generate_coach_report,
+    render_coach_report_html,
+    render_coach_report_markdown,
+)
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
@@ -157,14 +162,45 @@ async def audit_log_middleware(request: Request, call_next):
 class ManualBallRequest(BaseModel):
     batter: str = "Striker"
     bowler: str = "Bowler"
+    non_striker: Optional[str] = None
     runs_batter: int = Field(0, ge=0, le=6)
     extra_runs: int = Field(0, ge=0, le=7)
     extra_type: Optional[str] = None # "wide", "noball", "bye", "legbye"
     is_wicket: bool = False
     wicket_kind: str = ""
     dismissed_player: str = ""
+    new_batter: Optional[str] = None
     batter_hand: str = "RHB"
     bowler_type: str = "Right-arm Pace"
+    shot_zone: Optional[str] = None
+    shot_type: Optional[str] = None
+    pitch_length: Optional[str] = None
+    pitch_line: Optional[str] = None
+    speed_kmh: Optional[float] = None
+    commentary: Optional[str] = None
+
+class ManualBallEditRequest(BaseModel):
+    batter: Optional[str] = None
+    bowler: Optional[str] = None
+    non_striker: Optional[str] = None
+    runs_batter: Optional[int] = Field(None, ge=0, le=6)
+    extra_runs: Optional[int] = Field(None, ge=0, le=7)
+    extra_type: Optional[str] = None
+    is_wicket: Optional[bool] = None
+    wicket_kind: Optional[str] = None
+    dismissed_player: Optional[str] = None
+    new_batter: Optional[str] = None
+    batter_hand: Optional[str] = None
+    bowler_type: Optional[str] = None
+    shot_zone: Optional[str] = None
+    shot_type: Optional[str] = None
+    pitch_length: Optional[str] = None
+    pitch_line: Optional[str] = None
+    speed_kmh: Optional[float] = None
+    commentary: Optional[str] = None
+
+class InningsTransitionRequest(BaseModel):
+    target: Optional[int] = Field(None, ge=0)
 
 class AdapterSwitchRequest(BaseModel):
     adapter_type: str  # "REPLAY", "MANUAL", "HTTP_POLL"
@@ -377,36 +413,280 @@ async def websocket_live_endpoint(websocket: WebSocket):
     except WebSocketDisconnect:
         live_feed.disconnect(websocket)
 
-# Manual Live Scorer Endpoints
+# Manual Live Scorer & Grassroots Coaching Endpoints
 @app.post("/api/scorer/submit")
 async def submit_manual_ball(req: ManualBallRequest):
     """Submits a delivery from the manual live scorer and pushes through prediction pipeline."""
+    if live_feed.adapter_type != "MANUAL":
+        await live_feed.switch_adapter("MANUAL", match_id=live_feed.manual_scorer.match_id)
     deliv = live_feed.manual_scorer.submit_ball(
         batter=req.batter,
         bowler=req.bowler,
+        non_striker=req.non_striker,
         runs_batter=req.runs_batter,
         extra_runs=req.extra_runs,
         extra_type=req.extra_type,
         is_wicket=req.is_wicket,
         wicket_kind=req.wicket_kind,
         dismissed_player=req.dismissed_player,
+        new_batter=req.new_batter,
         batter_hand=req.batter_hand,
         bowler_type=req.bowler_type,
+        shot_zone=req.shot_zone,
+        shot_type=req.shot_type,
+        pitch_length=req.pitch_length,
+        pitch_line=req.pitch_line,
+        speed_kmh=req.speed_kmh,
+        commentary=req.commentary,
         enqueue=False,
     )
     # Process immediately
     packet = await live_feed.process_delivery(deliv)
-    return {"success": True, "delivery": deliv.dict(), "pipeline_packet": packet}
+    live_feed.manual_scorer.record_last_win_prob(
+        (packet.get("simulation") or {}).get("win_probability")
+    )
+    deliv_out = deliv.model_dump() if hasattr(deliv, "model_dump") else deliv.dict()
+    return {
+        "success": True,
+        "delivery": deliv_out,
+        "pipeline_packet": packet,
+        "scorecard": live_feed.manual_scorer.state_mgr.get_full_scorecard(),
+    }
+
+@app.post("/api/scorer/undo")
+async def undo_manual_ball():
+    """Removes the last scored ball and deterministically recomputes match state & timeline."""
+    try:
+        res = live_feed.manual_scorer.undo_last_ball()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    await live_feed.resync_manual_deliveries(res["deliveries"])
+    return {
+        "success": True,
+        "deliveries_count": len(res["deliveries"]),
+        "scorecard": res["scorecard"],
+    }
+
+@app.put("/api/scorer/ball/{ball_index}")
+async def edit_manual_ball(ball_index: int, req: ManualBallEditRequest):
+    """Corrects an earlier delivery (1-based sequence) and replays full state under MCC laws."""
+    updates = req.model_dump(exclude_unset=True) if hasattr(req, "model_dump") else req.dict(exclude_unset=True)
+    try:
+        res = live_feed.manual_scorer.edit_ball(ball_index, updates)
+    except IndexError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    await live_feed.resync_manual_deliveries(res["deliveries"])
+    return {
+        "success": True,
+        "edited_index": ball_index,
+        "deliveries_count": len(res["deliveries"]),
+        "scorecard": res["scorecard"],
+    }
+
+@app.post("/api/scorer/innings/complete")
+async def complete_scorer_innings(req: Optional[InningsTransitionRequest] = None):
+    """Ends current innings and starts the next innings (auto-sets target = score + 1 if omitted)."""
+    target_val = req.target if req else None
+    sc = live_feed.manual_scorer.start_next_innings(target=target_val)
+    return {"success": True, "scorecard": sc}
+
+@app.get("/api/scorer/scorecard")
+async def get_scorer_scorecard():
+    """Returns full batting, bowling, extras, FOW scorecard and editable delivery list."""
+    sc = live_feed.manual_scorer.state_mgr.get_full_scorecard()
+    deliveries_out = [
+        {
+            "ball_index": idx + 1,
+            "innings": d.innings,
+            "over_ball": f"{d.over}.{d.ball}",
+            "batter": d.batter,
+            "bowler": d.bowler,
+            "runs_batter": d.runs_batter,
+            "runs_extras": d.runs_extras,
+            "extra_type": d.extra_type,
+            "total_runs": d.total_runs,
+            "is_wicket": d.is_wicket,
+            "wicket_kind": d.wicket_kind,
+            "shot_zone": d.shot_zone,
+            "pitch_length": d.pitch_length,
+        }
+        for idx, d in enumerate(live_feed.manual_scorer.state_mgr.deliveries)
+    ]
+    return {"scorecard": sc, "deliveries": deliveries_out}
+
+@app.get("/api/scorer/matches")
+async def list_saved_scored_matches(limit: int = 30):
+    """Lists saved grassroots matches persisted in SQLite WAL."""
+    return {"matches": runtime_store.list_scored_matches(limit=limit)}
+
+@app.post("/api/scorer/load/{match_id}")
+async def load_saved_scored_match(match_id: str):
+    """Loads a persisted grassroots match back into ManualScorer and timeline."""
+    try:
+        rebuilt = live_feed.manual_scorer.load_from_store(match_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    if live_feed.adapter_type != "MANUAL":
+        await live_feed.switch_adapter("MANUAL", match_id=match_id)
+    live_feed.current_match_id = match_id
+    live_feed.current_format = live_feed.manual_scorer.format
+    await live_feed.resync_manual_deliveries(rebuilt)
+    return {
+        "success": True,
+        "match_id": match_id,
+        "deliveries_count": len(rebuilt),
+        "scorecard": live_feed.manual_scorer.state_mgr.get_full_scorecard(),
+    }
 
 @app.post("/api/scorer/reset")
-async def reset_manual_scorer(match_id: str = "LIVE_MATCH_01", target: int = 0):
-    live_feed.manual_scorer = ManualScorerAdapter(match_id=match_id, target=target)
+async def reset_manual_scorer(
+    match_id: str = "LIVE_MATCH_01",
+    target: int = 0,
+    format: str = "T20",
+    team1: str = "Home XI",
+    team2: str = "Visitors XI",
+    venue: str = "Academy Ground",
+):
+    live_feed.manual_scorer = ManualScorerAdapter(
+        match_id=match_id,
+        target=target,
+        format=format,
+        team1=team1,
+        team2=team2,
+        venue=venue,
+        persist=True,
+    )
     if live_feed.adapter_type == "MANUAL":
         live_feed.adapter = live_feed.manual_scorer
+        live_feed.current_match_id = match_id
+        live_feed.current_format = live_feed.manual_scorer.format
         live_feed.win_prob_history = [50.0]
         live_feed.last_win_prob = 0.5
-        match_accumulator.reset({"match_id": match_id, "adapter_type": "MANUAL"})
-    return {"success": True, "match_id": match_id, "target": target}
+        match_accumulator.reset({
+            "match_id": match_id,
+            "format": live_feed.manual_scorer.format,
+            "team1": team1,
+            "team2": team2,
+            "venue": venue,
+            "adapter_type": "MANUAL",
+        })
+    return {
+        "success": True,
+        "match_id": match_id,
+        "target": target,
+        "format": live_feed.manual_scorer.format,
+        "team1": team1,
+        "team2": team2,
+        "venue": venue,
+    }
+
+def _resolve_coach_report_inputs(match_id: Optional[str] = None):
+    """Resolves deliveries, metadata, and timeline frames for Coach Report generation."""
+    if match_id:
+        saved = runtime_store.get_scored_match(match_id)
+        if saved:
+            tmp = ManualScorerAdapter(
+                match_id=saved["match_id"],
+                format=saved.get("format", "T20"),
+                target=int(saved.get("target") or 0),
+                team1=saved.get("team1", "Home XI"),
+                team2=saved.get("team2", "Visitors XI"),
+                venue=saved.get("venue", "Academy Ground"),
+                persist=False,
+            )
+            tmp.action_log = list(saved.get("actions") or [])
+            rebuilt = tmp._replay_action_log()
+            ball_wps = [
+                act.get("win_probability")
+                for act in tmp.action_log
+                if act.get("kind") == "BALL"
+            ]
+            deliveries = []
+            for idx, d_obj in enumerate(rebuilt):
+                d_row = d_obj.model_dump() if hasattr(d_obj, "model_dump") else d_obj.dict()
+                if idx < len(ball_wps) and ball_wps[idx] is not None:
+                    d_row["_win_probability"] = ball_wps[idx]
+                deliveries.append(d_row)
+            frames = match_accumulator.timelines_by_mode.get("MANUAL", []) if live_feed.manual_scorer.match_id == match_id else None
+            meta = {
+                "match_id": saved["match_id"],
+                "format": saved.get("format", "T20"),
+                "team1": saved.get("team1", "Home XI"),
+                "team2": saved.get("team2", "Visitors XI"),
+                "venue": saved.get("venue", "Academy Ground"),
+                "provenance": "MANUAL_SCORED",
+            }
+            return deliveries, meta, frames
+
+        if research_engine.is_ready():
+            details = research_engine.get_match_details(match_id)
+            if details:
+                info = details.get("match_info") or {}
+                raw_delivs = details.get("deliveries") or []
+                meta = {
+                    "match_id": match_id,
+                    "format": info.get("format", "T20"),
+                    "team1": info.get("team1", "Team 1"),
+                    "team2": info.get("team2", "Team 2"),
+                    "venue": info.get("venue", "Stadium"),
+                    "provenance": "HISTORICAL_DB",
+                }
+                return raw_delivs, meta, None
+
+    # Default: active manual scorer deliveries if any, else active timeline frames
+    if live_feed.manual_scorer.state_mgr.deliveries and (
+        live_feed.adapter_type == "MANUAL" or not match_accumulator.timeline
+    ):
+        ms = live_feed.manual_scorer
+        frames = match_accumulator.timelines_by_mode.get("MANUAL", [])
+        meta = {
+            "match_id": ms.match_id,
+            "format": ms.format,
+            "team1": ms.team1,
+            "team2": ms.team2,
+            "venue": ms.venue,
+            "provenance": "MANUAL_SCORED",
+        }
+        return ms.state_mgr.deliveries, meta, frames
+
+    tl = match_accumulator.timeline
+    ctx = dict(match_accumulator.match_context or {})
+    meta = {
+        "match_id": ctx.get("match_id") or live_feed.current_match_id or "ACTIVE_MATCH",
+        "format": ctx.get("format") or live_feed.current_format or "T20",
+        "team1": ctx.get("team1") or live_feed.current_team1 or "Team 1",
+        "team2": ctx.get("team2") or live_feed.current_team2 or "Team 2",
+        "venue": ctx.get("venue") or live_feed.current_venue or "Stadium",
+        "provenance": live_feed.provenance_badge,
+    }
+    return [], meta, tl
+
+@app.get("/api/coach/report")
+async def get_coach_report(match_id: Optional[str] = None):
+    """Generates an evidence-backed post-match coaching & scouting report from recorded deliveries."""
+    deliveries, meta, frames = _resolve_coach_report_inputs(match_id=match_id)
+    return generate_coach_report(deliveries, match_meta=meta, timeline_frames=frames)
+
+@app.get("/api/coach/report/export")
+async def export_coach_report(match_id: Optional[str] = None, format: str = "md"):
+    """Exports the Coach Report as downloadable Markdown (.md), printable HTML (.html), or JSON."""
+    deliveries, meta, frames = _resolve_coach_report_inputs(match_id=match_id)
+    report = generate_coach_report(deliveries, match_meta=meta, timeline_frames=frames)
+    safe_mid = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in str(meta.get("match_id", "match")))
+    fmt = format.strip().lower()
+    if fmt in ("md", "markdown"):
+        md_text = render_coach_report_markdown(report)
+        return Response(
+            content=md_text,
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="pitchiq_coach_report_{safe_mid}.md"'},
+        )
+    if fmt == "html":
+        html_text = render_coach_report_html(report)
+        return HTMLResponse(content=html_text)
+    if fmt == "json":
+        return JSONResponse(content=report)
+    raise HTTPException(status_code=422, detail="Unsupported export format. Choose 'md', 'html', or 'json'.")
 
 @app.post("/api/adapter/switch")
 async def switch_adapter_endpoint(req: AdapterSwitchRequest):

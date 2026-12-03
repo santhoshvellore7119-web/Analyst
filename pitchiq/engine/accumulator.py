@@ -115,6 +115,18 @@ class MatchAccumulator:
         tl = self.timelines_by_mode.get(target_mode, [])
         return tl[-1] if tl else None
 
+    def replace_mode_frames(self, mode: str, packets: List[Dict[str, Any]]) -> None:
+        """Rebuilds the timeline for a given mode (used after scorer undo/edit corrections)."""
+        target_mode = str(mode or "MANUAL").upper()
+        self.timelines_by_mode[target_mode] = []
+        self._seq_maps_by_mode[target_mode] = {}
+        prev_mode = self.active_mode
+        for pkt in packets:
+            pkt_copy = dict(pkt)
+            pkt_copy["adapter_type"] = target_mode
+            self.record_frame(pkt_copy)
+        self.active_mode = target_mode if packets else prev_mode
+
     def get_index_summary(self, limit: int = 120, mode: Optional[str] = None) -> List[Dict[str, Any]]:
         target_mode = str(mode or self.active_mode).upper()
         tl = self.timelines_by_mode.get(target_mode, [])

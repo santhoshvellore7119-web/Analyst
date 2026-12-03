@@ -1161,10 +1161,10 @@
             </div>
 
             <!-- Scorer Matchup Form -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
               <div>
                 <label class="text-xs text-slate-400 font-medium">Striker Name:</label>
-                <input type="text" id="scorer-batter" value="V Kohli" class="w-full mt-1 bg-surface-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500">
+                <input type="text" id="scorer-batter" value="Batter 1" class="w-full mt-1 bg-surface-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500">
               </div>
               <div>
                 <label class="text-xs text-slate-400 font-medium">Batter Hand:</label>
@@ -1175,7 +1175,7 @@
               </div>
               <div>
                 <label class="text-xs text-slate-400 font-medium">Bowler Name:</label>
-                <input type="text" id="scorer-bowler" value="JJ Bumrah" class="w-full mt-1 bg-surface-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500">
+                <input type="text" id="scorer-bowler" value="Bowler 1" class="w-full mt-1 bg-surface-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500">
               </div>
               <div>
                 <label class="text-xs text-slate-400 font-medium">Bowler Style:</label>
@@ -1185,6 +1185,30 @@
                   <option value="Off-spin">Off-spin</option>
                   <option value="Leg-spin">Leg-spin</option>
                   <option value="Left-arm Spin">Left-arm Spin</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 font-medium">Shot Zone (Optional):</label>
+                <select id="scorer-shot-zone" class="w-full mt-1 bg-surface-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500">
+                  <option value="">Untagged</option>
+                  <option value="Extra Cover">Extra Cover</option>
+                  <option value="Mid-Off">Mid-Off</option>
+                  <option value="Mid-On">Mid-On</option>
+                  <option value="Midwicket">Midwicket</option>
+                  <option value="Square Leg">Square Leg</option>
+                  <option value="Fine Leg">Fine Leg</option>
+                  <option value="Backward Point">Backward Point</option>
+                  <option value="Third Man">Third Man</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 font-medium">Pitch Length (Optional):</label>
+                <select id="scorer-pitch-length" class="w-full mt-1 bg-surface-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-brand-500">
+                  <option value="">Untagged</option>
+                  <option value="Yorker">Yorker</option>
+                  <option value="Full">Full</option>
+                  <option value="Good">Good</option>
+                  <option value="Short">Short</option>
                 </select>
               </div>
             </div>
@@ -1236,6 +1260,24 @@
                 </button>
               </div>
               <div id="commentary-ingest-status" class="text-[11px] text-slate-400"></div>
+            </div>
+
+            <!-- Grassroots Scorer Corrections, Scorecard & Exportable Coach Report -->
+            <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-white">Grassroots Scorecard, Corrections &amp; Coach Report</span>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="undoLastBall()" class="px-3 py-1.5 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 rounded-lg text-xs font-bold transition">Undo Last Ball</button>
+                  <button onclick="completeScorerInnings()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition">Next Innings</button>
+                  <button onclick="loadCoachReportPreview()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition">Generate Coach Report</button>
+                  <a href="/api/coach/report/export?format=html" target="_blank" class="px-3 py-1.5 bg-sky-600/20 hover:bg-sky-600/30 text-sky-300 border border-sky-500/30 rounded-lg text-xs font-semibold transition">Print / PDF View</a>
+                  <a href="/api/coach/report/export?format=md" class="px-3 py-1.5 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold transition">Export .MD</a>
+                </div>
+              </div>
+              <div id="scorer-scorecard-panel" class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs text-slate-300">
+                <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 text-slate-500 italic">Scorecard updates automatically as deliveries are recorded.</div>
+                <div id="coach-report-preview" class="p-3 rounded-lg bg-surface-950 border border-slate-800 text-slate-500 italic">Click "Generate Coach Report" for evidence-backed dismissal patterns, concession zones &amp; training priorities.</div>
+              </div>
             </div>
           </div>
         </section>
@@ -3372,10 +3414,12 @@
     }
 
     async function submitBallAction(runsBatter, runsExtra, extraType, isWicket, wicketKind) {
-      const batter = (document.getElementById('scorer-batter') ? document.getElementById('scorer-batter').value.trim() : 'Striker') || 'Striker';
-      const bowler = (document.getElementById('scorer-bowler') ? document.getElementById('scorer-bowler').value.trim() : 'Bowler') || 'Bowler';
+      const batter = (document.getElementById('scorer-batter') ? document.getElementById('scorer-batter').value.trim() : 'Batter 1') || 'Batter 1';
+      const bowler = (document.getElementById('scorer-bowler') ? document.getElementById('scorer-bowler').value.trim() : 'Bowler 1') || 'Bowler 1';
       const batterHand = document.getElementById('scorer-batter-hand') ? document.getElementById('scorer-batter-hand').value : 'RHB';
       const bowlerType = document.getElementById('scorer-bowler-type') ? document.getElementById('scorer-bowler-type').value : 'Right-arm Pace';
+      const shotZone = document.getElementById('scorer-shot-zone') ? document.getElementById('scorer-shot-zone').value : '';
+      const pitchLength = document.getElementById('scorer-pitch-length') ? document.getElementById('scorer-pitch-length').value : '';
 
       try {
         const res = await fetch('/api/scorer/submit', {
@@ -3390,15 +3434,115 @@
             is_wicket: isWicket,
             wicket_kind: wicketKind || (isWicket ? 'caught' : ''),
             batter_hand: batterHand,
-            bowler_type: bowlerType
+            bowler_type: bowlerType,
+            shot_zone: shotZone || null,
+            pitch_length: pitchLength || null
           })
         });
         const data = await res.json();
         if (data.success && data.pipeline_packet) {
           handleLiveDelivery(data.pipeline_packet);
         }
+        refreshScorerScorecard();
       } catch (e) {
         console.error('Submit ball error:', e);
+      }
+    }
+
+    async function undoLastBall() {
+      try {
+        const res = await fetch('/api/scorer/undo', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          refreshScorerScorecard();
+          loadCoachReportPreview();
+        }
+      } catch (e) {
+        console.error('undoLastBall failed:', e);
+      }
+    }
+
+    async function editBallRunsPrompt(ballIdx, currentRuns) {
+      const nextVal = prompt(`Edit batter runs for delivery #${ballIdx} (0-6):`, String(currentRuns));
+      if (nextVal === null) return;
+      const parsed = parseInt(nextVal, 10);
+      if (isNaN(parsed) || parsed < 0 || parsed > 6) return;
+      try {
+        const res = await fetch(`/api/scorer/ball/${ballIdx}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ runs_batter: parsed }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          refreshScorerScorecard();
+          loadCoachReportPreview();
+        }
+      } catch (e) {
+        console.error('editBallRunsPrompt failed:', e);
+      }
+    }
+
+    async function completeScorerInnings() {
+      try {
+        const res = await fetch('/api/scorer/innings/complete', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          refreshScorerScorecard();
+        }
+      } catch (e) {
+        console.error('completeScorerInnings failed:', e);
+      }
+    }
+
+    async function refreshScorerScorecard() {
+      const panel = document.getElementById('scorer-scorecard-panel');
+      if (!panel) return;
+      try {
+        const res = await fetch('/api/scorer/scorecard');
+        const data = await res.json();
+        const sc = data.scorecard || {};
+        const innList = sc.innings || [];
+        const activeInn = innList[innList.length - 1] || {};
+        const delivs = (data.deliveries || []).slice(-6).reverse();
+        const batHtml = (activeInn.batting || []).map(b =>
+          `<div class="flex justify-between border-b border-slate-800/60 py-1"><span>${b.batter} (${b.dismissal})</span><span class="font-mono font-bold text-white">${b.runs} (${b.balls})</span></div>`
+        ).join('') || '<div class="text-slate-500 italic">No batting entries yet.</div>';
+        const ballHtml = delivs.map(d =>
+          `<button onclick="editBallRunsPrompt(${d.ball_index}, ${d.runs_batter})" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono">#${d.ball_index} (${d.over_ball}): ${d.total_runs}r${d.is_wicket ? ' W' : ''}</button>`
+        ).join(' ');
+        panel.firstElementChild.innerHTML = `
+          <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
+            <div class="flex justify-between font-bold text-white">
+              <span>Innings ${sc.current_innings || 1}: ${activeInn.total_runs || 0}/${activeInn.wickets || 0} (${activeInn.overs || '0.0'} ov)</span>
+              <span class="text-brand-400">CRR ${activeInn.crr || 0}</span>
+            </div>
+            <div>${batHtml}</div>
+            <div class="pt-1 flex flex-wrap gap-1"><span class="text-slate-400 text-[11px]">Click ball to edit:</span> ${ballHtml}</div>
+          </div>`;
+      } catch (e) {
+        console.error('refreshScorerScorecard error:', e);
+      }
+    }
+
+    async function loadCoachReportPreview() {
+      const box = document.getElementById('coach-report-preview');
+      if (!box) return;
+      try {
+        const res = await fetch('/api/coach/report');
+        const rep = await res.json();
+        if (!rep.ready) {
+          box.innerHTML = `<div class="text-slate-500 italic">${rep.message || 'No deliveries recorded yet.'}</div>`;
+          return;
+        }
+        const recs = (rep.recommendations || []).map(r => `<li>• ${r}</li>`).join('');
+        box.innerHTML = `
+          <div class="space-y-1.5 text-xs">
+            <div class="font-bold text-teal-400">Coach Insights (${rep.match_overview.deliveries_analyzed} balls · ${rep.match_overview.provenance})</div>
+            <ul class="space-y-1 text-slate-200">${recs}</ul>
+          </div>`;
+      } catch (e) {
+        console.error('loadCoachReportPreview failed:', e);
       }
     }
 

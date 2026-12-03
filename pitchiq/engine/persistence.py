@@ -79,6 +79,20 @@ class RuntimeStore:
                         signed_edge_score REAL NOT NULL,
                         created_at REAL NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS scored_matches (
+                        match_id TEXT PRIMARY KEY,
+                        format TEXT NOT NULL,
+                        team1 TEXT NOT NULL,
+                        team2 TEXT NOT NULL,
+                        venue TEXT NOT NULL,
+                        target INTEGER NOT NULL DEFAULT 0,
+                        current_innings INTEGER NOT NULL DEFAULT 1,
+                        status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+                        actions_json TEXT NOT NULL DEFAULT '[]',
+                        summary_json TEXT NOT NULL DEFAULT '{}',
+                        created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL
+                    );
                     """
                 )
                 conn.commit()
@@ -188,6 +202,103 @@ class RuntimeStore:
                     (int(limit),),
                 ).fetchall()
                 return [dict(r) for r in reversed(rows)]
+            finally:
+                conn.close()
+
+    # --- Grassroots Scored Matches ---
+    def save_scored_match(self, record: Dict[str, Any]) -> Dict[str, Any]:
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                existing = conn.execute(
+                    "SELECT created_at FROM scored_matches WHERE match_id = ?",
+                    (str(record["match_id"]),),
+                ).fetchone()
+                created_at = float(existing["created_at"]) if existing else float(record.get("created_at", now))
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO scored_matches
+                    (match_id, format, team1, team2, venue, target, current_innings, status, actions_json, summary_json, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(record["match_id"]),
+                        str(record.get("format", "T20")),
+                        str(record.get("team1", "Team A")),
+                        str(record.get("team2", "Team B")),
+                        str(record.get("venue", "Academy Ground")),
+                        int(record.get("target", 0) or 0),
+                        int(record.get("current_innings", 1) or 1),
+                        str(record.get("status", "IN_PROGRESS")),
+                        json.dumps(record.get("actions", [])),
+                        json.dumps(record.get("summary", {})),
+                        created_at,
+                        now,
+                    ),
+                )
+                conn.commit()
+                out = dict(record)
+                out["created_at"] = created_at
+                out["updated_at"] = now
+                return out
+            finally:
+                conn.close()
+
+    def get_scored_match(self, match_id: str) -> Optional[Dict[str, Any]]:
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT * FROM scored_matches WHERE match_id = ?",
+                    (str(match_id),),
+                ).fetchone()
+                if not row:
+                    return None
+                return {
+                    "match_id": row["match_id"],
+                    "format": row["format"],
+                    "team1": row["team1"],
+                    "team2": row["team2"],
+                    "venue": row["venue"],
+                    "target": row["target"],
+                    "current_innings": row["current_innings"],
+                    "status": row["status"],
+                    "actions": json.loads(row["actions_json"] or "[]"),
+                    "summary": json.loads(row["summary_json"] or "{}"),
+                    "created_at": row["created_at"],
+                    "updated_at": row["updated_at"],
+                }
+            finally:
+                conn.close()
+
+    def list_scored_matches(self, limit: int = 50) -> List[Dict[str, Any]]:
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    "SELECT match_id, format, team1, team2, venue, target, current_innings, status, actions_json, summary_json, created_at, updated_at FROM scored_matches ORDER BY updated_at DESC LIMIT ?",
+                    (int(limit),),
+                ).fetchall()
+                out: List[Dict[str, Any]] = []
+                for row in rows:
+                    actions = json.loads(row["actions_json"] or "[]")
+                    ball_count = sum(1 for a in actions if a.get("kind") == "BALL")
+                    out.append({
+                        "match_id": row["match_id"],
+                        "format": row["format"],
+                        "team1": row["team1"],
+                        "team2": row["team2"],
+                        "venue": row["venue"],
+                        "target": row["target"],
+                        "current_innings": row["current_innings"],
+                        "status": row["status"],
+                        "balls_recorded": ball_count,
+                        "summary": json.loads(row["summary_json"] or "{}"),
+                        "created_at": row["created_at"],
+                        "updated_at": row["updated_at"],
+                    })
+                return out
             finally:
                 conn.close()
 

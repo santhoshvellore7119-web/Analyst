@@ -1,0 +1,742 @@
+"""
+Evidence-Backed Post-Match & Scouting Coach Report Generator.
+
+Generates structured batting, bowling, concession-zone, phase-efficiency, turning-point,
+and multi-session progression reports grounded strictly in recorded deliveries. Never
+fabricates speed, tracking, or player statistics when telemetry fields are absent.
+"""
+
+from __future__ import annotations
+
+import html
+import time
+from collections import defaultdict
+from typing import Any, Dict, List, Optional
+
+from pitchiq.engine.persistence import runtime_store
+
+
+def _delivery_to_dict(item: Any) -> Dict[str, Any]:
+    if hasattr(item, "model_dump"):
+        return item.model_dump()
+    if hasattr(item, "dict"):
+        return item.dict()
+    if isinstance(item, dict):
+        if "delivery" in item and isinstance(item["delivery"], dict):
+            merged = dict(item["delivery"])
+            merged["_win_probability"] = (item.get("simulation") or {}).get("win_probability")
+            merged["_ball_seq"] = item.get("ball_seq", merged.get("ball_seq"))
+            return merged
+        return dict(item)
+    return {}
+
+
+def _phase_bucket(fmt: str, over_num: int, phase_val: Optional[str]) -> str:
+    if phase_val:
+        return str(phase_val).lower()
+    fmt_u = str(fmt or "T20").upper()
+    if fmt_u in ("T20", "IPL"):
+        if over_num < 6:
+            return "powerplay"
+        if over_num < 15:
+            return "middle"
+        return "death"
+    if fmt_u == "ODI":
+        if over_num < 10:
+            return "powerplay_1"
+        if over_num < 40:
+            return "middle"
+        return "death"
+    return "session"
+
+
+def _compute_multi_match_player_trends(
+    current_match_id: str,
+    player_names: List[str],
+) -> List[Dict[str, Any]]:
+    """Aggregates player stats across saved grassroots matches in RuntimeStore."""
+    if not player_names:
+        return []
+    wanted = {p for p in player_names if p and p not in ("Striker", "Non-striker", "Bowler")}
+    if not wanted:
+        return []
+
+    saved_list = runtime_store.list_scored_matches(limit=50)
+    stats: Dict[str, Dict[str, Any]] = {}
+
+    from pitchiq.engine.adapters import ManualScorerAdapter
+
+    for meta in saved_list:
+        mid = meta["match_id"]
+        full = runtime_store.get_scored_match(mid)
+        if not full or not full.get("actions"):
+            continue
+        tmp = ManualScorerAdapter(
+            match_id=mid,
+            format=full.get("format", "T20"),
+            target=int(full.get("target") or 0),
+            team1=full.get("team1", "Team 1"),
+            team2=full.get("team2", "Team 2"),
+            venue=full.get("venue", "Academy Ground"),
+            persist=False,
+        )
+        tmp.action_log = list(full.get("actions") or [])
+        deliveries = [_delivery_to_dict(d) for d in tmp._replay_action_log()]
+        seen_batter_in_match = set()
+        seen_bowler_in_match = set()
+
+        for d in deliveries:
+            batter = str(d.get("batter") or "")
+            bowler = str(d.get("bowler") or "")
+            extra_type = str(d.get("extra_type") or "").lower()
+            is_wide = "wide" in extra_type
+            is_legal = bool(d.get("is_legal", not is_wide and "noball" not in extra_type))
+            rb = int(d.get("runs_batter", 0) or 0)
+            tot = int(d.get("total_runs", 0) or 0)
+
+            if batter in wanted:
+                row = stats.setdefault(
+                    batter,
+                    {
+                        "player": batter,
+                        "role_seen": "Batter",
+                        "matches": 0,
+                        "runs": 0,
+                        "balls_faced": 0,
+                        "dots_faced": 0,
+                        "boundaries": 0,
+                        "dismissals": 0,
+                        "dismissal_modes": defaultdict(int),
+                        "balls_bowled": 0,
+                        "runs_conceded": 0,
+                        "wickets_taken": 0,
+                    },
+                )
+                if mid not in seen_batter_in_match:
+                    row["matches"] += 1
+                    seen_batter_in_match.add(mid)
+                row["runs"] += rb
+                if not is_wide:
+                    row["balls_faced"] += 1
+                    if tot == 0 and rb == 0:
+                        row["dots_faced"] += 1
+                if rb in (4, 6):
+                    row["boundaries"] += 1
+                if d.get("is_wicket") and (d.get("dismissed_player") or batter) == batter:
+                    row["dismissals"] += 1
+                    kind = str(d.get("wicket_kind") or "out").strip()
+                    btype = str(d.get("bowler_type") or "").strip()
+                    key = f"{kind} ({btype})" if btype else kind
+                    row["dismissal_modes"][key] += 1
+
+            if bowler in wanted:
+                row = stats.setdefault(
+                    bowler,
+                    {
+                        "player": bowler,
+                        "role_seen": "Bowler",
+                        "matches": 0,
+                        "runs": 0,
+                        "balls_faced": 0,
+                        "dots_faced": 0,
+                        "boundaries": 0,
+                        "dismissals": 0,
+                        "dismissal_modes": defaultdict(int),
+                        "balls_bowled": 0,
+                        "runs_conceded": 0,
+                        "wickets_taken": 0,
+                    },
+                )
+                if mid not in seen_bowler_in_match and mid not in seen_batter_in_match:
+                    row["matches"] += 1
+                seen_bowler_in_match.add(mid)
+                if row["balls_faced"] > 0 and row["role_seen"] == "Bowler":
+                    row["role_seen"] = "All-Rounder"
+                if is_legal:
+                    row["balls_bowled"] += 1
+                if "bye" not in extra_type or "noball" in extra_type:
+                    row["runs_conceded"] += tot
+                wk = str(d.get("wicket_kind") or "").lower()
+                if d.get("is_wicket") and "run out" not in wk:
+                    row["wickets_taken"] += 1
+
+    trends: List[Dict[str, Any]] = []
+    for p, row in sorted(stats.items(), key=lambda kv: (-kv[1]["matches"], -kv[1]["runs"])):
+        bf = row["balls_faced"]
+        bb = row["balls_bowled"]
+        trends.append({
+            "player": p,
+            "matches_recorded": row["matches"],
+            "runs": row["runs"],
+            "balls_faced": bf,
+            "strike_rate": round((row["runs"] * 100.0) / bf, 1) if bf > 0 else None,
+            "dot_pct": round((row["dots_faced"] * 100.0) / bf, 1) if bf > 0 else None,
+            "dismissals": row["dismissals"],
+            "dismissal_modes": dict(row["dismissal_modes"]),
+            "balls_bowled": bb,
+            "runs_conceded": row["runs_conceded"],
+            "wickets_taken": row["wickets_taken"],
+            "economy": round((row["runs_conceded"] * 6.0) / bb, 2) if bb > 0 else None,
+        })
+    return trends
+
+
+def generate_coach_report(
+    deliveries: List[Any],
+    match_meta: Optional[Dict[str, Any]] = None,
+    timeline_frames: Optional[List[Dict[str, Any]]] = None,
+    include_cross_match_trends: bool = True,
+) -> Dict[str, Any]:
+    """Builds an evidence-grounded Coach & Scouting Report from recorded deliveries."""
+    meta = dict(match_meta or {})
+    rows = [_delivery_to_dict(d) for d in deliveries]
+    if not rows and timeline_frames:
+        rows = [_delivery_to_dict(f) for f in timeline_frames]
+
+    if not rows:
+        return {
+            "ready": False,
+            "match_id": meta.get("match_id", "UNKNOWN"),
+            "message": "No deliveries recorded yet. Score balls or load a match to generate an evidence-backed report.",
+            "recommendations": [],
+        }
+
+    fmt = str(meta.get("format") or rows[0].get("format") or "T20").upper()
+    match_id = str(meta.get("match_id") or rows[0].get("match_id") or "LIVE_MATCH")
+    team1 = str(meta.get("team1") or "Home XI")
+    team2 = str(meta.get("team2") or "Visitors XI")
+    venue = str(meta.get("venue") or "Academy Ground")
+    provenance = str(meta.get("provenance") or rows[0].get("provider") or "MANUAL")
+
+    innings_totals: Dict[int, Dict[str, Any]] = {}
+    phase_stats: Dict[str, Dict[str, Any]] = {}
+    batting: Dict[str, Dict[str, Any]] = {}
+    bowling: Dict[str, Dict[str, Any]] = {}
+    zone_concession: Dict[str, Dict[str, int]] = defaultdict(lambda: {"runs": 0, "balls": 0, "boundaries": 0})
+    length_concession: Dict[str, Dict[str, int]] = defaultdict(lambda: {"runs": 0, "balls": 0, "wickets": 0})
+    extras_summary = {"wide": 0, "noball": 0, "bye": 0, "legbye": 0, "total": 0}
+    player_names: List[str] = []
+
+    for d in rows:
+        inn = int(d.get("innings", 1) or 1)
+        over_num = int(d.get("over", 0) or 0)
+        extra_type = str(d.get("extra_type") or "").lower()
+        is_wide = "wide" in extra_type
+        is_noball = "noball" in extra_type or "no-ball" in extra_type or "no ball" in extra_type
+        is_bye = "bye" in extra_type and "leg" not in extra_type
+        is_legbye = "legbye" in extra_type or "leg-bye" in extra_type
+        is_legal = bool(d.get("is_legal", not (is_wide or is_noball)))
+
+        rb = int(d.get("runs_batter", 0) or 0)
+        re = int(d.get("runs_extras", 0) or 0)
+        tot = int(d.get("total_runs", rb + re) or 0)
+        is_wkt = bool(d.get("is_wicket", False))
+        wkt_kind = str(d.get("wicket_kind") or "").strip()
+        batter = str(d.get("batter") or "Striker")
+        bowler = str(d.get("bowler") or "Bowler")
+        dismissed = str(d.get("dismissed_player") or (batter if is_wkt else ""))
+        bhand = d.get("batter_hand") or ""
+        btype = d.get("bowler_type") or ""
+        shot_zone = d.get("shot_zone")
+        pitch_len = d.get("pitch_length")
+        pitch_line = d.get("pitch_line")
+
+        if batter not in player_names:
+            player_names.append(batter)
+        if bowler not in player_names:
+            player_names.append(bowler)
+
+        # Innings summary
+        it = innings_totals.setdefault(inn, {"innings": inn, "runs": 0, "wickets": 0, "legal_balls": 0})
+        it["runs"] += tot
+        if is_wkt:
+            it["wickets"] += 1
+        if is_legal:
+            it["legal_balls"] += 1
+
+        # Extras
+        if re > 0:
+            extras_summary["total"] += re
+            if is_wide:
+                extras_summary["wide"] += re
+            elif is_noball:
+                extras_summary["noball"] += re
+            elif is_legbye:
+                extras_summary["legbye"] += re
+            elif is_bye:
+                extras_summary["bye"] += re
+
+        # Phase stats
+        ph = _phase_bucket(fmt, over_num, d.get("phase"))
+        ps = phase_stats.setdefault(ph, {"phase": ph, "runs": 0, "legal_balls": 0, "wickets": 0, "dots": 0, "boundaries": 0})
+        ps["runs"] += tot
+        if is_legal:
+            ps["legal_balls"] += 1
+            if tot == 0:
+                ps["dots"] += 1
+        if is_wkt:
+            ps["wickets"] += 1
+        if rb in (4, 6):
+            ps["boundaries"] += 1
+
+        # Batter analysis
+        bt = batting.setdefault(
+            batter,
+            {
+                "batter": batter,
+                "batter_hand": bhand,
+                "runs": 0,
+                "balls": 0,
+                "fours": 0,
+                "sixes": 0,
+                "dots": 0,
+                "is_out": False,
+                "dismissal": "not out",
+                "dismissal_evidence": None,
+                "zones": defaultdict(int),
+                "vs_bowlers": defaultdict(lambda: {"runs": 0, "balls": 0, "outs": 0}),
+            },
+        )
+        bt["runs"] += rb
+        if not is_wide:
+            bt["balls"] += 1
+            if rb == 0 and tot == 0:
+                bt["dots"] += 1
+            bt["vs_bowlers"][bowler]["runs"] += rb
+            bt["vs_bowlers"][bowler]["balls"] += 1
+        if rb == 4:
+            bt["fours"] += 1
+        elif rb == 6:
+            bt["sixes"] += 1
+        if shot_zone and rb > 0:
+            bt["zones"][str(shot_zone)] += rb
+
+        if is_wkt:
+            target_bat = dismissed or batter
+            if target_bat not in batting:
+                batting[target_bat] = {
+                    "batter": target_bat,
+                    "batter_hand": "",
+                    "runs": 0,
+                    "balls": 0,
+                    "fours": 0,
+                    "sixes": 0,
+                    "dots": 0,
+                    "is_out": False,
+                    "dismissal": "not out",
+                    "dismissal_evidence": None,
+                    "zones": defaultdict(int),
+                    "vs_bowlers": defaultdict(lambda: {"runs": 0, "balls": 0, "outs": 0}),
+                }
+            batting[target_bat]["is_out"] = True
+            kind_lbl = wkt_kind or "out"
+            batting[target_bat]["dismissal"] = (
+                f"{kind_lbl} b {bowler}".strip() if "run out" not in kind_lbl.lower() else kind_lbl
+            )
+            batting[target_bat]["dismissal_evidence"] = {
+                "over_ball": f"{over_num}.{int(d.get('ball', 1) or 1)}",
+                "bowler": bowler,
+                "bowler_type": btype or "Unknown",
+                "kind": kind_lbl,
+                "pitch_length": pitch_len,
+                "pitch_line": pitch_line,
+                "shot_zone": shot_zone,
+            }
+            if target_bat == batter:
+                bt["vs_bowlers"][bowler]["outs"] += 1
+
+        # Bowler analysis
+        bw = bowling.setdefault(
+            bowler,
+            {
+                "bowler": bowler,
+                "bowler_type": btype,
+                "legal_balls": 0,
+                "runs_conceded": 0,
+                "wickets": 0,
+                "dots": 0,
+                "boundaries_conceded": 0,
+                "wides": 0,
+                "noballs": 0,
+            },
+        )
+        if is_wide:
+            bw["runs_conceded"] += re
+            bw["wides"] += 1
+        elif is_noball:
+            bw["runs_conceded"] += rb + (1 if re >= 1 else 0)
+            bw["noballs"] += 1
+        elif is_bye or is_legbye:
+            pass
+        else:
+            bw["runs_conceded"] += tot
+
+        if is_legal:
+            bw["legal_balls"] += 1
+            if tot == 0:
+                bw["dots"] += 1
+        if rb in (4, 6):
+            bw["boundaries_conceded"] += 1
+        if is_wkt and "run out" not in wkt_kind.lower():
+            bw["wickets"] += 1
+
+        # Concession zones / lengths
+        if shot_zone:
+            zc = zone_concession[str(shot_zone)]
+            zc["runs"] += rb
+            zc["balls"] += 1
+            if rb in (4, 6):
+                zc["boundaries"] += 1
+        if pitch_len:
+            lc = length_concession[str(pitch_len)]
+            lc["runs"] += tot
+            lc["balls"] += 1
+            if is_wkt:
+                lc["wickets"] += 1
+
+    # Format phase rows
+    phases_out = []
+    for ph, ps in phase_stats.items():
+        lb = ps["legal_balls"]
+        phases_out.append({
+            "phase": ph,
+            "runs": ps["runs"],
+            "wickets": ps["wickets"],
+            "overs": f"{lb // 6}.{lb % 6}",
+            "run_rate": round((ps["runs"] * 6.0) / lb, 2) if lb > 0 else 0.0,
+            "dot_pct": round((ps["dots"] * 100.0) / lb, 1) if lb > 0 else 0.0,
+            "boundary_pct": round((ps["boundaries"] * 100.0) / lb, 1) if lb > 0 else 0.0,
+        })
+
+    # Format batting breakdown & coaching insights
+    batting_out = []
+    for name, bt in batting.items():
+        balls = bt["balls"]
+        runs = bt["runs"]
+        sr = round((runs * 100.0) / balls, 1) if balls > 0 else 0.0
+        dot_pct = round((bt["dots"] * 100.0) / balls, 1) if balls > 0 else 0.0
+        top_zone = None
+        if bt["zones"]:
+            top_zone = max(bt["zones"].items(), key=lambda kv: kv[1])[0]
+
+        notes: List[str] = []
+        if balls < 6:
+            notes.append(f"Small sample ({balls} balls faced) — combine with prior sessions before tactical changes.")
+        else:
+            if dot_pct >= 50.0:
+                notes.append(f"High dot-ball rate ({dot_pct}% across {balls} balls) — focus on early strike rotation.")
+            elif sr >= 145.0:
+                notes.append(f"High-tempo scoring ({sr} SR across {balls} balls) — clear boundary/gap access.")
+            else:
+                notes.append(f"Steady tempo ({sr} SR, {dot_pct}% dots across {balls} balls).")
+        if bt["dismissal_evidence"]:
+            ev = bt["dismissal_evidence"]
+            ctx_parts = [f"over {ev['over_ball']}", f"{ev['kind']} vs {ev['bowler']}"]
+            if ev["bowler_type"] and ev["bowler_type"] != "Unknown":
+                ctx_parts.append(f"({ev['bowler_type']})")
+            if ev.get("pitch_length"):
+                ctx_parts.append(f"length: {ev['pitch_length']}")
+            notes.append("Dismissal pattern: " + " ".join(ctx_parts) + ".")
+
+        matchup_rows = [
+            {"bowler": bname, "runs": v["runs"], "balls": v["balls"], "outs": v["outs"]}
+            for bname, v in sorted(bt["vs_bowlers"].items(), key=lambda kv: -kv[1]["balls"])
+        ]
+        batting_out.append({
+            "batter": name,
+            "runs": runs,
+            "balls": balls,
+            "fours": bt["fours"],
+            "sixes": bt["sixes"],
+            "dots": bt["dots"],
+            "strike_rate": sr,
+            "dot_pct": dot_pct,
+            "dismissal": bt["dismissal"],
+            "top_scoring_zone": top_zone,
+            "matchups": matchup_rows,
+            "coaching_notes": notes,
+        })
+
+    # Format bowling breakdown & team concession insights
+    bowling_out = []
+    for name, bw in bowling.items():
+        lb = bw["legal_balls"]
+        rc = bw["runs_conceded"]
+        econ = round((rc * 6.0) / lb, 2) if lb > 0 else 0.0
+        dot_pct = round((bw["dots"] * 100.0) / lb, 1) if lb > 0 else 0.0
+        notes = []
+        if lb < 6:
+            notes.append(f"Short spell ({lb} legal balls) — limited statistical confidence.")
+        else:
+            if dot_pct >= 45.0:
+                notes.append(f"Strong control ({dot_pct}% dot balls, {econ} economy).")
+            elif econ >= 9.5:
+                notes.append(f"Expensive spell ({econ} economy, {bw['boundaries_conceded']} boundaries conceded).")
+        if (bw["wides"] + bw["noballs"]) >= 2:
+            notes.append(f"Discipline leak: {bw['wides']} wides and {bw['noballs']} no-balls conceded.")
+        bowling_out.append({
+            "bowler": name,
+            "bowler_type": bw["bowler_type"] or "Unspecified",
+            "overs": f"{lb // 6}.{lb % 6}",
+            "legal_balls": lb,
+            "runs_conceded": rc,
+            "wickets": bw["wickets"],
+            "economy": econ,
+            "dot_pct": dot_pct,
+            "boundaries_conceded": bw["boundaries_conceded"],
+            "wides": bw["wides"],
+            "noballs": bw["noballs"],
+            "coaching_notes": notes,
+        })
+
+    # Turning points from timeline snapshots OR saved win_probability annotations
+    turning_points: List[Dict[str, Any]] = []
+    wp_source = timeline_frames if (timeline_frames and len(timeline_frames) >= 2) else rows
+    if wp_source and len(wp_source) >= 2:
+        prev_wp = None
+        for idx, entry in enumerate(wp_source):
+            if "delivery" in entry and isinstance(entry["delivery"], dict):
+                d = entry["delivery"]
+                wp = (entry.get("simulation") or {}).get("win_probability")
+                seq_num = entry.get("ball_seq", idx + 1)
+                ov_lbl = entry.get("over_ball_label") or f"{d.get('over', 0)}.{d.get('ball', 1)}"
+            else:
+                d = entry
+                wp = entry.get("_win_probability")
+                seq_num = entry.get("_ball_seq") or entry.get("ball_seq") or (idx + 1)
+                ov_lbl = f"{d.get('over', 0)}.{d.get('ball', 1)}"
+
+            if wp is not None:
+                wp_pct = round(float(wp) * 100.0, 1)
+                if prev_wp is not None:
+                    delta = round(wp_pct - prev_wp, 1)
+                    turning_points.append({
+                        "ball_seq": seq_num,
+                        "over_ball": ov_lbl,
+                        "batter": d.get("batter", ""),
+                        "bowler": d.get("bowler", ""),
+                        "runs": int(d.get("total_runs", 0) or 0),
+                        "is_wicket": bool(d.get("is_wicket", False)),
+                        "win_prob_after_pct": wp_pct,
+                        "wpa_pts": delta,
+                    })
+                prev_wp = wp_pct
+        turning_points.sort(key=lambda x: abs(x["wpa_pts"]), reverse=True)
+        turning_points = turning_points[:5]
+
+    # Highest conceding zones & lengths
+    top_zones = [
+        {"zone": z, "runs": v["runs"], "balls": v["balls"], "boundaries": v["boundaries"]}
+        for z, v in sorted(zone_concession.items(), key=lambda kv: (-kv[1]["runs"], -kv[1]["boundaries"]))[:5]
+    ]
+    top_lengths = [
+        {"length": ln, "runs": v["runs"], "balls": v["balls"], "wickets": v["wickets"]}
+        for ln, v in sorted(length_concession.items(), key=lambda kv: (-kv[1]["runs"], -kv[1]["balls"]))[:5]
+    ]
+
+    # Top-level evidence-backed coaching takeaways
+    recommendations: List[str] = []
+    if top_zones:
+        tz = top_zones[0]
+        recommendations.append(
+            f"Primary scoring leak zone: {tz['zone']} ({tz['runs']} runs, {tz['boundaries']} boundaries across {tz['balls']} tagged balls)."
+        )
+    if extras_summary["total"] > 0:
+        recommendations.append(
+            f"Extras conceded: {extras_summary['total']} runs (Wides: {extras_summary['wide']}, No-balls: {extras_summary['noball']}, Byes/LB: {extras_summary['bye'] + extras_summary['legbye']})."
+        )
+    dismissed_batters = [b for b in batting_out if any(n.startswith("Dismissal pattern:") for n in b["coaching_notes"])]
+    for db in dismissed_batters[:3]:
+        ev_note = [n for n in db["coaching_notes"] if n.startswith("Dismissal pattern:")][0]
+        recommendations.append(f"{db['batter']}: {ev_note}")
+    if not recommendations:
+        recommendations.append(
+            f"Analyzed {len(rows)} deliveries cleanly. Tag shot zones and pitch lengths on more balls to unlock spatial concession alerts."
+        )
+
+    innings_list = []
+    for inn_num in sorted(innings_totals.keys()):
+        it = innings_totals[inn_num]
+        lb = it["legal_balls"]
+        innings_list.append({
+            "innings": inn_num,
+            "score": f"{it['runs']}/{it['wickets']}",
+            "overs": f"{lb // 6}.{lb % 6}",
+            "crr": round((it["runs"] * 6.0) / lb, 2) if lb > 0 else 0.0,
+        })
+
+    cross_trends = (
+        _compute_multi_match_player_trends(match_id, player_names)
+        if include_cross_match_trends
+        else []
+    )
+
+    return {
+        "ready": True,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "match_overview": {
+            "match_id": match_id,
+            "format": fmt,
+            "team1": team1,
+            "team2": team2,
+            "venue": venue,
+            "provenance": provenance,
+            "deliveries_analyzed": len(rows),
+            "innings_summary": innings_list,
+            "extras": extras_summary,
+        },
+        "phase_breakdown": phases_out,
+        "batting_report": batting_out,
+        "bowling_report": bowling_out,
+        "concession_analysis": {
+            "top_scoring_zones": top_zones,
+            "pitch_lengths": top_lengths,
+        },
+        "turning_points": turning_points,
+        "multi_match_trends": cross_trends,
+        "recommendations": recommendations,
+    }
+
+
+def render_coach_report_markdown(report: Dict[str, Any]) -> str:
+    """Renders a structured Coach Report JSON dictionary as shareable Markdown."""
+    if not report.get("ready"):
+        return f"# PitchIQ Coach Report\n\n{report.get('message', 'No deliveries recorded.')}\n"
+
+    ov = report["match_overview"]
+    lines: List[str] = [
+        f"# PitchIQ Coach & Scouting Report — {ov['team1']} vs {ov['team2']}",
+        "",
+        f"- **Match ID**: `{ov['match_id']}` ({ov['format']} · `{ov['provenance']}`)",
+        f"- **Venue**: {ov['venue']}",
+        f"- **Deliveries Analyzed**: {ov['deliveries_analyzed']}",
+        f"- **Generated (UTC)**: {report['generated_at']}",
+        "",
+        "## 1. Score & Extras Summary",
+    ]
+    for inn in ov.get("innings_summary", []):
+        lines.append(f"- **Innings {inn['innings']}**: {inn['score']} ({inn['overs']} ov, CRR {inn['crr']})")
+    ex = ov.get("extras", {})
+    lines.append(
+        f"- **Extras**: {ex.get('total', 0)} (Wides {ex.get('wide', 0)}, No-balls {ex.get('noball', 0)}, Byes {ex.get('bye', 0)}, Leg-byes {ex.get('legbye', 0)})"
+    )
+
+    lines.extend(["", "## 2. Actionable Coaching Takeaways"])
+    for rec in report.get("recommendations", []):
+        lines.append(f"- {rec}")
+
+    if report.get("batting_report"):
+        lines.extend(["", "## 3. Batting Performance & Dismissal Notes", "| Batter | Runs | Balls | 4s/6s | SR | Dot% | Dismissal | Notes |", "|---|---:|---:|---|---:|---:|---|---|"])
+        for b in report["batting_report"]:
+            note_txt = " ".join(b.get("coaching_notes", []))
+            lines.append(
+                f"| {b['batter']} | {b['runs']} | {b['balls']} | {b['fours']}/{b['sixes']} | {b['strike_rate']} | {b['dot_pct']}% | {b['dismissal']} | {note_txt} |"
+            )
+
+    if report.get("bowling_report"):
+        lines.extend(["", "## 4. Bowling & Control Breakdown", "| Bowler | Style | Overs | Runs | Wkts | Econ | Dot% | Extras (W/NB) |", "|---|---|---:|---:|---:|---:|---:|---|"])
+        for bw in report["bowling_report"]:
+            lines.append(
+                f"| {bw['bowler']} | {bw['bowler_type']} | {bw['overs']} | {bw['runs_conceded']} | {bw['wickets']} | {bw['economy']} | {bw['dot_pct']}% | {bw['wides']}/{bw['noballs']} |"
+            )
+
+    if report.get("phase_breakdown"):
+        lines.extend(["", "## 5. Phase Efficiency", "| Phase | Overs | Runs | Wkts | Run Rate | Dot% | Boundary% |", "|---|---:|---:|---:|---:|---:|---:|"])
+        for ph in report["phase_breakdown"]:
+            lines.append(
+                f"| {ph['phase']} | {ph['overs']} | {ph['runs']} | {ph['wickets']} | {ph['run_rate']} | {ph['dot_pct']}% | {ph['boundary_pct']}% |"
+            )
+
+    zones = (report.get("concession_analysis") or {}).get("top_scoring_zones") or []
+    if zones:
+        lines.extend(["", "## 6. Scoring Zones Conceded"])
+        for z in zones:
+            lines.append(f"- **{z['zone']}**: {z['runs']} runs ({z['boundaries']} boundaries across {z['balls']} tagged balls)")
+
+    tps = report.get("turning_points") or []
+    if tps:
+        lines.extend(["", "## 7. Turning Points (Win-Probability Swing)"])
+        for tp in tps:
+            w_tag = " [WICKET]" if tp["is_wicket"] else ""
+            lines.append(
+                f"- **Over {tp['over_ball']}** ({tp['bowler']} to {tp['batter']}){w_tag}: {tp['runs']} runs -> WP {tp['win_prob_after_pct']}% (`{tp['wpa_pts']:+.1f} pts`)"
+            )
+
+    trends = report.get("multi_match_trends") or []
+    if trends:
+        lines.extend(["", "## 8. Multi-Match Academy / Squad Trends"])
+        for tr in trends:
+            lines.append(
+                f"- **{tr['player']}** ({tr['matches_recorded']} matches): {tr['runs']} runs ({tr['balls_faced']} balls, SR {tr['strike_rate']}), {tr['wickets_taken']} wkts (Econ {tr['economy']})"
+            )
+
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_coach_report_html(report: Dict[str, Any]) -> str:
+    """Renders a self-contained printable HTML Coach Report (Save as PDF / Share)."""
+    if not report.get("ready"):
+        msg = html.escape(str(report.get("message", "No deliveries recorded.")))
+        return f"<!doctype html><html><body style='font-family:sans-serif;padding:24px'><h1>PitchIQ Coach Report</h1><p>{msg}</p></body></html>"
+
+    ov = report["match_overview"]
+    recs_html = "".join(f"<li>{html.escape(r)}</li>" for r in report.get("recommendations", []))
+    bat_rows = "".join(
+        f"<tr><td><strong>{html.escape(b['batter'])}</strong></td><td>{b['runs']}</td><td>{b['balls']}</td>"
+        f"<td>{b['fours']}/{b['sixes']}</td><td>{b['strike_rate']}</td><td>{b['dot_pct']}%</td>"
+        f"<td>{html.escape(b['dismissal'])}</td><td>{html.escape(' '.join(b.get('coaching_notes', [])))}</td></tr>"
+        for b in report.get("batting_report", [])
+    )
+    bowl_rows = "".join(
+        f"<tr><td><strong>{html.escape(bw['bowler'])}</strong></td><td>{html.escape(bw['bowler_type'])}</td>"
+        f"<td>{bw['overs']}</td><td>{bw['runs_conceded']}</td><td>{bw['wickets']}</td>"
+        f"<td>{bw['economy']}</td><td>{bw['dot_pct']}%</td><td>{bw['wides']}W / {bw['noballs']}NB</td></tr>"
+        for bw in report.get("bowling_report", [])
+    )
+    inn_html = " · ".join(
+        f"Innings {i['innings']}: <strong>{html.escape(i['score'])}</strong> ({i['overs']} ov, CRR {i['crr']})"
+        for i in ov.get("innings_summary", [])
+    )
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>PitchIQ Coach Report — {html.escape(ov['team1'])} vs {html.escape(ov['team2'])}</title>
+<style>
+  body {{ font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 32px auto; max-width: 960px; line-height: 1.5; }}
+  h1, h2 {{ color: #0f172a; margin-bottom: 8px; }}
+  .meta {{ color: #475569; font-size: 14px; margin-bottom: 18px; }}
+  .card {{ background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 14px 18px; margin-bottom: 18px; }}
+  table {{ width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 13px; }}
+  th, td {{ border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }}
+  th {{ background: #e2e8f0; }}
+  @media print {{ .no-print {{ display: none; }} body {{ margin: 10px; }} }}
+</style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:14px">
+    <button onclick="window.print()" style="padding:8px 14px;background:#0d9488;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:600">Print / Save as PDF</button>
+  </div>
+  <h1>PitchIQ Coach &amp; Scouting Report</h1>
+  <div class="meta">
+    <strong>{html.escape(ov['team1'])} vs {html.escape(ov['team2'])}</strong> · {html.escape(ov['format'])} · {html.escape(ov['venue'])} · Provenance: {html.escape(ov['provenance'])} · {ov['deliveries_analyzed']} deliveries
+    <br />{inn_html}
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">Evidence-Backed Coaching Takeaways</h2>
+    <ul>{recs_html}</ul>
+  </div>
+  <h2>Batting Performance &amp; Vulnerability Notes</h2>
+  <table>
+    <thead><tr><th>Batter</th><th>R</th><th>B</th><th>4/6</th><th>SR</th><th>Dot%</th><th>Dismissal</th><th>Notes</th></tr></thead>
+    <tbody>{bat_rows}</tbody>
+  </table>
+  <h2>Bowling &amp; Discipline Breakdown</h2>
+  <table>
+    <thead><tr><th>Bowler</th><th>Style</th><th>O</th><th>R</th><th>W</th><th>Econ</th><th>Dot%</th><th>Extras</th></tr></thead>
+    <tbody>{bowl_rows}</tbody>
+  </table>
+</body>
+</html>"""
