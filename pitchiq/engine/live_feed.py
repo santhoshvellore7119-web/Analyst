@@ -23,6 +23,7 @@ from fastapi import WebSocket
 
 from pitchiq.data.schema import CanonicalDelivery
 from pitchiq.data.database import db_manager
+from pitchiq.engine.webhook_security import validate_safe_webhook_url
 from pitchiq.engine.adapters import (
     FeedAdapter,
     BaseProviderAdapter,
@@ -408,7 +409,9 @@ class LiveFeedManager:
     async def _dispatch_webhooks(self, alerts: List[Dict[str, Any]], delivery: Dict[str, Any]) -> None:
         """Dispatches async signed JSON payloads to matching registered webhooks and records receipts."""
         secret = os.getenv("PITCHIQ_WEBHOOK_SECRET", "").encode("utf-8")
-        async with httpx.AsyncClient(timeout=3.0, transport=self._webhook_transport) as client:
+        async with httpx.AsyncClient(
+            timeout=3.0, follow_redirects=False, transport=self._webhook_transport
+        ) as client:
             for hook in list(self.webhooks):
                 allowed_events = set(hook.get("events", []))
                 min_swing = float(hook.get("min_wpa_swing_pts", 5.0))
@@ -418,6 +421,13 @@ class LiveFeedManager:
                     and (a["event"] != "WIN_PROB_SWING" or abs(float(a.get("wpa_pts", 0.0))) >= min_swing)
                 ]
                 if not matched:
+                    continue
+                try:
+                    safe_url = validate_safe_webhook_url(hook["url"])
+                except ValueError as exc:
+                    runtime_store.record_webhook_delivery(
+                        hook["webhook_id"], matched[0]["event"], None, False, f"SSRF blocked: {exc}"[:160]
+                    )
                     continue
                 payload = json.dumps({
                     "match_id": delivery.get("match_id"),
@@ -431,7 +441,7 @@ class LiveFeedManager:
                     sig = hmac.new(secret, payload, hashlib.sha256).hexdigest()
                     headers["X-PitchIQ-Signature"] = f"sha256={sig}"
                 try:
-                    resp = await client.post(hook["url"], content=payload, headers=headers)
+                    resp = await client.post(safe_url, content=payload, headers=headers)
                     runtime_store.record_webhook_delivery(
                         hook["webhook_id"], matched[0]["event"], resp.status_code, 200 <= resp.status_code < 300
                     )

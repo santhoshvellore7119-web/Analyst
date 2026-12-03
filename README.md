@@ -86,7 +86,7 @@ All features are strictly causal (shifted cumulative sums prior to each match, s
 
 ### C. Coupled Innings Simulator Backtest & Win-Probability Calibrator
 - **Win-Probability Calibrator (`winprob_calibrator.json`, `pitchiq/models/train_winprob_calibrator.py`)**: 5-fold match-grouped CV on `2021–2023` validation rollouts selects `Platt (C=0.5)` or `Beta (C=0.5)` per `(format, innings)` and evaluates out-of-sample on unseen `>=2024` matches (500x match-clustered bootstrap 95% CIs on Log Loss delta):
-  - **IPL (`213` matches — full `>=2024` holdout)**: Log Loss `0.5669 -> 0.5628` (CI `-0.0192 .. +0.0093`), Brier `0.1924 -> 0.1930`, ECE **`5.63% -> 3.20%`** (`pass=True`; note IPL Log Loss CI straddles zero and Brier ticks `+0.0006` even as calibration improves sharply).
+  - **IPL (`213` matches — full `>=2024` holdout)**: ECE improved sharply (**`5.63% -> 3.20%`**, passing `< 5%` ECE gate), **but IPL Log Loss improvement is NOT statistically proven** (`0.5669 -> 0.5628`, 95% CI `-0.0192 .. +0.0093` crosses zero) and Brier ticked slightly worse (`0.1924 -> 0.1930`). By contrast, T20I and ODI show statistically clear Log Loss improvements:
   - **T20I (`260` matches)**: Log Loss `0.5341 -> 0.5043` (CI **`-0.2089 .. -0.0016`**), Brier `0.1775 -> 0.1723`, ECE **`6.50% -> 2.31%`** (`pass=True`).
   - **ODI (`220` matches)**: Log Loss `0.5640 -> 0.5180` (CI **`-0.1113 .. -0.0194`**), Brier `0.1878 -> 0.1758`, ECE **`8.91% -> 2.37%`** (`pass=True`).
 - **Calibrated 2022–2025 IPL Sim Backtest (`583` innings, `2,279` checkpoints, `reports/simulator_backtest.json`)**:
@@ -96,7 +96,9 @@ All features are strictly causal (shifted cumulative sums prior to each match, s
 
 ### D. Rule-Based Commentary Parser & Analyst/Cricketer Posts NLP (`analyst_post_model.json`)
 - **Commentary Parser (`210` labelled lines: 150 dev / 60 unseen holdout)**: Shot zone accuracy **`96.67%`**, shot type `100.0%`, pitch length `96.67%`, pitch line `100.0%`, fielder `100.0%`, dismissal `100.0%`. All parses carry the **`FROM_COMMENTARY`** badge.
-- **Analyst & Cricketer Post NLP (`pitchiq/models/train_analyst_model.py`, `pitchiq/engine/analyst_posts.py`)**: Pure-JSON TF-IDF `(1,2)`-gram + Logistic Regression dual heads classifying live ESPNcricinfo/BBC Cricket RSS & user-submitted notes (**display-only UI tags; does not alter match predictions**). Evaluated on a small hand-authored single-style fixture (`180` train / `60` holdout) -> **Topic Accuracy `96.67%`** (`F1=0.9666`), **Edge Accuracy `88.33%`** (`F1=0.8844`, `gates.all_passed=True`); intended only as a lightweight display tagger rather than a general social-media benchmark.
+- **Analyst & Cricketer Post NLP (`pitchiq/models/train_analyst_model.py`, `pitchiq/engine/analyst_posts.py`)**: Pure-JSON TF-IDF `(1,2)`-gram + Logistic Regression dual heads classifying live ESPNcricinfo/BBC Cricket RSS & user-submitted notes (**display-only UI tags; does not alter match predictions**). Trained on `180` examples and evaluated on two separate `60`-example holdouts:
+  - **In-style holdout (`60` examples)**: Topic Accuracy **`96.67%`** (`F1=0.9666`), Edge Accuracy **`88.33%`** (`F1=0.8844`).
+  - **External-style social/ticker holdout (`60` examples, `tests/fixtures/analyst_posts_external_style.jsonl`)**: Topic Accuracy **`76.67%`** (`F1=0.7609`), Edge Accuracy **`81.67%`** (`F1=0.8226`). Out-of-domain phrasing drops topic accuracy by 20 points, reinforcing that this model is a lightweight display tagger only.
 
 ### E. Unified Match Selector, Sub-500ms Accumulator & Previous-Ball Time-Travel
 - **All-Format Match Discovery (`GET /api/live/all-sources`, `POST /api/live/select-match`)**: Separately reports **ball-by-ball live feeds** (`0` without commercial keys), **RSS score-only headlines** (aggregate score strings only, not ball-by-ball), and **unseen `>=2024` Cricsheet simulated replays** across built formats (`IPL`, `T20`, `ODI`, `TEST`).

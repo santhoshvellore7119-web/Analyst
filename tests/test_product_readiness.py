@@ -13,10 +13,12 @@ import hashlib
 import hmac
 import json
 import os
+import socket
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import httpx
 from fastapi.testclient import TestClient
@@ -100,28 +102,45 @@ class TestProductReadiness(unittest.TestCase):
     def test_03_production_auth_enforced_on_mutating_api_and_v1(self):
         old_req = os.environ.get("PITCHIQ_REQUIRE_API_KEY")
         old_keys = os.environ.get("PITCHIQ_API_KEYS")
+        old_rl = os.environ.get("PITCHIQ_RATE_LIMIT_PER_MIN")
         try:
+            from pitchiq.api.server import _RATE_BUCKETS
+            _RATE_BUCKETS.clear()
             os.environ["PITCHIQ_REQUIRE_API_KEY"] = "true"
             os.environ["PITCHIQ_API_KEYS"] = "prod_secret_abc"
+            os.environ["PITCHIQ_RATE_LIMIT_PER_MIN"] = "6"
             with TestClient(app) as client:
-                # Public GET health/legal stay reachable
+                # Public GET health/legal stay reachable without key
                 self.assertEqual(client.get("/health").status_code, 200)
-                # /v1 and mutating /api/* require API key
+                self.assertEqual(client.get("/api/legal").status_code, 200)
+                # /v1, GET /api/* (except /api/legal), and mutating /api/* require API key
                 self.assertEqual(client.get("/v1/models").status_code, 401)
+                self.assertEqual(client.get("/api/research/matches").status_code, 401)
+                self.assertEqual(client.get("/api/live/all-sources").status_code, 401)
                 self.assertEqual(
                     client.post("/api/live/analyst-posts", json={"text": "Flat batting deck"}).status_code,
                     401,
                 )
-                # Valid X-API-Key succeeds
-                ok_v1 = client.get("/v1/models", headers={"X-API-Key": "prod_secret_abc"})
-                self.assertEqual(ok_v1.status_code, 200)
+                # Valid X-API-Key succeeds across /v1 and GET/POST /api/*
+                headers = {"X-API-Key": "prod_secret_abc"}
+                self.assertEqual(client.get("/v1/models", headers=headers).status_code, 200)
+                self.assertEqual(client.get("/api/research/matches", headers=headers).status_code, 200)
+                self.assertEqual(client.get("/api/live/all-sources", headers=headers).status_code, 200)
                 ok_api = client.post(
                     "/api/live/analyst-posts",
-                    headers={"X-API-Key": "prod_secret_abc"},
+                    headers=headers,
                     json={"text": "Flat batting deck with zero swing.", "author": "Test Desk"},
                 )
                 self.assertEqual(ok_api.status_code, 200)
+                # 5th and 6th allowed, 7th GET /api/* hits 429 rate limit
+                self.assertEqual(client.get("/api/live/all-sources", headers=headers).status_code, 200)
+                self.assertEqual(client.get("/api/live/all-sources", headers=headers).status_code, 200)
+                rl_resp = client.get("/api/live/all-sources", headers=headers)
+                self.assertEqual(rl_resp.status_code, 429)
+                self.assertEqual(rl_resp.headers.get("retry-after"), "60")
         finally:
+            from pitchiq.api.server import _RATE_BUCKETS
+            _RATE_BUCKETS.clear()
             if old_req is None:
                 os.environ.pop("PITCHIQ_REQUIRE_API_KEY", None)
             else:
@@ -130,6 +149,10 @@ class TestProductReadiness(unittest.TestCase):
                 os.environ.pop("PITCHIQ_API_KEYS", None)
             else:
                 os.environ["PITCHIQ_API_KEYS"] = old_keys
+            if old_rl is None:
+                os.environ.pop("PITCHIQ_RATE_LIMIT_PER_MIN", None)
+            else:
+                os.environ["PITCHIQ_RATE_LIMIT_PER_MIN"] = old_rl
 
     def test_04_ai_copilot_never_fabricates_speed(self):
         txt = ai_copilot.generate_ball_commentary(
@@ -159,6 +182,88 @@ class TestProductReadiness(unittest.TestCase):
         self.assertNotIn("Spell: 3.2-0-24-1", html)
         self.assertNotIn(">Ollama Live<", html)
         self.assertIn("syncAiCopilotStatus()", html)
+
+    def test_07_webhook_ssrf_blocks_internal_metadata_and_dns_rebinding(self):
+        blocked_urls = [
+            "https://169.254.169.254/latest/meta-data",
+            "https://10.0.0.5/hook",
+            "https://192.168.1.1/hook",
+            "https://172.16.0.4/hook",
+            "https://127.0.0.1/hook",
+            "https://[::1]/hook",
+            "https://[::ffff:169.254.169.254]/hook",
+            "https://localhost/hook",
+            "https://metadata.google.internal/computeMetadata/v1/",
+            "https://service.internal/hook",
+            "https://printer.local/hook",
+            "https://user:pass@hooks.example.com/hook",
+            "http://hooks.example.com/hook",
+        ]
+        with TestClient(app) as client:
+            for bad_url in blocked_urls:
+                resp = client.post("/v1/webhooks", json={"url": bad_url})
+                self.assertEqual(
+                    resp.status_code,
+                    422,
+                    f"Expected SSRF rejection 422 for {bad_url}, got {resp.status_code}",
+                )
+
+        # Dispatch-time DNS rebinding protection: domain resolves to metadata IP at send time
+        attempted = []
+
+        def transport_handler(request: httpx.Request) -> httpx.Response:
+            attempted.append(str(request.url))
+            return httpx.Response(200, json={"ok": True})
+
+        from pitchiq.engine.persistence import runtime_store
+
+        old_transport = live_feed._webhook_transport
+        old_hooks = list(live_feed.webhooks)
+        try:
+            live_feed._webhook_transport = httpx.MockTransport(transport_handler)
+            live_feed.webhooks = [
+                {
+                    "webhook_id": "wh_ssrf_rebind",
+                    "url": "https://rebind.example.org/hook",
+                    "events": ["WICKET"],
+                    "min_wpa_swing_pts": 5.0,
+                }
+            ]
+            fake_rebind = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 443))]
+            with patch("pitchiq.engine.webhook_security.socket.getaddrinfo", return_value=fake_rebind):
+                asyncio.run(
+                    live_feed._dispatch_webhooks(
+                        [{"event": "WICKET", "wpa_pts": -12.0}],
+                        {"match_id": "REBIND_1", "current_score": 40, "wickets": 2, "over": 5, "ball": 1},
+                    )
+                )
+            self.assertEqual(len(attempted), 0)
+            deliveries = [
+                d for d in runtime_store.list_webhook_deliveries(limit=10)
+                if d["webhook_id"] == "wh_ssrf_rebind"
+            ]
+            self.assertGreaterEqual(len(deliveries), 1)
+            self.assertFalse(deliveries[0]["ok"])
+            self.assertIn("SSRF blocked", deliveries[0]["error"] or "")
+        finally:
+            live_feed._webhook_transport = old_transport
+            live_feed.webhooks = old_hooks
+
+    def test_08_external_style_nlp_holdout_and_env_cleanup(self):
+        env_example = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
+        self.assertNotIn("PITCHIQ_SECRET_KEY", env_example)
+
+        ext_path = REPO_ROOT / "tests" / "fixtures" / "analyst_posts_external_style.jsonl"
+        self.assertTrue(ext_path.exists())
+        ext_rows = [json.loads(line) for line in ext_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual(len(ext_rows), 60)
+
+        report = json.loads((REPO_ROOT / "reports" / "analyst_model_report.json").read_text(encoding="utf-8"))
+        self.assertIn("external_style_holdout_metrics", report)
+        ext_metrics = report["external_style_holdout_metrics"]
+        self.assertEqual(ext_metrics["count"], 60)
+        self.assertGreater(ext_metrics["topic_accuracy_pct"], 0.0)
+        self.assertGreater(ext_metrics["edge_accuracy_pct"], 0.0)
 
 
 if __name__ == "__main__":

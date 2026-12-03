@@ -22,6 +22,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 DATASET_PATH = REPO_ROOT / "tests" / "fixtures" / "analyst_posts_labelled.jsonl"
+EXTERNAL_DATASET_PATH = REPO_ROOT / "tests" / "fixtures" / "analyst_posts_external_style.jsonl"
 SAVED_PATH = REPO_ROOT / "pitchiq" / "models" / "saved" / "analyst_post_model.json"
 REPORT_PATH = REPO_ROOT / "reports" / "analyst_model_report.json"
 
@@ -36,7 +37,45 @@ def _export_linear_head(clf: LogisticRegression) -> Dict[str, Any]:
     }
 
 
-def train_analyst_model(dataset_path: Path = DATASET_PATH) -> Dict[str, Any]:
+def _eval_split(
+    vectorizer: TfidfVectorizer,
+    topic_clf: LogisticRegression,
+    edge_clf: LogisticRegression,
+    records: List[Dict[str, Any]],
+) -> Dict[str, Any]:
+    texts = [r["text"] for r in records]
+    y_topic = [r["topic"] for r in records]
+    y_edge = [r["edge"] for r in records]
+    X_vec = vectorizer.transform(texts)
+
+    topic_pred = topic_clf.predict(X_vec)
+    topic_prob = topic_clf.predict_proba(X_vec)
+    edge_pred = edge_clf.predict(X_vec)
+    edge_prob = edge_clf.predict_proba(X_vec)
+
+    topic_acc = float(accuracy_score(y_topic, topic_pred))
+    topic_f1 = float(f1_score(y_topic, topic_pred, average="macro"))
+    topic_ll = float(log_loss(y_topic, topic_prob, labels=topic_clf.classes_))
+
+    edge_acc = float(accuracy_score(y_edge, edge_pred))
+    edge_f1 = float(f1_score(y_edge, edge_pred, average="macro"))
+    edge_ll = float(log_loss(y_edge, edge_prob, labels=edge_clf.classes_))
+
+    return {
+        "count": len(records),
+        "topic_accuracy_pct": round(topic_acc * 100.0, 2),
+        "topic_macro_f1": round(topic_f1, 4),
+        "topic_logloss": round(topic_ll, 4),
+        "edge_accuracy_pct": round(edge_acc * 100.0, 2),
+        "edge_macro_f1": round(edge_f1, 4),
+        "edge_logloss": round(edge_ll, 4),
+    }
+
+
+def train_analyst_model(
+    dataset_path: Path = DATASET_PATH,
+    external_dataset_path: Path = EXTERNAL_DATASET_PATH,
+) -> Dict[str, Any]:
     records: List[Dict[str, Any]] = []
     with open(dataset_path, "r", encoding="utf-8") as f:
         for line in f:
@@ -53,10 +92,6 @@ def train_analyst_model(dataset_path: Path = DATASET_PATH) -> Dict[str, Any]:
     y_tr_topic = [r["topic"] for r in train_recs]
     y_tr_edge = [r["edge"] for r in train_recs]
 
-    X_ho_txt = [r["text"] for r in holdout_recs]
-    y_ho_topic = [r["topic"] for r in holdout_recs]
-    y_ho_edge = [r["edge"] for r in holdout_recs]
-
     vectorizer = TfidfVectorizer(
         ngram_range=(1, 2),
         lowercase=True,
@@ -67,7 +102,6 @@ def train_analyst_model(dataset_path: Path = DATASET_PATH) -> Dict[str, Any]:
         max_features=3500,
     )
     X_tr = vectorizer.fit_transform(X_tr_txt)
-    X_ho = vectorizer.transform(X_ho_txt)
 
     topic_clf = LogisticRegression(C=3.0, max_iter=1000, random_state=RANDOM_SEED)
     topic_clf.fit(X_tr, y_tr_topic)
@@ -75,18 +109,20 @@ def train_analyst_model(dataset_path: Path = DATASET_PATH) -> Dict[str, Any]:
     edge_clf = LogisticRegression(C=2.5, max_iter=1000, random_state=RANDOM_SEED)
     edge_clf.fit(X_tr, y_tr_edge)
 
-    ho_topic_pred = topic_clf.predict(X_ho)
-    ho_topic_prob = topic_clf.predict_proba(X_ho)
-    ho_edge_pred = edge_clf.predict(X_ho)
-    ho_edge_prob = edge_clf.predict_proba(X_ho)
+    in_domain_metrics = _eval_split(vectorizer, topic_clf, edge_clf, holdout_recs)
+    topic_acc = in_domain_metrics["topic_accuracy_pct"] / 100.0
+    edge_acc = in_domain_metrics["edge_accuracy_pct"] / 100.0
 
-    topic_acc = float(accuracy_score(y_ho_topic, ho_topic_pred))
-    topic_f1 = float(f1_score(y_ho_topic, ho_topic_pred, average="macro"))
-    topic_ll = float(log_loss(y_ho_topic, ho_topic_prob, labels=topic_clf.classes_))
-
-    edge_acc = float(accuracy_score(y_ho_edge, ho_edge_pred))
-    edge_f1 = float(f1_score(y_ho_edge, ho_edge_pred, average="macro"))
-    edge_ll = float(log_loss(y_ho_edge, ho_edge_prob, labels=edge_clf.classes_))
+    external_metrics = None
+    if external_dataset_path and external_dataset_path.exists():
+        ext_recs: List[Dict[str, Any]] = []
+        with open(external_dataset_path, "r", encoding="utf-8") as ef:
+            for line in ef:
+                line = line.strip()
+                if line:
+                    ext_recs.append(json.loads(line))
+        if ext_recs:
+            external_metrics = _eval_split(vectorizer, topic_clf, edge_clf, ext_recs)
 
     gates = {
         "topic_acc_ge_85_pct": topic_acc >= 0.85,
@@ -114,28 +150,41 @@ def train_analyst_model(dataset_path: Path = DATASET_PATH) -> Dict[str, Any]:
     report = {
         "generated_at": datetime.now().isoformat(),
         "dataset": str(dataset_path.relative_to(REPO_ROOT)),
-        "scope_note": "Display-only classifier evaluated on a small 240-example hand-authored single-style benchmark (180 train / 60 holdout); does not alter core simulator or LightGBM predictions.",
+        "external_dataset": (
+            str(external_dataset_path.relative_to(REPO_ROOT))
+            if external_metrics is not None
+            else None
+        ),
+        "scope_note": (
+            "Display-only classifier trained on 180 examples and evaluated on two separate holdouts: "
+            "60 in-style examples plus a 60-example external-style social/ticker benchmark; "
+            "does not alter core simulator or LightGBM predictions."
+        ),
         "train_count": len(train_recs),
         "holdout_count": len(holdout_recs),
-        "holdout_metrics": {
-            "topic_accuracy_pct": round(topic_acc * 100.0, 2),
-            "topic_macro_f1": round(topic_f1, 4),
-            "topic_logloss": round(topic_ll, 4),
-            "edge_accuracy_pct": round(edge_acc * 100.0, 2),
-            "edge_macro_f1": round(edge_f1, 4),
-            "edge_logloss": round(edge_ll, 4),
-        },
+        "holdout_metrics": {k: v for k, v in in_domain_metrics.items() if k != "count"},
+        "external_style_holdout_metrics": external_metrics,
         "gates": gates,
     }
     os.makedirs(REPORT_PATH.parent, exist_ok=True)
     with open(REPORT_PATH, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
 
+    ext_summary = ""
+    if external_metrics:
+        ext_summary = (
+            f" | External-Style Topic Acc={external_metrics['topic_accuracy_pct']}% "
+            f"(F1={external_metrics['topic_macro_f1']}), "
+            f"Edge Acc={external_metrics['edge_accuracy_pct']}% "
+            f"(F1={external_metrics['edge_macro_f1']})"
+        )
     print(
         f"[Analyst NLP Model] train={len(train_recs)} holdout={len(holdout_recs)} | "
-        f"Topic Acc={report['holdout_metrics']['topic_accuracy_pct']}% (F1={report['holdout_metrics']['topic_macro_f1']}) | "
-        f"Edge Acc={report['holdout_metrics']['edge_accuracy_pct']}% (F1={report['holdout_metrics']['edge_macro_f1']}) | "
-        f"pass={gates['all_passed']}"
+        f"In-Style Topic Acc={report['holdout_metrics']['topic_accuracy_pct']}% "
+        f"(F1={report['holdout_metrics']['topic_macro_f1']}) | "
+        f"Edge Acc={report['holdout_metrics']['edge_accuracy_pct']}% "
+        f"(F1={report['holdout_metrics']['edge_macro_f1']})"
+        f"{ext_summary} | pass={gates['all_passed']}"
     )
     return report
 

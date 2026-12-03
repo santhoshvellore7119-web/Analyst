@@ -87,13 +87,13 @@ if os.path.exists(STATIC_DIR):
 
 @app.middleware("http")
 async def audit_log_middleware(request: Request, call_next):
-    """Enforces API key auth & rate limiting across /v1/* and mutating /api/* routes."""
+    """Enforces API key auth & rate limiting across all /v1/* and /api/* routes (except /api/legal)."""
     t0 = time.time()
     path = request.url.path
     client_host = request.client.host if request.client else "unknown"
 
     is_protected_surface = path.startswith("/v1") or (
-        path.startswith("/api") and request.method in ("POST", "PUT", "PATCH", "DELETE")
+        path.startswith("/api") and path != "/api/legal"
     )
     if is_protected_surface:
         configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
@@ -1053,14 +1053,8 @@ class V1WebhookRequest(BaseModel):
     @field_validator("url")
     @classmethod
     def _validate_webhook_url(cls, v: str) -> str:
-        from urllib.parse import urlparse
-        parsed = urlparse(str(v).strip())
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise ValueError("Webhook URL must be a valid http:// or https:// endpoint.")
-        host = (parsed.hostname or "").lower()
-        if parsed.scheme == "http" and host not in ("127.0.0.1", "localhost", "::1"):
-            raise ValueError("Non-local webhooks must use https:// for transport security.")
-        return str(v).strip()
+        from pitchiq.engine.webhook_security import validate_safe_webhook_url
+        return validate_safe_webhook_url(v)
 
 class V1CommentaryRequest(BaseModel):
     text: str

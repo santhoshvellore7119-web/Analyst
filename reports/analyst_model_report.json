@@ -1,7 +1,8 @@
 {
-  "generated_at": "2026-12-02T23:38:52.688784",
+  "generated_at": "2026-12-03T11:48:04.199720",
   "dataset": "tests\\fixtures\\analyst_posts_labelled.jsonl",
-  "scope_note": "Display-only classifier evaluated on a small 240-example hand-authored single-style benchmark (180 train / 60 holdout); does not alter core simulator or LightGBM predictions.",
+  "external_dataset": "tests\\fixtures\\analyst_posts_external_style.jsonl",
+  "scope_note": "Display-only classifier trained on 180 examples and evaluated on two separate holdouts: 60 in-style examples plus a 60-example external-style social/ticker benchmark; does not alter core simulator or LightGBM predictions.",
   "train_count": 180,
   "holdout_count": 60,
   "holdout_metrics": {
@@ -11,6 +12,15 @@
     "edge_accuracy_pct": 88.33,
     "edge_macro_f1": 0.8844,
     "edge_logloss": 0.7279
+  },
+  "external_style_holdout_metrics": {
+    "count": 60,
+    "topic_accuracy_pct": 76.67,
+    "topic_macro_f1": 0.7609,
+    "topic_logloss": 1.2409,
+    "edge_accuracy_pct": 81.67,
+    "edge_macro_f1": 0.8226,
+    "edge_logloss": 0.8342
   },
   "gates": {
     "topic_acc_ge_85_pct": true,

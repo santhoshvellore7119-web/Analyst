@@ -30,9 +30,9 @@ ALLOW_PUBLIC_RSS_DISPLAY=false
 ```
 
 ### What This Enforces Automatically
-- All `/v1/*` routes and **all mutating `/api/*` (`POST`/`PUT`/`PATCH`/`DELETE`) routes** reject unauthenticated requests with **HTTP `401`** unless a valid `X-API-Key` or `Authorization: Bearer` header matches `PITCHIQ_API_KEYS`.
+- All `/v1/*` routes and **all `/api/*` routes (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, excluding public `/api/legal`)** reject unauthenticated requests with **HTTP `401`** unless a valid `X-API-Key` or `Authorization: Bearer` header matches `PITCHIQ_API_KEYS` (while `/`, `/health`, `/metrics`, `/legal`, `/api/legal` remain accessible).
 - Fixed-window per-client rate limiting returns **HTTP `429`** with `Retry-After: 60`.
-- Registered webhooks (`POST /v1/webhooks`) validate URL schemes (`https://` enforced for non-local targets), dispatch async POST payloads on `WICKET` / `WIN_PROB_SWING` alerts signed with `X-PitchIQ-Signature: sha256=...`, and persist receipts to SQLite WAL (`pitchiq/data/pitchiq_runtime.db`).
+- Registered webhooks (`POST /v1/webhooks`) enforce `https://` and block SSRF targets (localhost, `.local`/`.internal`/`metadata.google.internal`, private, loopback, link-local `169.254.0.0/16`, CGNAT, and reserved IPs) at both registration and dispatch (`follow_redirects=False`), sign payloads with `X-PitchIQ-Signature: sha256=...`, and persist receipts to SQLite WAL (`pitchiq/data/pitchiq_runtime.db`).
 - Run pre-flight verification before starting traffic:
 
 ```bash
