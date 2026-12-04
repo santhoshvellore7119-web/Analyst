@@ -5038,13 +5038,21 @@
         const data = await res.json();
         if (data.found && data.matchup) {
           const m = data.matchup;
+          const balls = m.balls ?? m.balls_faced ?? 0;
+          const outs = m.wickets ?? m.dismissals ?? 0;
+          const rawDrPct = ((outs * 100) / (balls || 1)).toFixed(1);
+          const shrunkDr = (m.shrunk_dismissal_rate !== undefined && m.shrunk_dismissal_rate !== null)
+            ? Number(m.shrunk_dismissal_rate).toFixed(1)
+            : rawDrPct;
           document.getElementById('matchup-title').textContent = `${m.batter} vs ${m.bowler}`;
           document.getElementById('matchup-meta').textContent = `${m.batter_hand || 'RHB'} vs ${m.bowler_type || 'Right-arm Pace'}`;
-          document.getElementById('matchup-balls').textContent = `${m.balls} Balls Bowled`;
-          document.getElementById('matchup-raw-sr').textContent = m.raw_strike_rate;
-          document.getElementById('matchup-shrunk-sr').textContent = m.shrunk_strike_rate;
-          document.getElementById('matchup-raw-dr').textContent = `${m.wickets} Out`;
-          document.getElementById('matchup-shrunk-dr').textContent = `${m.shrunk_dismissal_rate || (m.wickets*100/(m.balls||1)).toFixed(1)}%`;
+          document.getElementById('matchup-balls').textContent = `${balls} Balls Bowled`;
+          document.getElementById('matchup-raw-sr').textContent = m.raw_strike_rate ?? '--';
+          document.getElementById('matchup-shrunk-sr').textContent = m.shrunk_strike_rate ?? '--';
+          document.getElementById('matchup-raw-dr').textContent = `${outs} Out`;
+          const drPctEl = document.getElementById('matchup-dr-pct');
+          if (drPctEl) drPctEl.textContent = `${rawDrPct}% dismissal rate`;
+          document.getElementById('matchup-shrunk-dr').textContent = `${shrunkDr}%`;
         }
       } catch (e) {
         console.error('Matchup query error:', e);
@@ -5354,9 +5362,13 @@
         latestFanPulseShareText = p.share_text || '';
         eqEl.textContent = `${p.headline || 'Live Match'} — ${p.chase_equation || ''}`;
         const parts = [p.momentum_note, p.venue_par_note].filter(Boolean);
-        if (p.key_battle && p.key_battle.matchup) {
-          const kb = p.key_battle.matchup;
-          parts.push(`Key Battle: ${kb.batter} vs ${kb.bowler} (Bayes SR ${kb.shrunk_sr}, ${kb.balls}b)`);
+        if (p.key_battle && p.key_battle.found !== false) {
+          const kb = p.key_battle.matchup || p.key_battle;
+          if (kb && kb.batter && kb.bowler) {
+            const sr = kb.shrunk_strike_rate ?? kb.shrunk_sr ?? kb.raw_strike_rate ?? '--';
+            const bl = kb.balls_faced ?? kb.balls ?? 0;
+            parts.push(`Key Battle: ${kb.batter} vs ${kb.bowler} (Bayes SR ${sr}, ${bl}b)`);
+          }
         }
         if (metaEl) metaEl.textContent = parts.join(' · ') || 'Updates live on every ball.';
       } catch (e) {

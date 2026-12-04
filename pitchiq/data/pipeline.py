@@ -63,25 +63,31 @@ def build_player_metadata_lookup():
             for _, row in df.iterrows():
                 name = str(row.get('Name', '')).strip()
                 long_name = str(row.get('longName', '')).strip()
-                b_style = str(row.get('battingStyles', '')).lower()
-                bow_style = str(row.get('bowlingStyles', '')).lower()
+                bat_name = str(row.get('battingName', '')).strip()
+                b_style = (
+                    str(row.get('longBattingStyles', '')) + " " + str(row.get('battingStyles', ''))
+                ).lower()
+                bow_code = str(row.get('bowlingStyles', '')).strip().lower()
+                bow_style = (
+                    str(row.get('longBowlingStyles', '')) + " " + bow_code
+                ).lower()
                 role = str(row.get('playingRoles', '')).lower()
 
                 hand = "RHB"
-                if "left" in b_style:
+                if "left" in b_style or bow_code == "lhb" or "lhb" in b_style:
                     hand = "LHB"
 
-                bowler_type = "Pace"
-                if any(k in bow_style for k in ['spin', 'orthodox', 'break', 'googly', 'chinaman']):
-                    if "left" in bow_style:
+                bowler_type = "Right-arm Pace"
+                if any(k in bow_style for k in ['spin', 'orthodox', 'break', 'googly', 'chinaman']) or bow_code in {'ob', 'lb', 'lbg', 'sla', 'lc', 'lws', 'rws'}:
+                    if "left" in bow_style or bow_code in {'sla', 'lc', 'lws'}:
                         bowler_type = "Left-arm Spin"
-                    elif "leg" in bow_style:
+                    elif "leg" in bow_style or bow_code in {'lb', 'lbg'}:
                         bowler_type = "Leg-spin"
                     else:
                         bowler_type = "Off-spin"
-                elif "left" in bow_style:
+                elif "left" in bow_style or bow_code.startswith('l'):
                     bowler_type = "Left-arm Pace"
-                elif "right" in bow_style:
+                elif "right" in bow_style or bow_code.startswith('r'):
                     bowler_type = "Right-arm Pace"
 
                 info = {
@@ -90,10 +96,9 @@ def build_player_metadata_lookup():
                     "role": role if role != 'nan' else "Player",
                     "original_name": name
                 }
-                if name:
-                    player_lookup[normalize_name(name)] = info
-                if long_name:
-                    player_lookup[normalize_name(long_name)] = info
+                for cand in (name, long_name, bat_name):
+                    if cand and cand.lower() != 'nan':
+                        player_lookup[normalize_name(cand)] = info
         except Exception as e:
             print(f"Warning loading player metadata: {e}")
     return player_lookup
@@ -103,19 +108,29 @@ def classify_bowler_type_fallback(bowler_name: str, lookup: dict) -> str:
     if norm in lookup:
         return lookup[norm]["bowler_type"]
     
-    # Common known players heuristic fallback
+    # Common known players heuristic fallback when CSV lacks legacy retirees
     spinners = {
         "rashid khan": "Leg-spin", "ys chahal": "Leg-spin", "yuzvendra chahal": "Leg-spin",
         "kuldeep yadav": "Left-arm Spin", "ra jadeja": "Left-arm Spin", "ravindra jadeja": "Left-arm Spin",
         "r ashwin": "Off-spin", "ravichandran ashwin": "Off-spin", "sp narine": "Off-spin",
         "sunil narine": "Off-spin", "ar patel": "Left-arm Spin", "axar patel": "Left-arm Spin",
-        "varun chakravarthy": "Leg-spin", "aditya tare": "Off-spin", "m theekshana": "Off-spin",
-        "krunal pandya": "Left-arm Spin", "washington sundar": "Off-spin", "moeen ali": "Off-spin"
+        "cv varun": "Leg-spin", "varun chakravarthy": "Leg-spin", "m theekshana": "Off-spin",
+        "kh pandya": "Left-arm Spin", "krunal pandya": "Left-arm Spin", "washington sundar": "Off-spin",
+        "mm ali": "Off-spin", "moeen ali": "Off-spin", "pp chawla": "Leg-spin", "a mishra": "Leg-spin",
+        "harbhajan singh": "Off-spin", "imran tahir": "Leg-spin", "sk warne": "Leg-spin",
+        "m muralitharan": "Off-spin", "a kumble": "Leg-spin", "ravi bishnoi": "Leg-spin",
+        "mujeeb ur rahman": "Off-spin", "noor ahmad": "Left-arm Spin", "yuvraj singh": "Left-arm Spin",
+        "shakib al hasan": "Left-arm Spin", "mj santner": "Left-arm Spin", "a zampa": "Leg-spin",
+        "au rashid": "Leg-spin", "dl vettori": "Left-arm Spin", "gj maxwell": "Off-spin",
+        "shahbaz ahmed": "Left-arm Spin", "r sai kishore": "Left-arm Spin", "m ashwin": "Leg-spin",
+        "rd chahar": "Leg-spin", "sandeep lamichhane": "Leg-spin", "abhishek sharma": "Left-arm Spin"
     }
     left_arm_pacers = {
         "ta boult": "Left-arm Pace", "trent boult": "Left-arm Pace", "arshdeep singh": "Left-arm Pace",
         "t natarajan": "Left-arm Pace", "ma starc": "Left-arm Pace", "mitchell starc": "Left-arm Pace",
-        "khaleel ahmed": "Left-arm Pace", "mustafizur rahman": "Left-arm Pace", "sam curran": "Left-arm Pace"
+        "khaleel ahmed": "Left-arm Pace", "mustafizur rahman": "Left-arm Pace", "sm curran": "Left-arm Pace",
+        "sam curran": "Left-arm Pace", "z khan": "Left-arm Pace", "a nehra": "Left-arm Pace",
+        "rp singh": "Left-arm Pace", "mg johnson": "Left-arm Pace", "mclenaghan": "Left-arm Pace"
     }
     for k, v in spinners.items():
         if k in norm:
@@ -124,6 +139,31 @@ def classify_bowler_type_fallback(bowler_name: str, lookup: dict) -> str:
         if k in norm:
             return v
     return "Right-arm Pace"
+
+
+def backfill_bowler_styles_in_duckdb(db_path: str = DUCKDB_PATH) -> dict:
+    """Updates existing DuckDB deliveries bowler_type & batter_hand using real CSV + fallback styles."""
+    if not os.path.exists(db_path):
+        return {"updated": False, "reason": "DuckDB missing"}
+    lookup = build_player_metadata_lookup()
+    con = duckdb.connect(db_path, read_only=False)
+    try:
+        bowlers = [r[0] for r in con.execute("SELECT DISTINCT bowler FROM deliveries").fetchall() if r[0]]
+        batters = [r[0] for r in con.execute("SELECT DISTINCT batter FROM deliveries").fetchall() if r[0]]
+        for bw in bowlers:
+            btype = classify_bowler_type_fallback(bw, lookup)
+            con.execute("UPDATE deliveries SET bowler_type = ? WHERE bowler = ?", [btype, bw])
+            try:
+                con.execute("UPDATE player_bowling_summary SET bowler_type = ? WHERE bowler = ?", [btype, bw])
+            except Exception:
+                pass
+        for bt in batters:
+            hand = classify_batter_hand_fallback(bt, lookup)
+            con.execute("UPDATE deliveries SET batter_hand = ? WHERE batter = ?", [hand, bt])
+        counts = con.execute("SELECT bowler_type, COUNT(*) FROM deliveries GROUP BY 1 ORDER BY 2 DESC").fetchall()
+        return {"updated": True, "bowler_type_distribution": counts}
+    finally:
+        con.close()
 
 def classify_batter_hand_fallback(batter_name: str, lookup: dict) -> str:
     norm = normalize_name(batter_name)

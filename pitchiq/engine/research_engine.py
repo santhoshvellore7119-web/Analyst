@@ -459,25 +459,30 @@ class ResearchEngine:
             b_norm = batter.strip().lower()
             bw_norm = bowler.strip().lower()
 
-            # 1. League-wide prior strike rate
+            # 1. League-wide prior strike rate & dismissal rate
             prior_row = con.execute("""
                 SELECT 
                     ROUND(SUM(batter_runs) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as prior_sr,
-                    ROUND(SUM(CASE WHEN batter_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as prior_dot_pct
+                    ROUND(SUM(CASE WHEN batter_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as prior_dot_pct,
+                    ROUND(SUM(is_wicket) * 100.0 / NULLIF(SUM(CASE WHEN outcome_class != 8 THEN 1 ELSE 0 END), 0), 2) as prior_dr_pct
                 FROM deliveries;
             """).fetchone()
 
             league_prior_sr = float(prior_row[0] or 130.5)
             league_prior_dot = float(prior_row[1] or 38.2)
+            league_prior_dr = float(prior_row[2] or 4.5)
 
             # 2. Direct head-to-head
             query = """
                 SELECT 
                     batter, bowler,
+                    MAX(COALESCE(batter_hand, 'RHB')) as batter_hand,
+                    MAX(COALESCE(bowler_type, 'Right-arm Pace')) as bowler_type,
                     COUNT(CASE WHEN outcome_class != 8 THEN 1 END) as balls,
                     SUM(batter_runs) as runs,
                     SUM(is_wicket) as wickets,
                     SUM(CASE WHEN batter_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END) as dots,
+                    SUM(batter_runs = 4) as fours_flag,
                     SUM(CASE WHEN batter_runs = 4 THEN 1 ELSE 0 END) as fours,
                     SUM(CASE WHEN batter_runs >= 6 THEN 1 ELSE 0 END) as sixes
                 FROM deliveries
@@ -486,17 +491,20 @@ class ResearchEngine:
             """
             res = con.execute(query, [f"%{b_norm}%", f"%{bw_norm}%"]).fetchall()
 
-            if not res or res[0][2] == 0:
+            if not res or res[0][4] == 0:
                 # No direct head-to-head recorded: return shrunk baseline based entirely on prior
                 return {
                     "found": False,
                     "batter": batter,
                     "bowler": bowler,
+                    "balls": 0,
                     "balls_faced": 0,
                     "runs_scored": 0,
+                    "wickets": 0,
                     "dismissals": 0,
                     "raw_strike_rate": 0.0,
                     "shrunk_strike_rate": league_prior_sr,
+                    "shrunk_dismissal_rate": league_prior_dr,
                     "shrunk_dot_pct": league_prior_dot,
                     "prior_weight_balls": prior_weight,
                     "confidence_tier": "PRIOR_ONLY",
@@ -506,21 +514,25 @@ class ResearchEngine:
             row = res[0]
             matched_batter = row[0]
             matched_bowler = row[1]
-            balls = int(row[2])
-            runs = int(row[3] or 0)
-            wickets = int(row[4] or 0)
-            dots = int(row[5] or 0)
-            fours = int(row[6] or 0)
-            sixes = int(row[7] or 0)
+            batter_hand = str(row[2] or "RHB")
+            bowler_type = str(row[3] or "Right-arm Pace")
+            balls = int(row[4])
+            runs = int(row[5] or 0)
+            wickets = int(row[6] or 0)
+            dots = int(row[7] or 0)
+            fours = int(row[9] or 0)
+            sixes = int(row[10] or 0)
 
             raw_sr = round((runs * 100.0 / balls), 2) if balls > 0 else 0.0
             raw_dot_pct = round((dots * 100.0 / balls), 2) if balls > 0 else 0.0
+            raw_dr_pct = round((wickets * 100.0 / balls), 2) if balls > 0 else 0.0
 
             # Empirical Bayes shrinkage:
             # shrunk_sr = (balls * raw_sr + C * prior_sr) / (balls + C)
             C = prior_weight
             shrunk_sr = round((balls * raw_sr + C * league_prior_sr) / (balls + C), 2)
             shrunk_dot_pct = round((balls * raw_dot_pct + C * league_prior_dot) / (balls + C), 2)
+            shrunk_dr_pct = round((balls * raw_dr_pct + C * league_prior_dr) / (balls + C), 2)
 
             confidence_tier = "HIGH" if balls >= 40 else ("MEDIUM" if balls >= 15 else "LOW")
 
@@ -528,8 +540,12 @@ class ResearchEngine:
                 "found": True,
                 "batter": matched_batter,
                 "bowler": matched_bowler,
+                "batter_hand": batter_hand,
+                "bowler_type": bowler_type,
+                "balls": balls,
                 "balls_faced": balls,
                 "runs_scored": runs,
+                "wickets": wickets,
                 "dismissals": wickets,
                 "dots": dots,
                 "fours": fours,
@@ -539,6 +555,8 @@ class ResearchEngine:
                 "league_prior_strike_rate": league_prior_sr,
                 "raw_dot_pct": raw_dot_pct,
                 "shrunk_dot_pct": shrunk_dot_pct,
+                "raw_dismissal_rate": raw_dr_pct,
+                "shrunk_dismissal_rate": shrunk_dr_pct,
                 "prior_weight_balls": C,
                 "confidence_tier": confidence_tier,
                 "formula": f"({balls} * {raw_sr} + {C} * {league_prior_sr}) / ({balls} + {C})"
