@@ -27,48 +27,20 @@ class AICricketCopilot:
 
     def _check_ollama(self) -> bool:
         """Checks if local Ollama daemon is responsive and discovers installed models."""
-        try:
-            req = urllib.request.Request(f"{OLLAMA_BASE_URL}/api/tags", headers={"User-Agent": "PitchIQ-Copilot"})
-            with urllib.request.urlopen(req, timeout=1.0) as resp:
-                if resp.status == 200:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    models = [m.get("name") for m in data.get("models", []) if m.get("name")]
-                    self.available_models = models
-                    self.is_ollama_available = True
-                    # If configured model not in models, pick first available
-                    if models and not any(self.active_model in m for m in models):
-                        self.active_model = models[0]
-                    return True
-        except Exception:
-            self.is_ollama_available = False
-        return False
+        from pitchiq.engine.ai_provider import check_ollama_health
+        res = check_ollama_health()
+        self.available_models = res.get("models", [])
+        self.is_ollama_available = bool(res.get("available"))
+        if res.get("active_model"):
+            self.active_model = res["active_model"]
+        return self.is_ollama_available
 
     def query_ollama(self, prompt: str, system: Optional[str] = None, timeout: float = 4.0) -> Optional[str]:
-        """Queries local Ollama instance with timeout safety."""
-        payload = {
-            "model": self.active_model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {
-                "temperature": 0.4,
-                "num_predict": 220
-            }
-        }
-        if system:
-            payload["system"] = system
-
-        try:
-            data = json.dumps(payload).encode("utf-8")
-            req = urllib.request.Request(
-                f"{OLLAMA_BASE_URL}/api/generate",
-                data=data,
-                headers={"Content-Type": "application/json"}
-            )
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                res = json.loads(resp.read().decode("utf-8"))
-                return res.get("response", "").strip()
-        except Exception:
-            return None
+        """Queries configured local Ollama instance with timeout safety."""
+        from pitchiq.engine.ai_provider import generate_text, resolve_llm_config
+        cfg = resolve_llm_config(provider="ollama", model=self.active_model)
+        txt, _ = generate_text(prompt, system=system, config=cfg, timeout=timeout, max_tokens=220, temperature=0.4)
+        return txt
 
     def generate_ball_commentary(self, delivery_data: Dict[str, Any], sim_data: Optional[Dict[str, Any]] = None) -> str:
         """Generates dynamic broadcast commentary for a single delivery."""
@@ -248,6 +220,19 @@ class AICricketCopilot:
                     f"{mu['dismissals']} outs (raw SR {mu['raw_strike_rate']}, shrunk SR {mu['shrunk_strike_rate']})."
                 )
 
+        # 4. Schema-aware / NL-SQL DuckDB lookup for arbitrary analytical questions
+        if query_txt and research_engine.is_ready() and any(
+            k in query_low for k in ("top ", "most ", "best ", "economy", "death", "powerplay", "venue", "wankhede", "chepauk", "chinnaswamy", "eden", "spin", "pace")
+        ):
+            from pitchiq.engine.nl_query import query_engine
+            qres = query_engine.smart_query(query_txt, llm_config=state.get("_llm_config"))
+            if qres.get("success") and qres.get("data"):
+                sources_used.append(str(qres.get("sql_engine") or "DUCKDB_NL_SQL"))
+                for row in qres["data"][:3]:
+                    row_summary = ", ".join(f"{k}={v}" for k, v in list(row.items())[:5] if v != "")
+                    if row_summary:
+                        facts.append(f"SQL lookup: {row_summary}")
+
         # Deduplicate preserving order
         seen = set()
         unique_facts = []
@@ -263,11 +248,18 @@ class AICricketCopilot:
             "target_player": target_player or candidate_query or None,
         }
 
-    def get_tactical_copilot_advice(self, state: Dict[str, Any], user_query: Optional[str] = None) -> Dict[str, Any]:
+    def get_tactical_copilot_advice(
+        self,
+        state: Dict[str, Any],
+        user_query: Optional[str] = None,
+        llm_config: Optional[Dict[str, Optional[str]]] = None,
+    ) -> Dict[str, Any]:
         """
         Produces data-grounded tactical and coaching answers combining live match state,
         recorded SQLite academy deliveries, Coach Report findings, and DuckDB archives.
         """
+        from pitchiq.engine.ai_provider import generate_text, get_provider_status
+
         score = state.get("current_score", 0)
         wickets = state.get("wickets", 0)
         over = state.get("over", 0)
@@ -279,7 +271,10 @@ class AICricketCopilot:
         bowler = state.get("bowler") or "Bowler"
         phase = state.get("phase", "middle")
 
-        ev = self._gather_match_and_player_evidence(state, user_query)
+        enriched_state = dict(state)
+        if llm_config:
+            enriched_state["_llm_config"] = llm_config
+        ev = self._gather_match_and_player_evidence(enriched_state, user_query)
         evidence_facts = ev["evidence_facts"]
         evidence_block = " | ".join(evidence_facts) if evidence_facts else "No recorded historical/match samples matched yet."
 
@@ -295,8 +290,10 @@ class AICricketCopilot:
         )
 
         llm_response = None
-        if self._check_ollama():
-            llm_response = self.query_ollama(prompt, system=system_prompt, timeout=2.5)
+        llm_meta: Dict[str, Any] = {"provider": "grounded_rule_engine", "model": "PitchIQ Grounded Engine", "used_llm": False}
+        prov_status = get_provider_status(llm_config)
+        if prov_status.get("is_llm_available"):
+            llm_response, llm_meta = generate_text(prompt, system=system_prompt, config=llm_config, timeout=6.0, max_tokens=260, temperature=0.3)
 
         if not llm_response:
             state_summary = (
@@ -330,8 +327,8 @@ class AICricketCopilot:
             "query": user_query or "Tactical situation assessment",
             "tactical_advice": llm_response,
             "engine": (
-                f"Ollama {self.active_model} (Data-Grounded)"
-                if self.is_ollama_available
+                f"{str(llm_meta.get('provider', 'llm')).title()} ({llm_meta.get('model')}) [Data-Grounded]"
+                if llm_meta.get("used_llm")
                 else "PitchIQ Grounded Evidence Engine"
             ),
             "timestamp": time.strftime("%H:%M:%S UTC"),

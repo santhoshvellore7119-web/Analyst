@@ -216,3 +216,69 @@ class CommentaryIntelligenceParser:
 
 
 commentary_parser = CommentaryIntelligenceParser()
+
+
+def parse_quick_delivery_command(spoken_text: str) -> Dict[str, Any]:
+    """Parses spoken or typed coach commands (e.g. 'Short outside off, pulled to midwicket for 4') into structured delivery fields."""
+    txt = str(spoken_text or "").strip()
+    lower = txt.lower()
+    intel = commentary_parser.parse(txt)
+
+    runs_val = 0
+    if re.search(r"\b(?:6|six|sixer|maximum)\b", lower):
+        runs_val = 6
+    elif re.search(r"\b(?:4|four|boundary)\b", lower):
+        runs_val = 4
+    elif re.search(r"\b(?:3|three)\b", lower):
+        runs_val = 3
+    elif re.search(r"\b(?:2|two|double|couple)\b", lower):
+        runs_val = 2
+    elif re.search(r"\b(?:1|one|single)\b", lower):
+        runs_val = 1
+    elif re.search(r"\b(?:0|zero|dot|no run|defended|blocked|left)\b", lower):
+        runs_val = 0
+
+    extra_type = None
+    extra_runs = 0
+    runs_batter = runs_val
+
+    if re.search(r"\bwides?\b", lower):
+        extra_type = "wide"
+        extra_runs = 1 + (runs_val if runs_val > 0 and "wide and" in lower else 0)
+        m_w = re.search(r"\b([2-5])\s*wides?\b", lower)
+        if m_w:
+            extra_runs = int(m_w.group(1))
+        runs_batter = 0
+    elif re.search(r"\bno[- ]?balls?\b", lower):
+        extra_type = "noball"
+        extra_runs = 1
+    elif re.search(r"\bleg[- ]?byes?\b", lower):
+        extra_type = "legbye"
+        extra_runs = max(1, runs_val)
+        runs_batter = 0
+    elif re.search(r"\bbyes?\b", lower):
+        extra_type = "bye"
+        extra_runs = max(1, runs_val)
+        runs_batter = 0
+
+    is_wicket = False
+    wicket_kind = ""
+    if not re.search(r"\bnot out\b|\bchecking for\b|\bno wicket\b", lower):
+        if intel.get("dismissal_kind") or re.search(r"\b(?:wicket|out|dismissed|gone|clean bowled|caught|lbw|stumped|run out|hit wicket)\b", lower):
+            is_wicket = True
+            wicket_kind = str(intel.get("dismissal_kind") or "caught")
+            if "wide" not in lower:
+                runs_batter = 0 if not extra_type and "run out" not in lower else runs_batter
+
+    return {
+        "raw_text": txt,
+        "runs_batter": runs_batter,
+        "extra_runs": extra_runs,
+        "extra_type": extra_type,
+        "is_wicket": is_wicket,
+        "wicket_kind": wicket_kind,
+        "shot_zone": intel.get("shot_zone"),
+        "shot_type": intel.get("shot_type"),
+        "pitch_length": intel.get("pitch_length"),
+        "pitch_line": intel.get("pitch_line"),
+    }

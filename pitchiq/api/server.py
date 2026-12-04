@@ -26,12 +26,13 @@ from pitchiq.engine.research_engine import research_engine
 from pitchiq.engine.live_feed import live_feed
 from pitchiq.engine.live_discovery import live_scanner
 from pitchiq.engine.adapters import adapter_registry, ReplayAdapter, ManualScorerAdapter
-from pitchiq.engine.commentary_parser import commentary_parser
+from pitchiq.engine.commentary_parser import commentary_parser, parse_quick_delivery_command
 from pitchiq.engine.arbitrator import cross_check_arbitrator
 from pitchiq.engine.recorder import feed_recorder
 from pitchiq.models.continuous_learner import continuous_learner
 from pitchiq.data.schema import CanonicalDelivery
 from pitchiq.engine.ai_copilot import ai_copilot
+from pitchiq.engine.ai_provider import generate_text, get_provider_status, resolve_llm_config
 from pitchiq.engine.match_selector import discover_all_sources
 from pitchiq.engine.analyst_posts import analyst_feed
 from pitchiq.engine.accumulator import match_accumulator
@@ -206,6 +207,24 @@ class ManualBallEditRequest(BaseModel):
 
 class InningsTransitionRequest(BaseModel):
     target: Optional[int] = Field(None, ge=0)
+
+class VoiceBallRequest(BaseModel):
+    text: str
+    batter: Optional[str] = None
+    non_striker: Optional[str] = None
+    bowler: Optional[str] = None
+    batter_hand: str = "RHB"
+    bowler_type: str = "Right-arm Pace"
+    new_batter: Optional[str] = None
+    commit: bool = True
+
+def _extract_llm_config(request: Request) -> Dict[str, Optional[str]]:
+    return resolve_llm_config(
+        provider=request.headers.get("X-LLM-Provider"),
+        model=request.headers.get("X-LLM-Model"),
+        api_key=request.headers.get("X-LLM-API-Key"),
+        base_url=request.headers.get("X-LLM-Base-URL"),
+    )
 
 class AcademyProfileRequest(BaseModel):
     academy_name: str = ""
@@ -478,6 +497,38 @@ async def submit_manual_ball(req: ManualBallRequest):
         "pipeline_packet": packet,
         "scorecard": live_feed.manual_scorer.state_mgr.get_full_scorecard(),
     }
+
+@app.post("/api/scorer/voice")
+async def score_voice_delivery(req: VoiceBallRequest):
+    """Parses spoken/natural-language coach commands into structured deliveries and optionally scores immediately."""
+    if not req.text or not req.text.strip():
+        raise HTTPException(status_code=422, detail="Voice command text cannot be empty.")
+    parsed = parse_quick_delivery_command(req.text)
+    mgr = live_feed.manual_scorer.state_mgr
+    batter = (req.batter or "").strip() or (mgr.striker if mgr.striker and mgr.striker != "Striker" else "Batter 1")
+    bowler = (req.bowler or "").strip() or (mgr.current_bowler if mgr.current_bowler and mgr.current_bowler != "Bowler" else "Bowler 1")
+    manual_req = ManualBallRequest(
+        batter=batter,
+        non_striker=(req.non_striker or "").strip() or mgr.non_striker,
+        bowler=bowler,
+        runs_batter=parsed["runs_batter"],
+        extra_runs=parsed["extra_runs"],
+        extra_type=parsed["extra_type"],
+        is_wicket=parsed["is_wicket"],
+        wicket_kind=parsed["wicket_kind"],
+        new_batter=req.new_batter if parsed["is_wicket"] else None,
+        batter_hand=req.batter_hand,
+        bowler_type=req.bowler_type,
+        shot_zone=parsed["shot_zone"],
+        shot_type=parsed["shot_type"],
+        pitch_length=parsed["pitch_length"],
+        pitch_line=parsed["pitch_line"],
+        commentary=req.text,
+    )
+    if not req.commit:
+        return {"success": True, "parsed": parsed, "committed": False}
+    res = await submit_manual_ball(manual_req)
+    return {"parsed": parsed, "committed": True, **res}
 
 @app.post("/api/scorer/undo")
 async def undo_manual_ball():
@@ -926,20 +977,16 @@ async def get_model_card():
 
 # Standard Analytical Query Endpoints
 @app.post("/api/query/nl")
-async def query_natural_language(req: NLQueryRequest):
-    sql, params = query_engine.natural_language_to_sql(req.query)
-    res = query_engine.execute_safe_sql(sql, params=params)
-    res["generated_sql"] = sql
-    return res
+async def query_natural_language(req: NLQueryRequest, request: Request):
+    return query_engine.smart_query(req.query, llm_config=_extract_llm_config(request))
 
 @app.get("/api/query/nl/export")
-async def export_nl_query(query: str, format: str = "csv"):
+async def export_nl_query(query: str, request: Request, format: str = "csv"):
     """Exports Natural Language SQL results as CSV or JSON for external analyst tools."""
     import csv as _csv
     import io as _io
 
-    sql, params = query_engine.natural_language_to_sql(query)
-    res = query_engine.execute_safe_sql(sql, params=params)
+    res = query_engine.smart_query(query, llm_config=_extract_llm_config(request))
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Query failed"))
     fmt = format.strip().lower()
@@ -1472,7 +1519,7 @@ class AIChatRequest(BaseModel):
     match_state: Optional[Dict[str, Any]] = None
 
 @app.post("/api/ai/chat")
-async def chat_with_copilot(req: AIChatRequest):
+async def chat_with_copilot(req: AIChatRequest, request: Request):
     """Answers user tactical and coaching prompts grounded in live match, SQLite, and DuckDB evidence."""
     state = dict(req.match_state or live_feed.last_delivery or {})
     if "active_coach_report" not in state:
@@ -1481,17 +1528,25 @@ async def chat_with_copilot(req: AIChatRequest):
             state["active_coach_report"] = generate_coach_report(
                 deliveries, match_meta=meta, timeline_frames=frames, include_cross_match_trends=False
             )
-    advice = ai_copilot.get_tactical_copilot_advice(state, user_query=req.message)
+    advice = ai_copilot.get_tactical_copilot_advice(state, user_query=req.message, llm_config=_extract_llm_config(request))
     return advice
 
 @app.get("/api/ai/status")
-async def get_ai_status():
-    """Returns local Ollama service status, active model, and available models."""
+async def get_ai_status(request: Request):
+    """Returns active LLM provider status (BYOK cloud or local Ollama), active model, and available local models."""
+    return get_provider_status(_extract_llm_config(request))
+
+@app.post("/api/ai/test")
+async def test_ai_connection(request: Request):
+    """Tests configured BYOK LLM provider or local Ollama connectivity cleanly."""
+    cfg = _extract_llm_config(request)
+    txt, meta = generate_text("Reply strictly with: OK", system="Health ping.", config=cfg, timeout=5.0, max_tokens=16, temperature=0.0)
     return {
-        "is_ollama_available": ai_copilot.is_ollama_available,
-        "active_model": ai_copilot.active_model,
-        "available_models": ai_copilot.available_models,
-        "base_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+        "ok": bool(meta.get("used_llm")),
+        "provider": meta.get("provider"),
+        "model": meta.get("model"),
+        "reply": txt or None,
+        "error": meta.get("error"),
     }
 
 class MatchBriefRequest(BaseModel):

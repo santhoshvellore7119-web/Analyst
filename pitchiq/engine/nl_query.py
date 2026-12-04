@@ -7,9 +7,21 @@ executes them strictly read-only, and formats results for tables and charts.
 import os
 import re
 import duckdb
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Tuple, Optional
 
 DUCKDB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "pitchiq.duckdb")
+
+DUCKDB_SCHEMA_PROMPT = """DuckDB Read-Only Schema (IPL Historical Cricsheet Archive):
+1. Table matches(match_id VARCHAR, format VARCHAR, competition VARCHAR, season BIGINT, date VARCHAR, venue VARCHAR, city VARCHAR, team1 VARCHAR, team2 VARCHAR, toss_winner VARCHAR, toss_decision VARCHAR, winner VARCHAR, player_of_match VARCHAR, target_score BIGINT)
+2. Table deliveries(match_id VARCHAR, season BIGINT, date VARCHAR, venue VARCHAR, innings BIGINT, over BIGINT, ball BIGINT, phase VARCHAR ['powerplay'|'middle'|'death'], batting_team VARCHAR, bowling_team VARCHAR, batter VARCHAR, bowler VARCHAR, batter_hand VARCHAR ['RHB'|'LHB'], bowler_type VARCHAR ['Right-arm Pace'|'Left-arm Pace'|'Off-spin'|'Leg-spin'|'Left-arm Spin'], current_score BIGINT, wickets BIGINT, batter_runs BIGINT, extra_runs BIGINT, total_runs BIGINT, extra_type VARCHAR, is_wicket BIGINT, wicket_kind VARCHAR, outcome_class BIGINT [8=wide])
+3. View player_batting_summary(batter, matches, balls_faced, total_runs, strike_rate, dismissals, average, fours, sixes)
+4. View player_bowling_summary(bowler, bowler_type, matches, overs, wickets, economy, strike_rate, bowling_average)
+
+Rules:
+- Return ONLY a single valid DuckDB SELECT or WITH query (no explanation, no markdown, no semicolons).
+- Always count legal balls as COUNT(CASE WHEN outcome_class != 8 THEN 1 END).
+- Apply a sensible LIMIT <= 50."""
+
 
 class PitchIQQueryEngine:
     def __init__(self, db_path: str = None):
@@ -156,15 +168,29 @@ WHERE LOWER(venue) LIKE ?
 GROUP BY venue"""
             return sql, [f"%{venue_kw}%"]
 
-        # 6. Death overs or Powerplay phase statistics
+        # 6. Death overs or Powerplay phase statistics (batting & bowling economy)
         if any(k in q for k in ["death", "powerplay", "middle"]):
             phase = "death" if "death" in q else ("powerplay" if "powerplay" in q else "middle")
+            if any(k in q for k in ["economy", "bowler", "bowling", "wicket"]):
+                sql = """SELECT 
+    bowler, bowler_type,
+    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) as legal_balls,
+    SUM(total_runs) as runs_conceded,
+    SUM(is_wicket) as wickets,
+    ROUND(SUM(total_runs) * 6.0 / NULLIF(COUNT(CASE WHEN outcome_class != 8 THEN 1 END), 0), 2) as economy
+FROM deliveries
+WHERE phase = ?
+GROUP BY bowler, bowler_type
+HAVING COUNT(CASE WHEN outcome_class != 8 THEN 1 END) >= 120
+ORDER BY economy ASC
+LIMIT 15"""
+                return sql, [phase]
             sql = """SELECT 
     batter,
-    COUNT(*) as balls_in_phase,
+    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) as balls_in_phase,
     SUM(batter_runs) as runs_in_phase,
     SUM(is_wicket) as dismissals,
-    ROUND(SUM(batter_runs) * 100.0 / NULLIF(COUNT(*), 0), 2) as strike_rate
+    ROUND(SUM(batter_runs) * 100.0 / NULLIF(COUNT(CASE WHEN outcome_class != 8 THEN 1 END), 0), 2) as strike_rate
 FROM deliveries
 WHERE phase = ?
 GROUP BY batter
@@ -173,9 +199,79 @@ ORDER BY strike_rate DESC
 LIMIT 10"""
             return sql, [phase]
 
+        # 7. Bowling style queries (e.g. "left-arm spin bowlers", "leg-spin economy")
+        for tok, style_val in [
+            ("left-arm spin", "Left-arm Spin"),
+            ("left arm spin", "Left-arm Spin"),
+            ("leg-spin", "Leg-spin"),
+            ("leg spin", "Leg-spin"),
+            ("off-spin", "Off-spin"),
+            ("off spin", "Off-spin"),
+            ("left-arm pace", "Left-arm Pace"),
+            ("left arm pace", "Left-arm Pace"),
+        ]:
+            if tok in q:
+                sql = """SELECT bowler, bowler_type, matches, overs, wickets, economy, strike_rate
+FROM player_bowling_summary
+WHERE bowler_type = ?
+ORDER BY wickets DESC
+LIMIT 15"""
+                return sql, [style_val]
+
         # Default fallback
         sql = "SELECT match_id, season, date, venue, team1, team2, toss_winner, winner, target_score FROM matches ORDER BY season DESC, date DESC LIMIT ?"
         return sql, [10]
+
+    @staticmethod
+    def _extract_sql_from_llm(raw_text: str) -> str:
+        txt = str(raw_text or "").strip()
+        fence = re.search(r"```(?:sql)?\s*(.*?)```", txt, flags=re.IGNORECASE | re.DOTALL)
+        if fence:
+            txt = fence.group(1).strip()
+        return txt.rstrip(";").strip()
+
+    def smart_query(
+        self,
+        user_question: str,
+        llm_config: Optional[Dict[str, Optional[str]]] = None,
+    ) -> Dict[str, Any]:
+        """Executes schema-aware LLM SQL generation when available and falls back to safe templates."""
+        from pitchiq.engine.ai_provider import generate_text, get_provider_status
+
+        tmpl_sql, tmpl_params = self.natural_language_to_sql(user_question)
+        is_generic_fallback = "ORDER BY season DESC, date DESC LIMIT ?" in tmpl_sql
+
+        status = get_provider_status(llm_config)
+        if is_generic_fallback and status.get("is_llm_available"):
+            prompt = f"{DUCKDB_SCHEMA_PROMPT}\n\nQuestion: {user_question}\nSQL:"
+            sys_msg = "Generate strictly one safe read-only DuckDB SELECT query matching the schema."
+            gen_txt, llm_meta = generate_text(prompt, system=sys_msg, config=llm_config, timeout=6.0, max_tokens=220, temperature=0.0)
+            candidate_sql = self._extract_sql_from_llm(gen_txt or "")
+            if candidate_sql:
+                res = self.execute_safe_sql(candidate_sql)
+                if res.get("success"):
+                    res["generated_sql"] = candidate_sql
+                    res["sql_engine"] = f"LLM_SCHEMA_AGENT ({llm_meta.get('provider')})"
+                    return res
+                # Single schema-correction retry if DuckDB returned an execution error
+                retry_prompt = (
+                    f"{DUCKDB_SCHEMA_PROMPT}\n\nQuestion: {user_question}\n"
+                    f"Previous SQL failed with error: {res.get('error')}\nCorrected SQL:"
+                )
+                gen_txt2, _ = generate_text(retry_prompt, system=sys_msg, config=llm_config, timeout=6.0, max_tokens=220, temperature=0.0)
+                candidate_sql2 = self._extract_sql_from_llm(gen_txt2 or "")
+                if candidate_sql2:
+                    res2 = self.execute_safe_sql(candidate_sql2)
+                    if res2.get("success"):
+                        res2["generated_sql"] = candidate_sql2
+                        res2["sql_engine"] = f"LLM_SCHEMA_AGENT ({llm_meta.get('provider')})"
+                        return res2
+
+        res = self.execute_safe_sql(tmpl_sql, params=tmpl_params)
+        res["generated_sql"] = tmpl_sql
+        res["sql_engine"] = "TEMPLATE"
+        return res
+
 
 # Global query engine instance
 query_engine = PitchIQQueryEngine()

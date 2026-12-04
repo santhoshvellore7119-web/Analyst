@@ -402,6 +402,69 @@ class TestGrassrootsCoachMVP(unittest.TestCase):
                 self.assertTrue(sess.json()["auth_required"])
                 self.assertFalse(sess.json()["authenticated"])
 
+    def test_06_voice_scorer_nl_agent_and_ai_provider_endpoints(self):
+        from unittest.mock import patch
+        from pitchiq.engine.ai_provider import resolve_llm_config
+
+        cfg = resolve_llm_config(provider="auto", api_key="AIzaDummyGeminiKey")
+        self.assertEqual(cfg["provider"], "gemini")
+
+        with TestClient(app) as client:
+            client.post(
+                "/api/scorer/reset",
+                params={"match_id": "VOICE_MATCH_01", "format": "T20", "team1": "Titans", "team2": "Giants"},
+            )
+            # 1. Voice-to-ball scoring parses runs, length, shot zone, extras, and wickets cleanly
+            v1 = client.post("/api/scorer/voice", json={"text": "Short outside off pulled to midwicket for 4", "batter": "Gill", "bowler": "Siraj"})
+            self.assertEqual(v1.status_code, 200)
+            p1 = v1.json()["parsed"]
+            self.assertEqual(p1["runs_batter"], 4)
+            self.assertEqual(p1["shot_zone"], "Midwicket")
+            self.assertEqual(p1["pitch_length"], "Short")
+
+            v2 = client.post("/api/scorer/voice", json={"text": "Wide down leg", "batter": "Gill", "bowler": "Siraj"})
+            self.assertEqual(v2.status_code, 200)
+            self.assertEqual(v2.json()["parsed"]["extra_type"], "wide")
+            self.assertEqual(v2.json()["parsed"]["extra_runs"], 1)
+
+            v3 = client.post("/api/scorer/voice", json={"text": "Yorker clean bowled", "batter": "Gill", "bowler": "Siraj", "new_batter": "Miller"})
+            self.assertEqual(v3.status_code, 200)
+            self.assertTrue(v3.json()["parsed"]["is_wicket"])
+            self.assertEqual(v3.json()["parsed"]["wicket_kind"], "bowled")
+
+            # 2. Schema-aware NL->SQL LLM path against real temp DuckDB + enforces SQL safety even without full archive
+            import duckdb as _duckdb
+            from pitchiq.engine.nl_query import query_engine as _qe
+            tmp_duck = os.path.join(self._tmp.name, "nl_agent_test.duckdb")
+            _duckdb.connect(tmp_duck).close()
+            orig_duck_path = _qe.db_path
+            _qe.db_path = tmp_duck
+            try:
+                with patch("pitchiq.engine.ai_provider.get_provider_status", return_value={"is_llm_available": True, "active_provider": "openai", "active_model": "gpt-4o-mini"}), \
+                     patch("pitchiq.engine.ai_provider.generate_text", return_value=("SELECT 1 AS ok_probe", {"provider": "openai", "model": "gpt-4o-mini", "used_llm": True})):
+                    nl = client.post("/api/query/nl", json={"query": "Custom complex multi-condition cricket question"})
+                    self.assertEqual(nl.status_code, 200)
+                    self.assertTrue(nl.json().get("sql_engine", "").startswith("LLM_SCHEMA_AGENT"))
+                    self.assertTrue(nl.json()["success"])
+
+                # Unsafe SQL emitted by an LLM must still be blocked by execute_safe_sql
+                with patch("pitchiq.engine.ai_provider.get_provider_status", return_value={"is_llm_available": True, "active_provider": "openai", "active_model": "gpt-4o-mini"}), \
+                     patch("pitchiq.engine.ai_provider.generate_text", return_value=("DROP TABLE deliveries", {"provider": "openai", "model": "gpt-4o-mini", "used_llm": True})):
+                    nl_fallback = client.post("/api/query/nl", json={"query": "Arbitrary question triggering fallback"})
+                    self.assertEqual(nl_fallback.status_code, 200)
+                    self.assertEqual(nl_fallback.json().get("sql_engine"), "TEMPLATE")
+            finally:
+                _qe.db_path = orig_duck_path
+
+            # 3. /api/ai/status, /api/ai/test, and auth enforcement on /api/scorer/voice + /api/ai/test
+            st = client.get("/api/ai/status")
+            self.assertEqual(st.status_code, 200)
+            self.assertIn("active_provider", st.json())
+
+            with patch.dict(os.environ, {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "prod-key-1"}):
+                self.assertEqual(client.post("/api/scorer/voice", json={"text": "4"}).status_code, 401)
+                self.assertEqual(client.post("/api/ai/test").status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()

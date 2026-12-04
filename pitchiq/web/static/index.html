@@ -1352,6 +1352,17 @@
                 <button onclick="submitBallAction(0, 1, 'bye', false)" class="mt-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold">BYE (+1)</button>
                 <button onclick="submitBallAction(0, 1, 'legbye', false)" class="mt-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs font-bold">LEG-BYE (+1)</button>
               </div>
+              <!-- Hands-Free Voice & Natural-Language Ball Scoring -->
+              <div class="pt-2 border-t border-slate-800/70 flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                <button type="button" id="btn-voice-mic" onclick="toggleVoiceBallScoring()" class="px-3 py-1.5 bg-teal-600/20 hover:bg-teal-600/30 text-teal-300 border border-teal-500/40 rounded-lg text-xs font-bold transition shrink-0">
+                  🎤 Speak Ball
+                </button>
+                <input type="text" id="scorer-voice-input" placeholder="Speak or type ball e.g. 'Short outside off pulled to midwicket for 4' or 'Yorker clean bowled'" class="flex-1 bg-surface-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 outline-none focus:border-teal-500">
+                <button type="button" onclick="submitVoiceBallText()" class="px-3.5 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition shrink-0">
+                  Parse &amp; Score
+                </button>
+                <span id="scorer-voice-status" class="text-[11px] text-slate-400"></span>
+              </div>
             </div>
 
             <!-- Live Commentary Stream Parser Box -->
@@ -2128,6 +2139,27 @@
             </div>
             <span id="adapter-check-HTTP_POLL" class="text-slate-600 font-bold">TEMPLATE</span>
           </button>
+        </div>
+      </div>
+
+      <!-- BYOK AI Analyst & Schema SQL Engine -->
+      <div class="bg-surface-950 rounded-xl p-4 border border-teal-500/30 space-y-2.5 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-teal-300">AI Analyst Provider (BYOK / Local Ollama)</span>
+          <span id="llm-test-status" class="text-[10px] text-slate-400">Optional</span>
+        </div>
+        <select id="llm-provider-select" class="w-full bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+          <option value="auto">Auto (Env Key / Local Ollama)</option>
+          <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
+          <option value="gemini">Google Gemini (2.5 Flash)</option>
+          <option value="anthropic">Anthropic Claude</option>
+          <option value="ollama">Local Ollama</option>
+        </select>
+        <input type="text" id="llm-model-input" placeholder="Model (blank = default for provider)" class="w-full bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono">
+        <input type="password" id="llm-key-input" placeholder="Paste OpenAI / Gemini / Anthropic key (stored only in browser)..." class="w-full bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono">
+        <div class="flex gap-2">
+          <button onclick="saveAndTestLLMConfig()" class="flex-1 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg font-bold transition">Save &amp; Test AI</button>
+          <button onclick="clearLLMConfig()" class="px-3 py-1.5 bg-surface-900 hover:bg-slate-800 text-slate-400 rounded-lg border border-slate-700">Clear</button>
         </div>
       </div>
 
@@ -5075,7 +5107,8 @@
         });
         const data = await res.json();
         if (data.generated_sql) {
-          document.getElementById('sql-display-box').textContent = data.generated_sql;
+          const engLabel = data.sql_engine ? `-- [${data.sql_engine}]\n` : '';
+          document.getElementById('sql-display-box').textContent = engLabel + data.generated_sql;
         }
         if (data.success && data.data) {
           renderQueryTable(data.columns, data.data);
@@ -5215,21 +5248,131 @@
       const badge = document.getElementById('ai-status-badge');
       const dot = document.getElementById('ai-status-dot');
       const txt = document.getElementById('ai-status-text');
+      const provSel = document.getElementById('llm-provider-select');
+      const mdlInp = document.getElementById('llm-model-input');
+      if (provSel) provSel.value = localStorage.getItem('pitchiq_llm_provider') || 'auto';
+      if (mdlInp) mdlInp.value = localStorage.getItem('pitchiq_llm_model') || '';
       try {
         const res = await fetch('/api/ai/status');
         if (!res.ok) return;
         const st = await res.json();
-        if (st.is_ollama_available) {
+        if (st.is_llm_available || st.is_ollama_available) {
           if (badge) badge.className = 'flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30';
           if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse';
-          if (txt) txt.textContent = `Ollama (${st.active_model || 'local'})`;
+          const pname = (st.active_provider || 'ollama').toUpperCase();
+          if (txt) txt.textContent = `${pname} (${st.active_model || 'ready'})`;
         } else {
           if (badge) badge.className = 'flex items-center gap-1 text-[10px] font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-full border border-slate-700';
           if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-          if (txt) txt.textContent = 'Statistical Rule Mode';
+          if (txt) txt.textContent = 'Grounded Rule Engine';
         }
       } catch (e) {
-        if (txt) txt.textContent = 'Statistical Rule Mode';
+        if (txt) txt.textContent = 'Grounded Rule Engine';
+      }
+    }
+
+    async function saveAndTestLLMConfig() {
+      const prov = document.getElementById('llm-provider-select')?.value || 'auto';
+      const mdl = document.getElementById('llm-model-input')?.value.trim() || '';
+      const key = document.getElementById('llm-key-input')?.value.trim() || '';
+      const stEl = document.getElementById('llm-test-status');
+      localStorage.setItem('pitchiq_llm_provider', prov);
+      if (mdl) localStorage.setItem('pitchiq_llm_model', mdl); else localStorage.removeItem('pitchiq_llm_model');
+      if (key) localStorage.setItem('pitchiq_llm_key', key);
+      if (stEl) stEl.textContent = 'Testing...';
+      try {
+        const res = await fetch('/api/ai/test', { method: 'POST' });
+        const data = await res.json();
+        if (data.ok) {
+          if (stEl) stEl.textContent = `Connected (${data.provider} · ${data.model}) ✓`;
+        } else {
+          if (stEl) stEl.textContent = data.error || 'Offline / key check failed';
+        }
+        syncAiCopilotStatus();
+      } catch (e) {
+        if (stEl) stEl.textContent = 'Test failed';
+      }
+    }
+
+    function clearLLMConfig() {
+      localStorage.removeItem('pitchiq_llm_provider');
+      localStorage.removeItem('pitchiq_llm_model');
+      localStorage.removeItem('pitchiq_llm_key');
+      const kEl = document.getElementById('llm-key-input');
+      const stEl = document.getElementById('llm-test-status');
+      if (kEl) kEl.value = '';
+      if (stEl) stEl.textContent = 'Cleared';
+      syncAiCopilotStatus();
+    }
+
+    let voiceRec = null;
+    function toggleVoiceBallScoring() {
+      const btn = document.getElementById('btn-voice-mic');
+      const st = document.getElementById('scorer-voice-status');
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        if (st) st.textContent = 'Mic Speech API unavailable — type ball description & click Parse & Score.';
+        document.getElementById('scorer-voice-input')?.focus();
+        return;
+      }
+      if (voiceRec) {
+        voiceRec.stop();
+        voiceRec = null;
+        if (btn) btn.textContent = '🎤 Speak Ball';
+        return;
+      }
+      voiceRec = new SpeechRec();
+      voiceRec.lang = 'en-IN';
+      voiceRec.interimResults = false;
+      voiceRec.onresult = async (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript || '';
+        const inp = document.getElementById('scorer-voice-input');
+        if (inp) inp.value = transcript;
+        if (st) st.textContent = `Heard: "${transcript}"`;
+        await submitVoiceBallText();
+      };
+      voiceRec.onerror = () => {
+        if (st) st.textContent = 'Mic error or blocked — type command manually.';
+      };
+      voiceRec.onend = () => {
+        voiceRec = null;
+        if (btn) btn.textContent = '🎤 Speak Ball';
+      };
+      voiceRec.start();
+      if (btn) btn.textContent = '⏹ Listening...';
+    }
+
+    async function submitVoiceBallText() {
+      const inp = document.getElementById('scorer-voice-input');
+      const st = document.getElementById('scorer-voice-status');
+      const txt = inp?.value.trim() || '';
+      if (!txt) return;
+      try {
+        const res = await fetch('/api/scorer/voice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: txt,
+            batter: document.getElementById('scorer-batter')?.value.trim() || null,
+            non_striker: document.getElementById('scorer-non-striker')?.value.trim() || null,
+            bowler: document.getElementById('scorer-bowler')?.value.trim() || null,
+            batter_hand: document.getElementById('scorer-batter-hand')?.value || 'RHB',
+            bowler_type: document.getElementById('scorer-bowler-type')?.value || 'Right-arm Pace',
+            new_batter: document.getElementById('scorer-new-batter')?.value.trim() || null,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+          const p = data.parsed || {};
+          if (st) st.textContent = `Scored: ${p.runs_batter || 0}r${p.extra_type ? ' + ' + p.extra_type : ''}${p.is_wicket ? ' + W' : ''}${p.shot_zone ? ' (' + p.shot_zone + ')' : ''}`;
+          if (data.pipeline_packet) handleLiveDelivery(data.pipeline_packet);
+          await refreshScorerScorecard(true);
+          refreshSavedMatchesDropdown();
+        } else if (st) {
+          st.textContent = data.detail || 'Could not score command';
+        }
+      } catch (e) {
+        if (st) st.textContent = 'Voice score failed';
       }
     }
 
@@ -5296,14 +5439,20 @@
       }
     }
 
-    // Inject optional X-API-Key on same-origin requests when configured in browser storage
+    // Inject optional X-API-Key and BYOK X-LLM-* headers on same-origin requests when configured in browser storage
     (function wrapFetchForApiKey() {
       const origFetch = window.fetch.bind(window);
       window.fetch = async function(input, init = {}) {
         const key = localStorage.getItem('pitchiq_api_key');
-        if (key && typeof input === 'string' && input.startsWith('/')) {
+        const llmProv = localStorage.getItem('pitchiq_llm_provider');
+        const llmModel = localStorage.getItem('pitchiq_llm_model');
+        const llmKey = localStorage.getItem('pitchiq_llm_key');
+        if (typeof input === 'string' && input.startsWith('/')) {
           const headers = new Headers(init.headers || {});
-          if (!headers.has('X-API-Key')) headers.set('X-API-Key', key);
+          if (key && !headers.has('X-API-Key')) headers.set('X-API-Key', key);
+          if (llmProv && llmProv !== 'auto' && !headers.has('X-LLM-Provider')) headers.set('X-LLM-Provider', llmProv);
+          if (llmModel && !headers.has('X-LLM-Model')) headers.set('X-LLM-Model', llmModel);
+          if (llmKey && !headers.has('X-LLM-API-Key')) headers.set('X-LLM-API-Key', llmKey);
           init = { ...init, headers };
         }
         const resp = await origFetch(input, init);
