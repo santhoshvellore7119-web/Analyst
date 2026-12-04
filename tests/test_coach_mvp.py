@@ -357,6 +357,51 @@ class TestGrassrootsCoachMVP(unittest.TestCase):
                 self.assertIn("text/csv", csv_res.headers.get("content-type", ""))
                 self.assertIn("Bumrah", csv_res.text)
 
+    def test_05_bowling_family_classification_and_new_endpoint_auth(self):
+        from unittest.mock import patch
+        from pitchiq.engine.coach_report import _classify_bowling_family
+
+        # Guard against classifying pace/medium bowlers containing "slow" as Spin
+        self.assertEqual(_classify_bowling_family("right-arm slow-medium"), "Pace")
+        self.assertEqual(_classify_bowling_family("left-arm fast-medium"), "Pace")
+        self.assertEqual(_classify_bowling_family("Right-arm Pace"), "Pace")
+        self.assertEqual(_classify_bowling_family("slow left-arm orthodox"), "Spin")
+        self.assertEqual(_classify_bowling_family("left-arm slow"), "Spin")
+        self.assertEqual(_classify_bowling_family("right-arm offbreak"), "Spin")
+        self.assertEqual(_classify_bowling_family("Leg-spin"), "Spin")
+        self.assertEqual(_classify_bowling_family(""), "Unspecified")
+
+        # Confirm EVERY new /api/* endpoint enforces API key auth when keys / production are enabled
+        with TestClient(app) as client:
+            with patch.dict(os.environ, {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "secret-ops-key"}):
+                protected_calls = [
+                    ("GET", "/api/analytics/player/V%20Kohli", None),
+                    ("GET", "/api/analytics/compare?player_a=V%20Kohli&player_b=RG%20Sharma", None),
+                    ("GET", "/api/analytics/venue?venue=Wankhede", None),
+                    ("GET", "/api/query/nl/export?query=Top%2010&format=csv", None),
+                    ("GET", "/api/fan/pulse", None),
+                    ("GET", "/api/coach/profile", None),
+                    ("PUT", "/api/coach/profile", {"academy_name": "X"}),
+                    ("POST", "/api/coach/import", {"content": ""}),
+                    ("POST", "/api/coach/demo-pack", {}),
+                    ("GET", "/api/coach/backup", None),
+                    ("POST", "/api/coach/restore", {"bundle": {}}),
+                    ("POST", "/api/scorer/swap-strike", {}),
+                ]
+                headers = {"X-API-Key": "secret-ops-key"}
+                for method, path, body in protected_calls:
+                    r_no_auth = client.request(method, path, json=body) if body is not None else client.request(method, path)
+                    self.assertEqual(r_no_auth.status_code, 401, f"{method} {path} must reject unauthenticated requests")
+
+                    r_auth = client.request(method, path, json=body, headers=headers) if body is not None else client.request(method, path, headers=headers)
+                    self.assertNotEqual(r_auth.status_code, 401, f"{method} {path} should accept valid X-API-Key")
+
+                # /api/auth/session remains readable without key (returns non-secret booleans)
+                sess = client.get("/api/auth/session")
+                self.assertEqual(sess.status_code, 200)
+                self.assertTrue(sess.json()["auth_required"])
+                self.assertFalse(sess.json()["authenticated"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -78,7 +78,9 @@ def build_player_metadata_lookup():
                     hand = "LHB"
 
                 bowler_type = "Right-arm Pace"
-                if any(k in bow_style for k in ['spin', 'orthodox', 'break', 'googly', 'chinaman']) or bow_code in {'ob', 'lb', 'lbg', 'sla', 'lc', 'lws', 'rws'}:
+                if any(k in bow_style for k in ['medium', 'fast', 'pace', 'seam', 'swing']):
+                    bowler_type = "Left-arm Pace" if ("left" in bow_style or bow_code.startswith('l')) else "Right-arm Pace"
+                elif any(k in bow_style for k in ['spin', 'orthodox', 'break', 'googly', 'chinaman', 'slow left-arm', 'left-arm slow']) or bow_code in {'ob', 'lb', 'lbg', 'sla', 'lc', 'lws', 'rws'}:
                     if "left" in bow_style or bow_code in {'sla', 'lc', 'lws'}:
                         bowler_type = "Left-arm Spin"
                     elif "leg" in bow_style or bow_code in {'lb', 'lbg'}:

@@ -67,7 +67,11 @@ class TestMultiModelPipeline(unittest.TestCase):
         self.assertTrue(rep_path.exists())
         with open(rep_path, "r", encoding="utf-8") as f:
             rep = json.load(f)
-        self.assertTrue(rep["gates"]["all_passed"])
+        self.assertTrue(rep["gates"]["in_style_passed"])
+        self.assertEqual(
+            rep["gates"]["all_passed"],
+            bool(rep["gates"]["in_style_passed"] and rep["gates"]["external_style_passed"]),
+        )
         self.assertGreaterEqual(rep["holdout_metrics"]["topic_accuracy_pct"], 85.0)
         self.assertGreaterEqual(rep["holdout_metrics"]["edge_accuracy_pct"], 85.0)
 

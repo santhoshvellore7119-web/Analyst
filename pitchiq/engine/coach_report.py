@@ -49,10 +49,25 @@ def _delivery_to_dict(item: Any) -> Dict[str, Any]:
 
 def _classify_bowling_family(bowler_type: Optional[str]) -> str:
     txt = str(bowler_type or "").strip().lower()
-    if any(tok in txt for tok in ("spin", "orthodox", "chinaman", "legbreak", "offbreak", "slow")):
-        return "Spin"
-    if any(tok in txt for tok in ("pace", "fast", "medium", "seam", "swing")):
+    if not txt:
+        return "Unspecified"
+    # Check pace/medium tokens first so e.g. "right-arm slow-medium" stays Pace
+    if any(tok in txt for tok in ("medium", "pace", "fast", "seam", "swing")):
         return "Pace"
+    # Match "slow" only inside genuine spin phrases ("slow left-arm orthodox", "left-arm slow")
+    spin_phrases = (
+        "spin",
+        "orthodox",
+        "chinaman",
+        "legbreak",
+        "offbreak",
+        "googly",
+        "slow left-arm",
+        "left-arm slow",
+        "slow left arm",
+    )
+    if any(tok in txt for tok in spin_phrases):
+        return "Spin"
     return "Unspecified"
 
 

@@ -12,6 +12,25 @@ from pitchiq.data.database import has_historical_dataset
 DUCKDB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "pitchiq.duckdb")
 
 class ResearchEngine:
+    _BOWL_FAMILY_CASE_SQL = """
+        CASE
+            WHEN LOWER(COALESCE(bowler_type, '')) LIKE '%medium%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%pace%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%fast%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%seam%'
+            THEN 'Pace'
+            WHEN LOWER(COALESCE(bowler_type, '')) LIKE '%spin%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%orthodox%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%chinaman%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%legbreak%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%offbreak%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%slow left-arm%'
+              OR LOWER(COALESCE(bowler_type, '')) LIKE '%left-arm slow%'
+            THEN 'Spin'
+            ELSE 'Pace'
+        END
+    """
+
     def __init__(self, db_path: str = DUCKDB_PATH):
         self.db_path = db_path
 
@@ -594,17 +613,9 @@ class ResearchEngine:
             canonical = str(bat_row[0] or name_clean) if bat_row and bat_row[0] else name_clean
 
             pace_spin_rows = con.execute(
-                """
+                f"""
                 SELECT
-                    CASE
-                        WHEN LOWER(COALESCE(bowler_type, '')) LIKE '%spin%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%orthodox%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%chinaman%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%legbreak%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%offbreak%'
-                        THEN 'Spin'
-                        ELSE 'Pace'
-                    END AS bowl_cat,
+                    {self._BOWL_FAMILY_CASE_SQL} AS bowl_cat,
                     COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
                     COALESCE(SUM(batter_runs), 0) AS runs,
                     COALESCE(SUM(is_wicket), 0) AS dismissals,
@@ -859,16 +870,9 @@ class ResearchEngine:
                 }
 
             wkt_rows = con.execute(
-                """
+                f"""
                 SELECT
-                    CASE
-                        WHEN LOWER(COALESCE(bowler_type, '')) LIKE '%spin%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%orthodox%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%legbreak%'
-                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%offbreak%'
-                        THEN 'Spin'
-                        ELSE 'Pace'
-                    END AS bowl_cat,
+                    {self._BOWL_FAMILY_CASE_SQL} AS bowl_cat,
                     COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
                     COALESCE(SUM(total_runs), 0) AS runs,
                     COALESCE(SUM(is_wicket), 0) AS wickets

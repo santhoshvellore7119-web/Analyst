@@ -126,14 +126,16 @@ def train_analyst_model(
 
     ext_topic_ok = bool(external_metrics and external_metrics["topic_accuracy_pct"] >= 85.0)
     ext_edge_ok = bool(external_metrics and external_metrics["edge_accuracy_pct"] >= 85.0)
+    in_style_passed = bool(topic_acc >= 0.85 and edge_acc >= 0.85)
+    ext_style_passed = bool(ext_topic_ok and ext_edge_ok) if external_metrics is not None else True
     gates = {
         "topic_acc_ge_85_pct": topic_acc >= 0.85,
         "edge_acc_ge_85_pct": edge_acc >= 0.85,
-        "in_style_passed": (topic_acc >= 0.85 and edge_acc >= 0.85),
+        "in_style_passed": in_style_passed,
         "external_style_topic_ge_85_pct": ext_topic_ok,
         "external_style_edge_ge_85_pct": ext_edge_ok,
-        "external_style_passed": (ext_topic_ok and ext_edge_ok),
-        "all_passed": (topic_acc >= 0.85 and edge_acc >= 0.85),
+        "external_style_passed": bool(ext_topic_ok and ext_edge_ok),
+        "all_passed": bool(in_style_passed and ext_style_passed),
     }
 
     vocab = {str(k): int(v) for k, v in vectorizer.vocabulary_.items()}
@@ -164,8 +166,8 @@ def train_analyst_model(
         "scope_note": (
             "Display-only classifier trained on 180 examples and evaluated on two 60-example holdouts: "
             "an out-of-style social/ticker benchmark (76.67% topic / 81.67% edge; external_style_passed=False) "
-            "and an in-style split (96.67% topic / 88.33% edge; all_passed measures in-style only). "
-            "Both sets were written by the project authors; does not alter core simulator or LightGBM predictions."
+            "and an in-style split (96.67% topic / 88.33% edge; in_style_passed=True). "
+            "all_passed requires every gate (both in-style and external-style) to pass; both sets were written by the project authors and do not alter core simulator or LightGBM predictions."
         ),
         "train_count": len(train_recs),
         "holdout_count": len(holdout_recs),
