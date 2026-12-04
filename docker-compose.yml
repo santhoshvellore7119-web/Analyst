@@ -8,6 +8,7 @@ services:
       - .env.example
     environment:
       PITCHIQ_ENV: production
+      PITCHIQ_API_KEYS: ${PITCHIQ_API_KEYS:-change-this-demo-key}
       ALLOWED_ORIGINS: http://localhost:8000,http://127.0.0.1:8000
       PITCHIQ_RATE_LIMIT_PER_MIN: "120"
     volumes:

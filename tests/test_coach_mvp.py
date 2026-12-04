@@ -208,6 +208,114 @@ class TestGrassrootsCoachMVP(unittest.TestCase):
             self.assertTrue(any("Spin" in f and "4" in f and "7" in f for f in chat_resp["evidence_facts"]))
             self.assertNotIn("1.8 runs per over", chat_resp["tactical_advice"])
 
+    def test_03_academy_branding_import_backup_restore_demo_pack_and_strike_swap(self):
+        import json
+        from unittest.mock import patch
+
+        with TestClient(app) as client:
+            # 1. Swap strike without recording a delivery
+            client.post(
+                "/api/scorer/reset",
+                params={"match_id": "STRIKE_SWAP_01", "format": "T20", "team1": "Alpha XI", "team2": "Beta XI"},
+            )
+            client.post("/api/scorer/submit", json={"batter": "Opener A", "non_striker": "Opener B", "bowler": "Pace 1", "runs_batter": 0})
+            sw = client.post("/api/scorer/swap-strike")
+            self.assertEqual(sw.status_code, 200)
+            self.assertEqual(sw.json()["striker"], "Opener B")
+            self.assertEqual(sw.json()["non_striker"], "Opener A")
+
+            # 2. Academy branding profile stamps reports & scouting dossiers
+            prof = client.put(
+                "/api/coach/profile",
+                json={"academy_name": "Vellore Cricket Lab", "coach_name": "Coach Santhosh", "city": "Vellore", "contact": "coach@vellorelab.in"},
+            )
+            self.assertEqual(prof.status_code, 200)
+            self.assertEqual(prof.json()["academy_profile"]["academy_name"], "Vellore Cricket Lab")
+
+            # 3. Demo Academy Pack explicit onboarding
+            demo = client.post("/api/coach/demo-pack")
+            self.assertEqual(demo.status_code, 200)
+            demo_ids = {m["match_id"] for m in demo.json()["matches"]}
+            self.assertIn("DEMO_ACADEMY_01", demo_ids)
+            self.assertIn("DEMO_ACADEMY_02", demo_ids)
+
+            rep_md = client.get("/api/coach/report/export", params={"match_id": "DEMO_ACADEMY_01", "format": "md"})
+            self.assertEqual(rep_md.status_code, 200)
+            self.assertIn("Vellore Cricket Lab", rep_md.text)
+            self.assertIn("Coach Santhosh", rep_md.text)
+
+            scout_html = client.get("/api/coach/scouting/export", params={"player": "A Iyer (U19)", "format": "html"})
+            self.assertEqual(scout_html.status_code, 200)
+            self.assertIn("Vellore Cricket Lab", scout_html.text)
+
+            # 4. CSV import & Cricsheet JSON import + invalid input rejection
+            csv_body = (
+                "innings,over,ball,batter,bowler,bowler_type,runs_batter,extra_runs,extra_type,is_wicket,wicket_kind,shot_zone\n"
+                "1,0,1,K Rahul,B Kumar,Right-arm Pace,4,0,,0,,Extra Cover\n"
+                "1,0,2,K Rahul,B Kumar,Right-arm Pace,0,1,wide,0,,\n"
+                "1,0,2,K Rahul,B Kumar,Right-arm Pace,0,0,,1,bowled,\n"
+            )
+            imp_csv = client.post("/api/coach/import", json={"content": csv_body, "file_format": "csv", "match_id": "IMPORTED_CSV_01", "team1": "Lions", "team2": "Tigers"})
+            self.assertEqual(imp_csv.status_code, 200)
+            self.assertEqual(imp_csv.json()["deliveries_imported"], 3)
+
+            cricsheet_obj = {
+                "info": {"match_type": "T20", "teams": ["Falcons", "Hawks"], "venue": "County Ground"},
+                "innings": [{
+                    "team": "Falcons",
+                    "overs": [{
+                        "over": 0,
+                        "deliveries": [
+                            {"batter": "R Sharma", "bowler": "M Starc", "runs": {"batter": 6, "extras": 0}},
+                            {"batter": "R Sharma", "bowler": "M Starc", "runs": {"batter": 1, "extras": 0}},
+                        ],
+                    }],
+                }],
+            }
+            imp_json = client.post("/api/coach/import", json={"content": json.dumps(cricsheet_obj), "file_format": "json", "match_id": "IMPORTED_CRIC_01"})
+            self.assertEqual(imp_json.status_code, 200)
+            self.assertEqual(imp_json.json()["deliveries_imported"], 2)
+
+            bad_imp = client.post("/api/coach/import", json={"content": "", "file_format": "csv"})
+            self.assertEqual(bad_imp.status_code, 422)
+
+            # 5. Full workspace Backup & Restore roundtrip
+            bkp_resp = client.get("/api/coach/backup")
+            self.assertEqual(bkp_resp.status_code, 200)
+            bundle = bkp_resp.json()
+            self.assertEqual(bundle["academy_profile"]["academy_name"], "Vellore Cricket Lab")
+            self.assertGreaterEqual(len(bundle["scored_matches"]), 4)
+
+            # Wipe active store into a fresh isolated DB and restore backup
+            fresh_db = os.path.join(self._tmp.name, "restored.db")
+            restored_store = RuntimeStore(db_path=fresh_db)
+            import pitchiq.engine.persistence as persistence_mod
+            import pitchiq.engine.coach_report as coach_mod
+            import pitchiq.api.server as server_mod
+            persistence_mod.runtime_store = restored_store
+            coach_mod.runtime_store = restored_store
+            server_mod.runtime_store = restored_store
+
+            res_restore = client.post("/api/coach/restore", json={"bundle": bundle})
+            self.assertEqual(res_restore.status_code, 200)
+            self.assertEqual(res_restore.json()["academy_profile"]["academy_name"], "Vellore Cricket Lab")
+            self.assertGreaterEqual(res_restore.json()["matches_restored"], 4)
+
+            # 6. Public auth session check supports production key modal unlock
+            with patch.dict(os.environ, {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "academy-secret-99"}):
+                unauth = client.get("/api/auth/session")
+                self.assertEqual(unauth.status_code, 200)
+                self.assertTrue(unauth.json()["auth_required"])
+                self.assertFalse(unauth.json()["authenticated"])
+
+                blocked = client.get("/api/coach/profile")
+                self.assertEqual(blocked.status_code, 401)
+
+                authed = client.get("/api/auth/session", headers={"X-API-Key": "academy-secret-99"})
+                self.assertEqual(authed.status_code, 200)
+                self.assertTrue(authed.json()["authenticated"])
+                self.assertEqual(authed.json()["academy_profile"]["academy_name"], "Vellore Cricket Lab")
+
 
 if __name__ == "__main__":
     unittest.main()

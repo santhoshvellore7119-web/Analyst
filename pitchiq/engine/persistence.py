@@ -93,6 +93,11 @@ class RuntimeStore:
                         created_at REAL NOT NULL,
                         updated_at REAL NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS app_settings (
+                        key TEXT PRIMARY KEY,
+                        value_json TEXT NOT NULL,
+                        updated_at REAL NOT NULL
+                    );
                     """
                 )
                 conn.commit()
@@ -301,6 +306,72 @@ class RuntimeStore:
                 return out
             finally:
                 conn.close()
+
+    # --- Academy Branding & Portable Backup ---
+    def get_academy_profile(self) -> Dict[str, Any]:
+        default_profile = {
+            "academy_name": "PitchIQ Academy Studio",
+            "coach_name": "Head Coach",
+            "city": "Local Ground",
+            "contact": "",
+        }
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT value_json FROM app_settings WHERE key = 'academy_profile'"
+                ).fetchone()
+                if not row:
+                    return default_profile
+                loaded = json.loads(row["value_json"] or "{}")
+                out = dict(default_profile)
+                out.update({k: str(v) for k, v in loaded.items() if v is not None})
+                return out
+            finally:
+                conn.close()
+
+    def save_academy_profile(self, profile: Dict[str, Any]) -> Dict[str, Any]:
+        current = self.get_academy_profile()
+        for k in ("academy_name", "coach_name", "city", "contact"):
+            if k in profile and profile[k] is not None:
+                current[k] = str(profile[k]).strip() or current[k]
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "INSERT OR REPLACE INTO app_settings (key, value_json, updated_at) VALUES (?, ?, ?)",
+                    ("academy_profile", json.dumps(current), time.time()),
+                )
+                conn.commit()
+                return current
+            finally:
+                conn.close()
+
+    def export_academy_backup(self) -> Dict[str, Any]:
+        profile = self.get_academy_profile()
+        matches: List[Dict[str, Any]] = []
+        for meta in self.list_scored_matches(limit=500):
+            full = self.get_scored_match(meta["match_id"])
+            if full:
+                matches.append(full)
+        return {
+            "backup_version": "1.0",
+            "exported_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "academy_profile": profile,
+            "scored_matches": matches,
+        }
+
+    def restore_academy_backup(self, bundle: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("scored_matches"), list):
+            raise ValueError("Invalid backup format: expected object containing 'scored_matches' list.")
+        if isinstance(bundle.get("academy_profile"), dict):
+            self.save_academy_profile(bundle["academy_profile"])
+        restored = 0
+        for rec in bundle["scored_matches"]:
+            if isinstance(rec, dict) and rec.get("match_id"):
+                self.save_scored_match(rec)
+                restored += 1
+        return {"restored_matches": restored, "matches_restored": restored, "academy_profile": self.get_academy_profile()}
 
 
 runtime_store = RuntimeStore()

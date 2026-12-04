@@ -16,6 +16,22 @@ from typing import Any, Dict, List, Optional
 from pitchiq.engine.persistence import runtime_store
 
 
+def _academy_brand_meta(profile: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    p = profile if isinstance(profile, dict) else {}
+    academy = str(p.get("academy_name") or "").strip()
+    coach = str(p.get("coach_name") or "").strip()
+    city = str(p.get("city") or "").strip()
+    contact = str(p.get("contact") or "").strip()
+    parts = [x for x in (academy, f"Coach: {coach}" if coach else "", city, contact) if x]
+    return {
+        "academy": academy,
+        "coach": coach,
+        "city": city,
+        "contact": contact,
+        "summary_line": " · ".join(parts),
+    }
+
+
 def _delivery_to_dict(item: Any) -> Dict[str, Any]:
     if hasattr(item, "model_dump"):
         return item.model_dump()
@@ -604,6 +620,7 @@ def generate_coach_report(
     return {
         "ready": True,
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "academy_profile": runtime_store.get_academy_profile(),
         "match_overview": {
             "match_id": match_id,
             "format": fmt,
@@ -634,9 +651,16 @@ def render_coach_report_markdown(report: Dict[str, Any]) -> str:
         return f"# PitchIQ Coach Report\n\n{report.get('message', 'No deliveries recorded.')}\n"
 
     ov = report["match_overview"]
+    brand = _academy_brand_meta(report.get("academy_profile"))
+    heading = (
+        f"# {brand['academy']} — Coach & Scouting Report — {ov['team1']} vs {ov['team2']}"
+        if brand["academy"] and brand["academy"] != "PitchIQ Academy Studio"
+        else f"# PitchIQ Coach & Scouting Report — {ov['team1']} vs {ov['team2']}"
+    )
     lines: List[str] = [
-        f"# PitchIQ Coach & Scouting Report — {ov['team1']} vs {ov['team2']}",
+        heading,
         "",
+        *([f"- **Prepared By**: {brand['summary_line']}"] if brand["summary_line"] else []),
         f"- **Match ID**: `{ov['match_id']}` ({ov['format']} · `{ov['provenance']}`)",
         f"- **Venue**: {ov['venue']}",
         f"- **Deliveries Analyzed**: {ov['deliveries_analyzed']}",
@@ -729,11 +753,15 @@ def render_coach_report_html(report: Dict[str, Any]) -> str:
         for i in ov.get("innings_summary", [])
     )
 
+    brand = _academy_brand_meta(report.get("academy_profile"))
+    brand_title = html.escape(brand["academy"] or "PitchIQ")
+    brand_sub = f"<div><strong>Prepared By:</strong> {html.escape(brand['summary_line'])}</div>" if brand["summary_line"] else ""
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>PitchIQ Coach Report — {html.escape(ov['team1'])} vs {html.escape(ov['team2'])}</title>
+<title>{brand_title} Coach Report — {html.escape(ov['team1'])} vs {html.escape(ov['team2'])}</title>
 <style>
   body {{ font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 32px auto; max-width: 960px; line-height: 1.5; }}
   h1, h2 {{ color: #0f172a; margin-bottom: 8px; }}
@@ -749,8 +777,9 @@ def render_coach_report_html(report: Dict[str, Any]) -> str:
   <div class="no-print" style="margin-bottom:14px">
     <button onclick="window.print()" style="padding:8px 14px;background:#0d9488;color:#fff;border:0;border-radius:6px;cursor:pointer;font-weight:600">Print / Save as PDF</button>
   </div>
-  <h1>PitchIQ Coach &amp; Scouting Report</h1>
+  <h1>{brand_title} — Coach &amp; Scouting Report</h1>
   <div class="meta">
+    {brand_sub}
     <strong>{html.escape(ov['team1'])} vs {html.escape(ov['team2'])}</strong> · {html.escape(ov['format'])} · {html.escape(ov['venue'])} · Provenance: {html.escape(ov['provenance'])} · {ov['deliveries_analyzed']} deliveries
     <br />{inn_html}
   </div>
@@ -991,6 +1020,7 @@ def generate_scouting_dossier(
     ready = bool(sessions or historical_archive)
     return {
         "ready": ready,
+        "academy_profile": runtime_store.get_academy_profile(),
         "query": {"player": q_player or None, "team": q_team or None},
         "academy_summary": {
             "provenance": "MANUAL_SCORED",
@@ -1027,7 +1057,15 @@ def generate_scouting_dossier(
 def render_scouting_dossier_markdown(dossier: Dict[str, Any]) -> str:
     q = dossier.get("query") or {}
     label = q.get("player") or q.get("team") or "Squad"
-    lines = [f"# PitchIQ Pre-Match Scouting & Player Dossier — {label}", ""]
+    brand = _academy_brand_meta(dossier.get("academy_profile"))
+    heading = (
+        f"# {brand['academy']} — Pre-Match Scouting & Player Dossier — {label}"
+        if brand["academy"] and brand["academy"] != "PitchIQ Academy Studio"
+        else f"# PitchIQ Pre-Match Scouting & Player Dossier — {label}"
+    )
+    lines = [heading, ""]
+    if brand["summary_line"]:
+        lines.extend([f"- **Prepared By**: {brand['summary_line']}", ""])
     lines.append("## Coaching & Opposition Takeaways")
     for r in dossier.get("recommendations", []):
         lines.append(f"- {r}")
@@ -1065,6 +1103,9 @@ def render_scouting_dossier_markdown(dossier: Dict[str, Any]) -> str:
 def render_scouting_dossier_html(dossier: Dict[str, Any]) -> str:
     q = dossier.get("query") or {}
     label = html.escape(str(q.get("player") or q.get("team") or "Squad"))
+    brand = _academy_brand_meta(dossier.get("academy_profile"))
+    brand_title = html.escape(brand["academy"] or "PitchIQ")
+    brand_sub = f"<p style=\"background:#f8fafc;border:1px solid #e2e8f0;padding:8px 12px;border-radius:6px\"><strong>Prepared By:</strong> {html.escape(brand['summary_line'])}</p>" if brand["summary_line"] else ""
     recs = "".join(f"<li>{html.escape(str(r))}</li>" for r in dossier.get("recommendations", []))
     acad = dossier.get("academy_summary") or {}
     prog_rows = "".join(
@@ -1074,10 +1115,11 @@ def render_scouting_dossier_html(dossier: Dict[str, Any]) -> str:
         for s in acad.get("session_progression", [])
     )
     return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><title>PitchIQ Scouting — {label}</title>
+<html lang="en"><head><meta charset="utf-8" /><title>{brand_title} Scouting — {label}</title>
 <style>body{{font-family:system-ui,sans-serif;margin:32px auto;max-width:920px;color:#0f172a}}
 table{{width:100%;border-collapse:collapse;margin-top:12px}}th,td{{border:1px solid #cbd5e1;padding:8px;text-align:left}}th{{background:#e2e8f0}}</style></head>
-<body><h1>PitchIQ Pre-Match Scouting Dossier — {label}</h1>
+<body><h1>{brand_title} Pre-Match Scouting Dossier — {label}</h1>
+{brand_sub}
 <ul>{recs}</ul>
 <h2>Session-by-Session Progression</h2>
 <table><thead><tr><th>Date</th><th>Fixture</th><th>R</th><th>B</th><th>SR</th><th>Dot%</th><th>Dismissal</th></tr></thead>

@@ -1946,6 +1946,14 @@ class ManualScorerAdapter(BaseProviderAdapter):
         self._persist_state()
         return self.state_mgr.get_full_scorecard()
 
+    def swap_strike(self) -> Dict[str, Any]:
+        """Swaps active striker and non-striker manually without scoring a delivery."""
+        self.state_mgr.striker, self.state_mgr.non_striker = (
+            self.state_mgr.non_striker,
+            self.state_mgr.striker,
+        )
+        return self.state_mgr.get_full_scorecard()
+
     def load_from_store(self, match_id: str) -> List[CanonicalDelivery]:
         """Restores a previously persisted grassroots match from RuntimeStore."""
         from pitchiq.engine.persistence import runtime_store

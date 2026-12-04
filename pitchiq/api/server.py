@@ -44,6 +44,7 @@ from pitchiq.engine.coach_report import (
     render_scouting_dossier_html,
     render_scouting_dossier_markdown,
 )
+from pitchiq.engine.match_importer import import_match_payload, load_demo_academy_pack
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "web", "static")
 SAVED_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "models", "saved")
@@ -101,7 +102,7 @@ async def audit_log_middleware(request: Request, call_next):
     client_host = request.client.host if request.client else "unknown"
 
     is_protected_surface = path.startswith("/v1") or (
-        path.startswith("/api") and path != "/api/legal"
+        path.startswith("/api") and path not in ("/api/legal", "/api/auth/session")
     )
     if is_protected_surface:
         configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
@@ -204,6 +205,27 @@ class ManualBallEditRequest(BaseModel):
 
 class InningsTransitionRequest(BaseModel):
     target: Optional[int] = Field(None, ge=0)
+
+class AcademyProfileRequest(BaseModel):
+    academy_name: str = ""
+    coach_name: str = ""
+    city: str = ""
+    contact: str = ""
+
+class MatchImportRequest(BaseModel):
+    content: str
+    file_format: str = "auto"
+    match_id: Optional[str] = None
+    team1: Optional[str] = None
+    team2: Optional[str] = None
+    venue: Optional[str] = None
+    match_format: Optional[str] = None
+
+class BackupRestoreRequest(BaseModel):
+    bundle: Optional[Dict[str, Any]] = None
+    schema_version: Optional[int] = None
+    academy_profile: Optional[Dict[str, Any]] = None
+    scored_matches: Optional[List[Dict[str, Any]]] = None
 
 class AdapterSwitchRequest(BaseModel):
     adapter_type: str  # "REPLAY", "MANUAL", "HTTP_POLL"
@@ -486,6 +508,17 @@ async def edit_manual_ball(ball_index: int, req: ManualBallEditRequest):
         "scorecard": res["scorecard"],
     }
 
+@app.post("/api/scorer/swap-strike")
+async def swap_scorer_strike():
+    """Swaps striker and non-striker without recording a delivery."""
+    res = live_feed.manual_scorer.swap_strike()
+    return {
+        "success": True,
+        "striker": res.get("striker"),
+        "non_striker": res.get("non_striker"),
+        "scorecard": live_feed.manual_scorer.state_mgr.get_full_scorecard(),
+    }
+
 @app.post("/api/scorer/innings/complete")
 async def complete_scorer_innings(req: Optional[InningsTransitionRequest] = None):
     """Ends current innings and starts the next innings (auto-sets target = score + 1 if omitted)."""
@@ -713,6 +746,81 @@ async def export_coach_scouting(player: Optional[str] = None, team: Optional[str
     if fmt == "json":
         return JSONResponse(content=dossier)
     raise HTTPException(status_code=422, detail="Unsupported export format. Choose 'md', 'html', or 'json'.")
+
+@app.get("/api/auth/session")
+async def get_auth_session(request: Request):
+    """Returns non-secret auth status and academy branding profile for UI bootstrapping."""
+    configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
+    env_mode = os.getenv("PITCHIQ_ENV", "development").lower()
+    require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes") or env_mode == "production"
+    auth_required = bool(configured_keys or require_key)
+    provided_key = request.headers.get("X-API-Key", "").strip()
+    if not provided_key:
+        auth_hdr = request.headers.get("Authorization", "")
+        if auth_hdr.lower().startswith("bearer "):
+            provided_key = auth_hdr[7:].strip()
+    authenticated = (not auth_required) or (bool(configured_keys) and provided_key in configured_keys)
+    return {
+        "auth_required": auth_required,
+        "authenticated": authenticated,
+        "env": env_mode,
+        "academy_profile": runtime_store.get_academy_profile(),
+    }
+
+@app.get("/api/coach/profile")
+async def get_coach_profile():
+    """Returns the persisted academy/coach branding profile."""
+    return {"academy_profile": runtime_store.get_academy_profile()}
+
+@app.put("/api/coach/profile")
+async def save_coach_profile(req: AcademyProfileRequest):
+    """Saves academy/coach branding stamped onto generated reports and dossiers."""
+    saved = runtime_store.save_academy_profile(req.model_dump() if hasattr(req, "model_dump") else req.dict())
+    return {"success": True, "academy_profile": saved}
+
+@app.post("/api/coach/import")
+async def import_coach_match(req: MatchImportRequest):
+    """Imports historical Cricsheet JSON or ball-by-ball CSV match data into SQLite."""
+    try:
+        res = import_match_payload(
+            content=req.content,
+            file_format=req.file_format,
+            match_id=req.match_id,
+            team1=req.team1,
+            team2=req.team2,
+            venue=req.venue,
+            match_format=req.match_format,
+            persist=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"success": True, **res}
+
+@app.post("/api/coach/demo-pack")
+async def install_coach_demo_pack():
+    """Explicitly loads 2 sample Academy matches (DEMO_ACADEMY_01/02) for evaluation."""
+    created = load_demo_academy_pack()
+    return {"success": True, "matches": created}
+
+@app.get("/api/coach/backup")
+async def download_coach_backup():
+    """Exports full SQLite academy workspace (profile + all saved matches) as JSON."""
+    bundle = runtime_store.export_academy_backup()
+    return Response(
+        content=json.dumps(bundle, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="pitchiq_academy_backup.json"'},
+    )
+
+@app.post("/api/coach/restore")
+async def restore_coach_backup(req: BackupRestoreRequest):
+    """Restores an academy backup JSON bundle into SQLite."""
+    raw = req.bundle if req.bundle is not None else (req.model_dump(exclude_none=True) if hasattr(req, "model_dump") else req.dict(exclude_none=True))
+    try:
+        stats = runtime_store.restore_academy_backup(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"success": True, **stats}
 
 @app.post("/api/adapter/switch")
 async def switch_adapter_endpoint(req: AdapterSwitchRequest):
