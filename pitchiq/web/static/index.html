@@ -148,6 +148,13 @@
 
         <button onclick="toggleHelpModal()" class="px-2.5 py-1 rounded hover:bg-slate-800 hover:text-slate-200 transition">Help</button>
       </nav>
+
+      <!-- Workspace Persona Switcher (Fans / Coaches / Analysts) -->
+      <div class="hidden md:flex items-center bg-surface-900 border border-slate-800 rounded-lg p-0.5 ml-2 text-[11px]" role="group" aria-label="Workspace Role">
+        <button id="persona-btn-fan" onclick="setWorkspacePersona('fan')" class="px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition">Fans</button>
+        <button id="persona-btn-coach" onclick="setWorkspacePersona('coach')" class="px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition">Coaches</button>
+        <button id="persona-btn-analyst" onclick="setWorkspacePersona('analyst')" class="px-2.5 py-0.5 rounded-md font-semibold bg-brand-600 text-white transition">Pro Analysts</button>
+      </div>
     </div>
 
     <!-- Right: Telemetry, Mode Toggle & Command Search -->
@@ -723,6 +730,21 @@
             </div>
           </div>
 
+          <!-- Fan & Broadcast Story Pulse Strip -->
+          <div id="fan-pulse-bar" class="glass-panel rounded-2xl p-3.5 border border-emerald-500/20 bg-gradient-to-r from-surface-950 via-emerald-950/10 to-surface-950 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="space-y-0.5 flex-1 min-w-[240px]">
+              <div class="flex items-center gap-2">
+                <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">MATCH PULSE</span>
+                <strong id="fan-pulse-equation" class="text-white font-semibold">Live momentum &amp; chase equation ready</strong>
+              </div>
+              <div id="fan-pulse-meta" class="text-[11px] text-slate-400">Venue Par &amp; Key Battle intelligence updates automatically on every delivery.</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="loadFanPulse()" class="px-2.5 py-1 bg-surface-900 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-[11px] font-semibold transition">Refresh Pulse</button>
+              <button onclick="copyFanPulseShare()" id="btn-share-pulse" class="px-3 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded-lg text-[11px] font-bold transition">Copy Share Summary</button>
+            </div>
+          </div>
+
           <!-- 2. Integrated 3-Column Broadcast Studio Grid -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             
@@ -1020,49 +1042,6 @@
                 <textarea id="analyst-post-input" rows="2" placeholder="Paste pitch report, tactical observation, or cricketer post..." class="w-full bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-500"></textarea>
                 <button onclick="submitAnalystPostNote()" class="w-full py-1.5 bg-sky-600 hover:bg-sky-500 text-white rounded-lg text-xs font-bold transition">Classify &amp; Accumulate</button>
               </div>
-              <!-- Academy Branding, Import & Backup Studio -->
-              <div class="pt-3 border-t border-slate-800 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-semibold text-white">Academy Branding, Cricsheet/CSV Import &amp; Portable Backups</span>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="loadDemoAcademyPackUI()" class="px-2.5 py-1 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-semibold transition">Load Sample Academy Pack</button>
-                    <button onclick="downloadAcademyBackup()" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold transition">Download Backup (.JSON)</button>
-                    <label class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold cursor-pointer transition">
-                      Restore Backup
-                      <input type="file" id="coach-restore-file" accept=".json" class="hidden" onchange="restoreAcademyBackupFile(this)">
-                    </label>
-                  </div>
-                </div>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-                  <!-- Academy Profile -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-teal-400">Academy Profile (Stamps Reports &amp; PDFs)</span>
-                      <span id="prof-save-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="prof-academy-name" placeholder="Academy / Club Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-coach-name" placeholder="Head Coach Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-city" placeholder="City / Ground" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-contact" placeholder="Email / Phone" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                    </div>
-                    <button onclick="saveAcademyProfileUI()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition">Save Academy Branding</button>
-                  </div>
-                  <!-- Import Cricsheet JSON / CSV -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-cyan-400">Import Historical Match (Cricsheet JSON or CSV)</span>
-                      <span id="import-match-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <input type="file" id="coach-import-file" accept=".json,.csv" class="flex-1 text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700">
-                      <input type="text" id="coach-import-match-id" placeholder="Match ID (optional)" class="w-36 bg-surface-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
-                      <button onclick="importCoachMatchFile()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition">Import &amp; Open</button>
-                    </div>
-                    <p class="text-[10px] text-slate-500">CSV columns supported: batter, bowler, runs_batter, innings, over, ball, extra_type, is_wicket, wicket_kind, bowler_type, shot_zone.</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -1123,49 +1102,6 @@
             <!-- Discovered Matches Grid -->
             <div id="radar-matches-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <!-- Dynamically populated -->
-              <!-- Academy Branding, Import & Backup Studio -->
-              <div class="pt-3 border-t border-slate-800 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-semibold text-white">Academy Branding, Cricsheet/CSV Import &amp; Portable Backups</span>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="loadDemoAcademyPackUI()" class="px-2.5 py-1 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-semibold transition">Load Sample Academy Pack</button>
-                    <button onclick="downloadAcademyBackup()" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold transition">Download Backup (.JSON)</button>
-                    <label class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold cursor-pointer transition">
-                      Restore Backup
-                      <input type="file" id="coach-restore-file" accept=".json" class="hidden" onchange="restoreAcademyBackupFile(this)">
-                    </label>
-                  </div>
-                </div>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-                  <!-- Academy Profile -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-teal-400">Academy Profile (Stamps Reports &amp; PDFs)</span>
-                      <span id="prof-save-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="prof-academy-name" placeholder="Academy / Club Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-coach-name" placeholder="Head Coach Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-city" placeholder="City / Ground" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-contact" placeholder="Email / Phone" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                    </div>
-                    <button onclick="saveAcademyProfileUI()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition">Save Academy Branding</button>
-                  </div>
-                  <!-- Import Cricsheet JSON / CSV -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-cyan-400">Import Historical Match (Cricsheet JSON or CSV)</span>
-                      <span id="import-match-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <input type="file" id="coach-import-file" accept=".json,.csv" class="flex-1 text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700">
-                      <input type="text" id="coach-import-match-id" placeholder="Match ID (optional)" class="w-36 bg-surface-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
-                      <button onclick="importCoachMatchFile()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition">Import &amp; Open</button>
-                    </div>
-                    <p class="text-[10px] text-slate-500">CSV columns supported: batter, bowler, runs_batter, innings, over, ball, extra_type, is_wicket, wicket_kind, bowler_type, shot_zone.</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -1350,11 +1286,23 @@
               </div>
             </div>
 
-            <!-- One-Tap Ball Scoring Buttons -->
+            <!-- One-Tap Ball Scoring Buttons + Interactive Shot Zone Dial -->
             <div class="bg-surface-900/60 rounded-xl p-4 border border-slate-800 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-xs font-semibold text-slate-300">Quick Ball Scoring Action (Click or use keyboard hotkeys):</span>
                 <span class="text-[10px] text-slate-400 font-mono">Hotkeys: 0-4, 6 runs · W Wicket · D Wide · N No-Ball · Ctrl+Z Undo</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 pb-1" id="scorer-zone-dial">
+                <span class="text-[10px] text-slate-400 font-semibold mr-1">Tap Zone:</span>
+                <button type="button" onclick="selectScorerZone('')" data-zone="" class="scorer-zone-chip px-2 py-0.5 rounded bg-brand-600 text-white text-[10px] font-semibold border border-brand-500">Auto/None</button>
+                <button type="button" onclick="selectScorerZone('Third Man')" data-zone="Third Man" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Third Man</button>
+                <button type="button" onclick="selectScorerZone('Backward Point')" data-zone="Backward Point" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Point</button>
+                <button type="button" onclick="selectScorerZone('Extra Cover')" data-zone="Extra Cover" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Extra Cover</button>
+                <button type="button" onclick="selectScorerZone('Mid-Off')" data-zone="Mid-Off" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Mid-Off</button>
+                <button type="button" onclick="selectScorerZone('Mid-On')" data-zone="Mid-On" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Mid-On</button>
+                <button type="button" onclick="selectScorerZone('Midwicket')" data-zone="Midwicket" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Midwicket</button>
+                <button type="button" onclick="selectScorerZone('Square Leg')" data-zone="Square Leg" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Square Leg</button>
+                <button type="button" onclick="selectScorerZone('Fine Leg')" data-zone="Fine Leg" class="scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500">Fine Leg</button>
               </div>
               <div class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-9 gap-2.5">
                 <button onclick="submitBallAction(0, 0, null, false)" class="p-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-center font-extrabold text-sm transition">
@@ -1730,6 +1678,36 @@
             </div>
           </div>
 
+          <!-- Pro Analyst Player Comparison & Venue Par Intelligence Workbench -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="glass-panel rounded-2xl p-5 space-y-3 border border-slate-800">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="git-compare" class="w-4 h-4 text-teal-400"></i> Side-by-Side Player Comparison (Phase &amp; Pace vs Spin Splits)
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <input type="text" id="cmp-player-a" value="V Kohli" placeholder="Player A (e.g. V Kohli)" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                <input type="text" id="cmp-player-b" value="RG Sharma" placeholder="Player B (e.g. RG Sharma)" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                <button onclick="runPlayerCompareUI()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg font-bold">Compare Players</button>
+              </div>
+              <div id="cmp-results-box" class="bg-surface-950 rounded-xl p-3 border border-slate-800 text-xs text-slate-400">
+                Compare any two batters or bowlers across Powerplay, Middle, Death, Setting vs Chasing, Pace vs Spin, and direct H2H.
+              </div>
+            </div>
+
+            <div class="glass-panel rounded-2xl p-5 space-y-3 border border-slate-800">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i data-lucide="map-pin" class="w-4 h-4 text-amber-400"></i> Venue Par Score &amp; Pitch Conditions Intelligence
+              </h3>
+              <div class="flex gap-2 text-xs">
+                <input type="text" id="venue-intel-input" value="Wankhede" placeholder="Stadium name (e.g. Wankhede, Chepauk, Chinnaswamy)" class="flex-1 bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                <button onclick="runVenueAnalysisUI()" class="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg font-bold">Analyze Venue</button>
+              </div>
+              <div id="venue-intel-box" class="bg-surface-950 rounded-xl p-3 border border-slate-800 text-xs text-slate-400">
+                Click "Analyze Venue" for historical 1st-innings Par Score, Chase Win %, Phase run rates, and Pace vs Spin wicket share.
+              </div>
+            </div>
+          </div>
+
         </section>
 
 
@@ -1749,6 +1727,9 @@
               <input type="text" id="nl-query-input" value="Top 10 run scorers in IPL history" placeholder="Ask e.g. 'Top 10 run scorers', 'Highest team totals at Wankhede', 'Kohli against pace'" class="flex-1 bg-surface-900 border border-slate-700 rounded-lg px-4 py-2.5 text-xs text-slate-100 outline-none focus:border-brand-500">
               <button onclick="runNLQuery()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-xs font-semibold transition flex items-center gap-2 shadow-md shadow-brand-600/20">
                 <i data-lucide="play" class="w-3.5 h-3.5"></i> Run Query
+              </button>
+              <button onclick="exportNLQueryCSV()" class="px-4 py-2.5 bg-surface-900 hover:bg-slate-800 text-slate-200 border border-slate-700 rounded-lg text-xs font-semibold transition">
+                Export CSV
               </button>
             </div>
 
@@ -1774,49 +1755,6 @@
                 <thead class="bg-surface-900 text-slate-400 uppercase tracking-wider sticky top-0" id="query-table-head"></thead>
                 <tbody class="divide-y divide-slate-800" id="query-table-body"></tbody>
               </table>
-              <!-- Academy Branding, Import & Backup Studio -->
-              <div class="pt-3 border-t border-slate-800 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-semibold text-white">Academy Branding, Cricsheet/CSV Import &amp; Portable Backups</span>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="loadDemoAcademyPackUI()" class="px-2.5 py-1 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-semibold transition">Load Sample Academy Pack</button>
-                    <button onclick="downloadAcademyBackup()" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold transition">Download Backup (.JSON)</button>
-                    <label class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold cursor-pointer transition">
-                      Restore Backup
-                      <input type="file" id="coach-restore-file" accept=".json" class="hidden" onchange="restoreAcademyBackupFile(this)">
-                    </label>
-                  </div>
-                </div>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-                  <!-- Academy Profile -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-teal-400">Academy Profile (Stamps Reports &amp; PDFs)</span>
-                      <span id="prof-save-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="prof-academy-name" placeholder="Academy / Club Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-coach-name" placeholder="Head Coach Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-city" placeholder="City / Ground" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-contact" placeholder="Email / Phone" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                    </div>
-                    <button onclick="saveAcademyProfileUI()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition">Save Academy Branding</button>
-                  </div>
-                  <!-- Import Cricsheet JSON / CSV -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-cyan-400">Import Historical Match (Cricsheet JSON or CSV)</span>
-                      <span id="import-match-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <input type="file" id="coach-import-file" accept=".json,.csv" class="flex-1 text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700">
-                      <input type="text" id="coach-import-match-id" placeholder="Match ID (optional)" class="w-36 bg-surface-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
-                      <button onclick="importCoachMatchFile()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition">Import &amp; Open</button>
-                    </div>
-                    <p class="text-[10px] text-slate-500">CSV columns supported: batter, bowler, runs_batter, innings, over, ball, extra_type, is_wicket, wicket_kind, bowler_type, shot_zone.</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -1870,49 +1808,6 @@
               <p class="text-slate-400 leading-relaxed">
                 PitchIQ estimates match outcomes and delivery probabilities strictly using statistical inference and historical ball distributions. Predictions are intended for sports analytics, academic study, and broadcast tactical breakdown. PitchIQ is not a betting service and offers no financial warranty on outcomes.
               </p>
-              <!-- Academy Branding, Import & Backup Studio -->
-              <div class="pt-3 border-t border-slate-800 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-xs font-semibold text-white">Academy Branding, Cricsheet/CSV Import &amp; Portable Backups</span>
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="loadDemoAcademyPackUI()" class="px-2.5 py-1 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg text-xs font-semibold transition">Load Sample Academy Pack</button>
-                    <button onclick="downloadAcademyBackup()" class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold transition">Download Backup (.JSON)</button>
-                    <label class="px-2.5 py-1 bg-surface-950 hover:bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-xs font-semibold cursor-pointer transition">
-                      Restore Backup
-                      <input type="file" id="coach-restore-file" accept=".json" class="hidden" onchange="restoreAcademyBackupFile(this)">
-                    </label>
-                  </div>
-                </div>
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
-                  <!-- Academy Profile -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-teal-400">Academy Profile (Stamps Reports &amp; PDFs)</span>
-                      <span id="prof-save-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="prof-academy-name" placeholder="Academy / Club Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-coach-name" placeholder="Head Coach Name" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-city" placeholder="City / Ground" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                      <input type="text" id="prof-contact" placeholder="Email / Phone" class="bg-surface-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                    </div>
-                    <button onclick="saveAcademyProfileUI()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-xs font-bold transition">Save Academy Branding</button>
-                  </div>
-                  <!-- Import Cricsheet JSON / CSV -->
-                  <div class="p-3 rounded-lg bg-surface-950 border border-slate-800 space-y-2">
-                    <div class="flex items-center justify-between">
-                      <span class="font-semibold text-cyan-400">Import Historical Match (Cricsheet JSON or CSV)</span>
-                      <span id="import-match-status" class="text-[10px] text-slate-400"></span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <input type="file" id="coach-import-file" accept=".json,.csv" class="flex-1 text-[11px] text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-200 hover:file:bg-slate-700">
-                      <input type="text" id="coach-import-match-id" placeholder="Match ID (optional)" class="w-36 bg-surface-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
-                      <button onclick="importCoachMatchFile()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold transition">Import &amp; Open</button>
-                    </div>
-                    <p class="text-[10px] text-slate-500">CSV columns supported: batter, bowler, runs_batter, innings, over, ball, extra_type, is_wicket, wicket_kind, bowler_type, shot_zone.</p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </section>
@@ -2630,6 +2525,9 @@
         const lPct = ((sim.loss_probability || 0) * 100).toFixed(1);
         const bandEl = document.getElementById('band-display');
         if (bandEl) bandEl.textContent = `TEST W/D/L: ${wPct}% / ${dPct}% / ${lPct}%`;
+      }
+      if (!isHistoryPreview && typeof loadFanPulse === 'function') {
+        loadFanPulse();
       }
     }
 
@@ -5292,6 +5190,9 @@
       drawCricketField();
       queryMatchup();
       runNLQuery();
+      loadFanPulse();
+      runPlayerCompareUI();
+      runVenueAnalysisUI();
       loadResearchFilters();
       loadResearchMatches(0);
       loadEvaluationMetrics();
@@ -5405,9 +5306,174 @@
       };
     })();
 
+    function setWorkspacePersona(persona, navigate = true) {
+      const role = ['fan', 'coach', 'analyst'].includes(persona) ? persona : 'analyst';
+      localStorage.setItem('pitchiq_persona', role);
+
+      const allowedMap = {
+        fan: new Set(['hub', 'match-centre', 'radar', 'research', 'matchups']),
+        coach: new Set(['hub', 'match-centre', 'radar', 'scorer', 'field-optimizer', 'tracking', 'matchups']),
+        analyst: null, // All modules unlocked
+      };
+      const allowed = allowedMap[role];
+      const allTools = ['hub', 'match-centre', 'radar', 'learning', 'research', 'scorer', 'tracking', 'field-optimizer', 'matchups', 'on-demand', 'models-card'];
+      allTools.forEach(t => {
+        const visible = !allowed || allowed.has(t);
+        const dockEl = document.getElementById('dock-' + t);
+        const tabEl = document.getElementById('tab-pill-' + t);
+        if (dockEl) dockEl.classList.toggle('hidden', !visible);
+        if (tabEl) tabEl.classList.toggle('hidden', !visible);
+      });
+
+      ['fan', 'coach', 'analyst'].forEach(p => {
+        const b = document.getElementById('persona-btn-' + p);
+        if (b) {
+          b.className = (p === role)
+            ? 'px-2.5 py-0.5 rounded-md font-semibold bg-brand-600 text-white transition'
+            : 'px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition';
+        }
+      });
+
+      if (navigate) {
+        if (role === 'fan') { openTool('match-centre'); loadFanPulse(); }
+        else if (role === 'coach') openTool('scorer');
+        else openTool('matchups');
+      }
+    }
+
+    let latestFanPulseShareText = '';
+
+    async function loadFanPulse() {
+      const eqEl = document.getElementById('fan-pulse-equation');
+      const metaEl = document.getElementById('fan-pulse-meta');
+      if (!eqEl) return;
+      try {
+        const res = await fetch('/api/fan/pulse');
+        if (!res.ok) return;
+        const p = await res.json();
+        latestFanPulseShareText = p.share_text || '';
+        eqEl.textContent = `${p.headline || 'Live Match'} — ${p.chase_equation || ''}`;
+        const parts = [p.momentum_note, p.venue_par_note].filter(Boolean);
+        if (p.key_battle && p.key_battle.matchup) {
+          const kb = p.key_battle.matchup;
+          parts.push(`Key Battle: ${kb.batter} vs ${kb.bowler} (Bayes SR ${kb.shrunk_sr}, ${kb.balls}b)`);
+        }
+        if (metaEl) metaEl.textContent = parts.join(' · ') || 'Updates live on every ball.';
+      } catch (e) {
+        console.debug('loadFanPulse skipped:', e);
+      }
+    }
+
+    async function copyFanPulseShare() {
+      if (!latestFanPulseShareText) await loadFanPulse();
+      if (!latestFanPulseShareText) return;
+      try {
+        await navigator.clipboard.writeText(latestFanPulseShareText);
+        const btn = document.getElementById('btn-share-pulse');
+        if (btn) {
+          btn.textContent = 'Copied ✓';
+          setTimeout(() => { btn.textContent = 'Copy Share Summary'; }, 2000);
+        }
+      } catch (e) {
+        alert(latestFanPulseShareText);
+      }
+    }
+
+    function selectScorerZone(zone) {
+      const sel = document.getElementById('scorer-shot-zone');
+      if (sel) sel.value = zone;
+      document.querySelectorAll('.scorer-zone-chip').forEach(btn => {
+        const match = (btn.getAttribute('data-zone') || '') === zone;
+        btn.className = match
+          ? 'scorer-zone-chip px-2 py-0.5 rounded bg-brand-600 text-white text-[10px] font-semibold border border-brand-500'
+          : 'scorer-zone-chip px-2 py-0.5 rounded bg-surface-950 text-slate-300 text-[10px] border border-slate-700 hover:border-teal-500';
+      });
+    }
+
+    async function runPlayerCompareUI() {
+      const pa = document.getElementById('cmp-player-a')?.value.trim();
+      const pb = document.getElementById('cmp-player-b')?.value.trim();
+      const box = document.getElementById('cmp-results-box');
+      if (!box || !pa || !pb) return;
+      try {
+        const res = await fetch(`/api/analytics/compare?player_a=${encodeURIComponent(pa)}&player_b=${encodeURIComponent(pb)}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d.ready) {
+          box.innerHTML = `<span class="text-slate-500 italic">No historical archive match found for ${pa} / ${pb}.</span>`;
+          return;
+        }
+        const renderCard = (p) => {
+          if (!p || !p.found || !p.batting) return `<div class="text-slate-500">${p?.player || 'Player'}: No batting archive</div>`;
+          const b = p.batting;
+          const pvs = b.pace_vs_spin || {};
+          const ph = b.phase_splits || {};
+          return `
+            <div class="p-2.5 rounded-lg bg-surface-900 border border-slate-800 space-y-1">
+              <div class="font-bold text-white">${p.player} <span class="text-teal-400 font-mono">(${b.runs}r @ ${b.strike_rate} SR)</span></div>
+              <div class="text-[11px] text-slate-300">Pace SR: ${pvs.Pace ? pvs.Pace.strike_rate : '--'} · Spin SR: ${pvs.Spin ? pvs.Spin.strike_rate : '--'}</div>
+              <div class="text-[11px] text-slate-400">PP SR: ${ph.Powerplay ? ph.Powerplay.strike_rate : '--'} · Death SR: ${ph.Death ? ph.Death.strike_rate : '--'}</div>
+            </div>`;
+        };
+        const h2hHtml = (d.head_to_head || []).map(x =>
+          `<div class="text-[11px] text-amber-300">H2H: ${x.matchup} — ${x.runs}r (${x.balls}b, ${x.outs}w, SR ${x.strike_rate})</div>`
+        ).join('');
+        box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${renderCard(d.player_a)}${renderCard(d.player_b)}</div>${h2hHtml ? `<div class="mt-2">${h2hHtml}</div>` : ''}`;
+      } catch (e) {
+        console.error('runPlayerCompareUI failed:', e);
+      }
+    }
+
+    async function runVenueAnalysisUI() {
+      const v = document.getElementById('venue-intel-input')?.value.trim();
+      const box = document.getElementById('venue-intel-box');
+      if (!box || !v) return;
+      try {
+        const res = await fetch(`/api/analytics/venue?venue=${encodeURIComponent(v)}`);
+        if (!res.ok) return;
+        const d = await res.json();
+        if (!d.found) {
+          box.innerHTML = `<span class="text-slate-500 italic">No venue records found matching "${v}".</span>`;
+          return;
+        }
+        const ph = d.phases || {};
+        const pvs = d.pace_vs_spin || {};
+        box.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex justify-between font-bold text-white">
+              <span>${d.venue} (${d.matches} matches)</span>
+              <span class="text-amber-400 font-mono">Par 1st Inn: ${d.par_score}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="p-2 rounded bg-surface-900 border border-slate-800"><div class="text-[10px] text-slate-400">Chase Win %</div><strong class="text-emerald-400 font-mono">${d.chase_win_pct}%</strong></div>
+              <div class="p-2 rounded bg-surface-900 border border-slate-800"><div class="text-[10px] text-slate-400">PP / Death RR</div><strong class="text-white font-mono">${ph.Powerplay ? ph.Powerplay.run_rate : '--'} / ${ph.Death ? ph.Death.run_rate : '--'}</strong></div>
+              <div class="p-2 rounded bg-surface-900 border border-slate-800"><div class="text-[10px] text-slate-400">Pace vs Spin Wkts</div><strong class="text-blue-400 font-mono">${pvs.Pace ? pvs.Pace.wickets : 0} / ${pvs.Spin ? pvs.Spin.wickets : 0}</strong></div>
+            </div>
+          </div>`;
+      } catch (e) {
+        console.error('runVenueAnalysisUI failed:', e);
+      }
+    }
+
+    function exportNLQueryCSV() {
+      const q = document.getElementById('nl-query-input')?.value.trim() || 'Top 10 run scorers in IPL history';
+      downloadAuthenticatedAsset(`/api/query/nl/export?query=${encodeURIComponent(q)}&format=csv`, 'csv', 'pitchiq_query_export.csv');
+    }
+
     async function bootstrapStudio() {
-      if (window.location.hash === '#scorer') {
+      const h = (window.location.hash || '').replace('#', '').toLowerCase();
+      if (h === 'scorer' || h === 'coach') {
+        setWorkspacePersona('coach', false);
         openTool('scorer');
+      } else if (h === 'fan') {
+        setWorkspacePersona('fan', false);
+        openTool('match-centre');
+      } else if (h === 'analyst') {
+        setWorkspacePersona('analyst', false);
+        openTool('matchups');
+      } else {
+        const savedRole = localStorage.getItem('pitchiq_persona') || 'analyst';
+        setWorkspacePersona(savedRole, false);
       }
       const unlocked = await checkWorkspaceSession();
       if (!unlocked) return;

@@ -316,6 +316,47 @@ class TestGrassrootsCoachMVP(unittest.TestCase):
                 self.assertTrue(authed.json()["authenticated"])
                 self.assertEqual(authed.json()["academy_profile"]["academy_name"], "Vellore Cricket Lab")
 
+    def test_04_analyst_compare_venue_nl_csv_fan_pulse_and_svg_report(self):
+        with TestClient(app) as client:
+            # 1. Coach HTML report includes inline SVG scoring zone chart for tagged deliveries
+            demo = client.post("/api/coach/demo-pack")
+            self.assertEqual(demo.status_code, 200)
+            rep_html = client.get("/api/coach/report/export", params={"match_id": "DEMO_ACADEMY_01", "format": "html"})
+            self.assertEqual(rep_html.status_code, 200)
+            self.assertIn("<svg", rep_html.text)
+            self.assertIn("Scoring &amp; Concession Zone Map", rep_html.text)
+
+            # 2. Fan Pulse live summary endpoint
+            client.post("/api/scorer/load/DEMO_ACADEMY_01")
+            pulse = client.get("/api/fan/pulse")
+            self.assertEqual(pulse.status_code, 200)
+            pj = pulse.json()
+            self.assertIn("headline", pj)
+            self.assertIn("chase_equation", pj)
+            self.assertIn("share_text", pj)
+
+            # 3. Historical Analyst endpoints (player splits, comparison, venue intel, dynamic NL->SQL CSV export)
+            from pitchiq.engine.research_engine import research_engine
+            if research_engine.is_ready():
+                prof = client.get("/api/analytics/player/V%20Kohli").json()
+                self.assertTrue(prof["found"])
+                self.assertIn("phase_splits", prof["batting"])
+                self.assertIn("innings_splits", prof["batting"])
+
+                cmp_res = client.get("/api/analytics/compare", params={"player_a": "V Kohli", "player_b": "JJ Bumrah"}).json()
+                self.assertTrue(cmp_res["ready"])
+                self.assertGreaterEqual(len(cmp_res["head_to_head"]), 1)
+
+                ven = client.get("/api/analytics/venue", params={"venue": "Wankhede"}).json()
+                self.assertTrue(ven["found"])
+                self.assertGreater(ven["par_score"], 0)
+                self.assertIn("pace_vs_spin", ven)
+
+                csv_res = client.get("/api/query/nl/export", params={"query": "Bumrah economy", "format": "csv"})
+                self.assertEqual(csv_res.status_code, 200)
+                self.assertIn("text/csv", csv_res.headers.get("content-type", ""))
+                self.assertIn("Bumrah", csv_res.text)
+
 
 if __name__ == "__main__":
     unittest.main()

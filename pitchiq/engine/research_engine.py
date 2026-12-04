@@ -641,6 +641,66 @@ class ResearchEngine:
             if total_balls == 0 and bowl_balls == 0:
                 return {"found": False, "player": name_clean, "dataset_ready": True}
 
+            # Phase splits (Powerplay < 6, Middle 6-14, Death >= 15)
+            phase_rows = con.execute(
+                """
+                SELECT
+                    CASE
+                        WHEN over < 6 THEN 'Powerplay'
+                        WHEN over < 15 THEN 'Middle'
+                        ELSE 'Death'
+                    END AS phase_bucket,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                    COALESCE(SUM(batter_runs), 0) AS runs,
+                    COALESCE(SUM(is_wicket), 0) AS dismissals,
+                    COALESCE(SUM(CASE WHEN batter_runs = 0 AND outcome_class != 8 THEN 1 ELSE 0 END), 0) AS dots,
+                    COALESCE(SUM(CASE WHEN batter_runs >= 4 THEN 1 ELSE 0 END), 0) AS boundaries
+                FROM deliveries
+                WHERE LOWER(batter) LIKE ?
+                GROUP BY 1
+                """,
+                [pattern],
+            ).fetchall()
+            phase_splits: Dict[str, Dict[str, Any]] = {}
+            for ph, pb, pr, pw, pdot, pbnd in phase_rows:
+                pbc = int(pb or 0)
+                prs = int(pr or 0)
+                phase_splits[str(ph)] = {
+                    "balls": pbc,
+                    "runs": prs,
+                    "dismissals": int(pw or 0),
+                    "strike_rate": round((prs * 100.0) / pbc, 1) if pbc > 0 else 0.0,
+                    "dot_pct": round((int(pdot or 0) * 100.0) / pbc, 1) if pbc > 0 else 0.0,
+                    "boundary_pct": round((int(pbnd or 0) * 100.0) / pbc, 1) if pbc > 0 else 0.0,
+                }
+
+            # Innings splits (1st Innings Setting vs 2nd Innings Chasing)
+            inn_rows = con.execute(
+                """
+                SELECT
+                    CASE WHEN innings = 1 THEN 'Setting (1st Inn)' ELSE 'Chasing (2nd Inn)' END AS inn_role,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                    COALESCE(SUM(batter_runs), 0) AS runs,
+                    COALESCE(SUM(is_wicket), 0) AS dismissals
+                FROM deliveries
+                WHERE LOWER(batter) LIKE ? AND innings IN (1, 2)
+                GROUP BY 1
+                """,
+                [pattern],
+            ).fetchall()
+            innings_splits: Dict[str, Dict[str, Any]] = {}
+            for ir, ib, irun, iw in inn_rows:
+                ibc = int(ib or 0)
+                irs = int(irun or 0)
+                iws = int(iw or 0)
+                innings_splits[str(ir)] = {
+                    "balls": ibc,
+                    "runs": irs,
+                    "dismissals": iws,
+                    "strike_rate": round((irs * 100.0) / ibc, 1) if ibc > 0 else 0.0,
+                    "average": round(irs / iws, 2) if iws > 0 else float(irs),
+                }
+
             total_runs = int(bat_row[3] or 0)
             total_dots = int(bat_row[6] or 0)
             return {
@@ -657,6 +717,8 @@ class ResearchEngine:
                     "dot_pct": round((total_dots * 100.0) / total_balls, 1) if total_balls > 0 else 0.0,
                     "dismissals": int(bat_row[7] or 0),
                     "pace_vs_spin": pace_vs_spin,
+                    "phase_splits": phase_splits,
+                    "innings_splits": innings_splits,
                     "dismissal_modes": {str(k): int(c) for k, c in dismissal_rows},
                 },
                 "bowling": {
@@ -667,6 +729,157 @@ class ResearchEngine:
                     "wickets": int(bowl_row[3] or 0),
                     "economy": round((int(bowl_row[2] or 0) * 6.0) / bowl_balls, 2) if bowl_balls > 0 else 0.0,
                 } if bowl_balls > 0 else None,
+            }
+        finally:
+            con.close()
+
+    def compare_players(self, player_a: str, player_b: str) -> Dict[str, Any]:
+        """Side-by-side analyst comparison + direct head-to-head when either bowled to the other."""
+        prof_a = self.get_player_profile(player_a)
+        prof_b = self.get_player_profile(player_b)
+        h2h: List[Dict[str, Any]] = []
+        if self.is_ready() and player_a.strip() and player_b.strip():
+            con = self.get_connection()
+            try:
+                pa, pb = f"%{player_a.strip().lower()}%", f"%{player_b.strip().lower()}%"
+                for bat_q, bowl_q, label in [
+                    (pa, pb, f"{prof_a.get('player') or player_a} batting vs {prof_b.get('player') or player_b}"),
+                    (pb, pa, f"{prof_b.get('player') or player_b} batting vs {prof_a.get('player') or player_a}"),
+                ]:
+                    row = con.execute(
+                        """
+                        SELECT
+                            COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                            COALESCE(SUM(batter_runs), 0) AS runs,
+                            COALESCE(SUM(is_wicket), 0) AS outs,
+                            COALESCE(SUM(CASE WHEN batter_runs >= 4 THEN 1 ELSE 0 END), 0) AS boundaries
+                        FROM deliveries
+                        WHERE LOWER(batter) LIKE ? AND LOWER(bowler) LIKE ?
+                        """,
+                        [bat_q, bowl_q],
+                    ).fetchone()
+                    balls = int(row[0] or 0) if row else 0
+                    if balls > 0:
+                        runs = int(row[1] or 0)
+                        h2h.append({
+                            "matchup": label,
+                            "balls": balls,
+                            "runs": runs,
+                            "outs": int(row[2] or 0),
+                            "boundaries": int(row[3] or 0),
+                            "strike_rate": round((runs * 100.0) / balls, 1),
+                        })
+            finally:
+                con.close()
+        return {
+            "ready": bool(prof_a.get("found") or prof_b.get("found")),
+            "player_a": prof_a,
+            "player_b": prof_b,
+            "head_to_head": h2h,
+        }
+
+    def get_venue_intelligence(self, venue_query: str) -> Dict[str, Any]:
+        """Returns ground scoring par, chase win percentage, phase run rates, and Pace vs Spin wicket share."""
+        vq = str(venue_query or "").strip()
+        if not vq or not self.is_ready():
+            return {"found": False, "venue": vq, "dataset_ready": self.is_ready()}
+        con = self.get_connection()
+        try:
+            pat = f"%{vq.lower()}%"
+            m_row = con.execute(
+                """
+                WITH m_inn1 AS (
+                    SELECT
+                        m.match_id,
+                        m.venue,
+                        m.team1,
+                        m.team2,
+                        m.winner,
+                        MAX(CASE WHEN d.innings = 1 THEN d.current_score ELSE 0 END) AS inn1_score
+                    FROM matches m
+                    LEFT JOIN deliveries d ON m.match_id = d.match_id
+                    WHERE LOWER(m.venue) LIKE ?
+                    GROUP BY m.match_id, m.venue, m.team1, m.team2, m.winner
+                )
+                SELECT
+                    MIN(venue) AS canonical_venue,
+                    COUNT(*) AS matches,
+                    ROUND(AVG(CASE WHEN inn1_score > 0 THEN inn1_score END), 1) AS avg_first_innings,
+                    MAX(inn1_score) AS highest_first_innings,
+                    SUM(CASE WHEN winner IS NOT NULL AND winner = team2 THEN 1 ELSE 0 END) AS chasing_wins
+                FROM m_inn1
+                """,
+                [pat],
+            ).fetchone()
+            matches_cnt = int(m_row[1] or 0) if m_row else 0
+            if matches_cnt == 0:
+                return {"found": False, "venue": vq, "dataset_ready": True}
+
+            phase_rows = con.execute(
+                """
+                SELECT
+                    CASE
+                        WHEN over < 6 THEN 'Powerplay'
+                        WHEN over < 15 THEN 'Middle'
+                        ELSE 'Death'
+                    END AS phase_bucket,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                    COALESCE(SUM(total_runs), 0) AS runs,
+                    COALESCE(SUM(is_wicket), 0) AS wickets
+                FROM deliveries
+                WHERE LOWER(venue) LIKE ?
+                GROUP BY 1
+                """,
+                [pat],
+            ).fetchall()
+            phases = {}
+            for ph, pb, pr, pw in phase_rows:
+                pbc = int(pb or 0)
+                phases[str(ph)] = {
+                    "run_rate": round((int(pr or 0) * 6.0) / pbc, 2) if pbc > 0 else 0.0,
+                    "wickets": int(pw or 0),
+                }
+
+            wkt_rows = con.execute(
+                """
+                SELECT
+                    CASE
+                        WHEN LOWER(COALESCE(bowler_type, '')) LIKE '%spin%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%orthodox%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%legbreak%'
+                          OR LOWER(COALESCE(bowler_type, '')) LIKE '%offbreak%'
+                        THEN 'Spin'
+                        ELSE 'Pace'
+                    END AS bowl_cat,
+                    COUNT(CASE WHEN outcome_class != 8 THEN 1 END) AS balls,
+                    COALESCE(SUM(total_runs), 0) AS runs,
+                    COALESCE(SUM(is_wicket), 0) AS wickets
+                FROM deliveries
+                WHERE LOWER(venue) LIKE ?
+                GROUP BY 1
+                """,
+                [pat],
+            ).fetchall()
+            pace_vs_spin = {}
+            for cat, b_cnt, r_sum, w_sum in wkt_rows:
+                bc = int(b_cnt or 0)
+                pace_vs_spin[str(cat)] = {
+                    "economy": round((int(r_sum or 0) * 6.0) / bc, 2) if bc > 0 else 0.0,
+                    "wickets": int(w_sum or 0),
+                }
+
+            chase_wins = int(m_row[4] or 0)
+            return {
+                "found": True,
+                "dataset_ready": True,
+                "venue": str(m_row[0] or vq),
+                "matches": matches_cnt,
+                "avg_first_innings": float(m_row[2] or 0.0),
+                "par_score": round(float(m_row[2] or 0.0)),
+                "highest_first_innings": int(m_row[3] or 0),
+                "chase_win_pct": round((chase_wins * 100.0) / matches_cnt, 1),
+                "phases": phases,
+                "pace_vs_spin": pace_vs_spin,
             }
         finally:
             con.close()

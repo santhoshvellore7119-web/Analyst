@@ -757,6 +757,30 @@ def render_coach_report_html(report: Dict[str, Any]) -> str:
     brand_title = html.escape(brand["academy"] or "PitchIQ")
     brand_sub = f"<div><strong>Prepared By:</strong> {html.escape(brand['summary_line'])}</div>" if brand["summary_line"] else ""
 
+    top_zones = ((report.get("concession_analysis") or {}).get("top_scoring_zones") or [])[:6]
+    zones_svg = ""
+    if top_zones:
+        max_r = max(int(z.get("runs") or 0) for z in top_zones) or 1
+        bars_svg = []
+        for idx, z in enumerate(top_zones):
+            y = 14 + idx * 28
+            w = max(12, int((int(z.get("runs") or 0) / max_r) * 280))
+            lbl = html.escape(str(z.get("zone") or ""))
+            val = int(z.get("runs") or 0)
+            bdy = int(z.get("boundaries") or 0)
+            bars_svg.append(
+                f'<text x="4" y="{y + 13}" font-size="12" fill="#0f172a" font-weight="600">{lbl}</text>'
+                f'<rect x="145" y="{y}" width="{w}" height="18" rx="4" fill="#0d9488"/>'
+                f'<text x="{152 + w}" y="{y + 13}" font-size="11" fill="#334155">{val}r ({bdy} bdy)</text>'
+            )
+        svg_h = 20 + len(top_zones) * 28
+        zones_svg = (
+            f'<h2>Scoring &amp; Concession Zone Map</h2>'
+            f'<svg width="560" height="{svg_h}" viewBox="0 0 560 {svg_h}" style="max-width:100%;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px">'
+            + "".join(bars_svg)
+            + "</svg>"
+        )
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -797,8 +821,97 @@ def render_coach_report_html(report: Dict[str, Any]) -> str:
     <thead><tr><th>Bowler</th><th>Style</th><th>O</th><th>R</th><th>W</th><th>Econ</th><th>Dot%</th><th>Extras</th></tr></thead>
     <tbody>{bowl_rows}</tbody>
   </table>
+  {zones_svg}
 </body>
 </html>"""
+
+
+def build_fan_pulse(
+    snapshot: Dict[str, Any],
+    timeline: Optional[List[Dict[str, Any]]] = None,
+    venue_stats: Optional[Dict[str, Any]] = None,
+    matchup: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Builds a fan-ready live match pulse, chase equation, momentum swings, and shareable text."""
+    latest = snapshot.get("latest_delivery") or {}
+    d = latest.get("delivery") or latest
+    sim = latest.get("simulation") or {}
+    team1 = snapshot.get("team1") or d.get("batting_team") or "Batting XI"
+    team2 = snapshot.get("team2") or d.get("bowling_team") or "Bowling XI"
+    venue = snapshot.get("current_venue") or d.get("venue") or "Ground"
+    fmt = snapshot.get("current_format") or d.get("format") or "T20"
+
+    score = int(d.get("current_score") or 0)
+    wickets = int(d.get("wickets") or 0)
+    over = int(d.get("over") or 0)
+    ball = int(d.get("ball") or 0)
+    target = int(d.get("target") or 0)
+    balls_rem = int(d.get("balls_remaining") or 0)
+    crr = float(d.get("crr") or 0.0)
+    rrr = float(d.get("rrr") or 0.0)
+    wp_pct = round(float(sim.get("win_probability", 0.5)) * 100.0, 1)
+    p50 = sim.get("projected_score_p50")
+
+    if target > 0:
+        needed = max(0, target - score)
+        chase_eq = f"Need {needed} runs off {balls_rem} balls (RRR {rrr:.2f} vs CRR {crr:.2f})"
+    elif p50:
+        chase_eq = f"1st Innings CRR {crr:.2f} · Projected Final {int(round(float(p50)))}"
+    else:
+        chase_eq = f"{score}/{wickets} after {over}.{ball} ov (CRR {crr:.2f})"
+
+    # Extract top recent turning swings directly from observed timeline frames
+    frames = list(timeline or [])
+    recent_events: List[Dict[str, Any]] = []
+    if len(frames) >= 2:
+        prev_wp = float((frames[0].get("simulation") or {}).get("win_probability", 0.5)) * 100.0
+        swings = []
+        for f in frames[1:]:
+            fd = f.get("delivery") or {}
+            fs = f.get("simulation") or {}
+            cur_wp = float(fs.get("win_probability", 0.5)) * 100.0
+            delta = round(cur_wp - prev_wp, 1)
+            swings.append({
+                "over_ball": f"{int(fd.get('over', 0))}.{int(fd.get('ball', 1))}",
+                "batter": fd.get("batter") or "Batter",
+                "bowler": fd.get("bowler") or "Bowler",
+                "runs": int(fd.get("total_runs") or 0),
+                "is_wicket": bool(fd.get("is_wicket")),
+                "win_prob_pct": round(cur_wp, 1),
+                "wp_delta_pts": delta,
+            })
+            prev_wp = cur_wp
+        recent_events = sorted(swings, key=lambda x: abs(x["wp_delta_pts"]), reverse=True)[:4]
+
+    venue_par_note = ""
+    if venue_stats and venue_stats.get("found"):
+        par = venue_stats.get("par_score")
+        chase_pct = venue_stats.get("chase_win_pct")
+        venue_par_note = f"{venue_stats['venue']}: Avg 1st Inn {par} · Chasing side wins {chase_pct}% across {venue_stats['matches']} matches."
+
+    momentum_note = (
+        f"Biggest swing: Over {recent_events[0]['over_ball']} ({'+' if recent_events[0]['wp_delta_pts'] >= 0 else ''}{recent_events[0]['wp_delta_pts']} pts WP)"
+        if recent_events
+        else "Live win probability and momentum tracking active."
+    )
+    headline = f"{team1} vs {team2} ({fmt}) · {score}/{wickets} ({over}.{ball} ov)"
+    share_text = f"{headline} | {chase_eq} | Win Prob: {wp_pct}% | {momentum_note}"
+
+    return {
+        "match_id": snapshot.get("current_match_id"),
+        "provenance": snapshot.get("provenance_badge"),
+        "headline": headline,
+        "venue": venue,
+        "score_summary": f"{score}/{wickets} ({over}.{ball} ov)",
+        "win_prob_pct": wp_pct,
+        "chase_equation": chase_eq,
+        "momentum_note": momentum_note,
+        "venue_par_note": venue_par_note,
+        "venue_stats": venue_stats if (venue_stats and venue_stats.get("found")) else None,
+        "key_battle": matchup if (matchup and matchup.get("found")) else None,
+        "top_swings": recent_events,
+        "share_text": share_text,
+    }
 
 
 def generate_scouting_dossier(

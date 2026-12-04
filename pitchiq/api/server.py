@@ -37,6 +37,7 @@ from pitchiq.engine.analyst_posts import analyst_feed
 from pitchiq.engine.accumulator import match_accumulator
 from pitchiq.engine.persistence import runtime_store
 from pitchiq.engine.coach_report import (
+    build_fan_pulse,
     generate_coach_report,
     generate_scouting_dossier,
     render_coach_report_html,
@@ -930,6 +931,61 @@ async def query_natural_language(req: NLQueryRequest):
     res = query_engine.execute_safe_sql(sql, params=params)
     res["generated_sql"] = sql
     return res
+
+@app.get("/api/query/nl/export")
+async def export_nl_query(query: str, format: str = "csv"):
+    """Exports Natural Language SQL results as CSV or JSON for external analyst tools."""
+    import csv as _csv
+    import io as _io
+
+    sql, params = query_engine.natural_language_to_sql(query)
+    res = query_engine.execute_safe_sql(sql, params=params)
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Query failed"))
+    fmt = format.strip().lower()
+    if fmt == "json":
+        return JSONResponse(content=res)
+    if fmt == "csv":
+        buf = _io.StringIO()
+        cols = res.get("columns") or []
+        writer = _csv.DictWriter(buf, fieldnames=cols)
+        if cols:
+            writer.writeheader()
+            for row in res.get("data") or []:
+                writer.writerow({k: row.get(k, "") for k in cols})
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="pitchiq_query_export.csv"'},
+        )
+    raise HTTPException(status_code=422, detail="Unsupported format. Choose 'csv' or 'json'.")
+
+@app.get("/api/analytics/player/{player_name}")
+async def get_player_analytics(player_name: str):
+    """Returns full Phase, Pace-vs-Spin, Chasing-vs-Setting, and Dismissal profile."""
+    return research_engine.get_player_profile(player_name)
+
+@app.get("/api/analytics/compare")
+async def compare_players_endpoint(player_a: str, player_b: str):
+    """Compares two batters/bowlers side-by-side plus direct H2H deliveries."""
+    return research_engine.compare_players(player_a=player_a, player_b=player_b)
+
+@app.get("/api/analytics/venue")
+async def get_venue_analytics(venue: str):
+    """Returns ground scoring par, chase win %, phase run rates, and Pace vs Spin wicket share."""
+    return research_engine.get_venue_intelligence(venue)
+
+@app.get("/api/fan/pulse")
+async def get_fan_pulse():
+    """Returns a fan-friendly live pulse story card, chase equation, venue par, and key battle."""
+    snap = live_feed.get_current_snapshot()
+    latest = (snap.get("latest_delivery") or {}).get("delivery") or (snap.get("latest_delivery") or {})
+    venue = snap.get("current_venue") or ""
+    venue_stats = research_engine.get_venue_intelligence(venue) if venue else None
+    batter = latest.get("batter") or ""
+    bowler = latest.get("bowler") or ""
+    matchup = research_engine.get_empirical_bayes_matchup(batter, bowler) if (batter and bowler) else None
+    return build_fan_pulse(snap, timeline=match_accumulator.timeline, venue_stats=venue_stats, matchup=matchup)
 
 @app.post("/api/query/sql")
 async def query_sql(req: SQLQueryRequest):

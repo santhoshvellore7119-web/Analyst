@@ -125,34 +125,36 @@ WHERE LOWER(batter) LIKE ? AND LOWER(bowler_type) LIKE ?
 GROUP BY batter, bowler_type"""
             return sql, [p_name.lower(), b_type.lower()]
 
-        # 4. Player lookup (e.g. "Rohit Sharma stats", "Virat Kohli")
-        known_players = [
-            "kohli", "sharma", "dhawan", "warner", "rahul", "dhoni", "bumrah",
-            "chahal", "narine", "russell", "pant", "hardik", "surya", "suryakumar", "samson"
-        ]
-        for kp in known_players:
-            if kp in q:
-                pattern = f"%{kp}%"
-                if any(k in q for k in ["bowl", "wicket", "economy"]) and kp in ["bumrah", "chahal", "narine", "kumar", "shami", "rashid"]:
-                    sql = "SELECT bowler, bowler_type, matches, overs, wickets, economy, strike_rate FROM player_bowling_summary WHERE LOWER(bowler) LIKE ?"
-                    return sql, [pattern]
-                else:
-                    sql = "SELECT batter, matches, balls_faced, total_runs, strike_rate, average, fours, sixes FROM player_batting_summary WHERE LOWER(batter) LIKE ?"
-                    return sql, [pattern]
+        # 4. Dynamic player lookup (works for any batter or bowler, e.g. "Babar Azam stats" or "Bumrah economy")
+        player_m = re.search(r'(?:stats\s+(?:for|of)\s+|profile\s+(?:for|of)\s+)([a-zA-Z][a-zA-Z\.\s\-]{1,40})$', q)
+        if not player_m:
+            player_m = re.search(r'^([a-zA-Z][a-zA-Z\.\s\-]{1,40}?)\s+(?:stats|batting|bowling|record|numbers|profile|economy|strike rate)$', q)
+        if player_m:
+            raw_name = player_m.group(1).strip()
+            last_tok = raw_name.split()[-1]
+            pattern = f"%{last_tok}%"
+            if any(k in q for k in ["bowl", "wicket", "economy"]):
+                sql = "SELECT bowler, bowler_type, matches, overs, wickets, economy, strike_rate FROM player_bowling_summary WHERE LOWER(bowler) LIKE ? ORDER BY wickets DESC"
+                return sql, [pattern]
+            sql = "SELECT batter, matches, balls_faced, total_runs, strike_rate, average, fours, sixes FROM player_batting_summary WHERE LOWER(batter) LIKE ? ORDER BY total_runs DESC"
+            return sql, [pattern]
 
-        # 5. Venue statistics
-        known_venues = ["wankhede", "eden", "chinnaswamy", "chepauk", "narendra modi", "uppal", "arun jaitley"]
-        for v in known_venues:
-            if v in q:
-                sql = """SELECT 
+        # 5. Venue statistics (supports explicit city/ground OR "at <venue>")
+        venue_m = re.search(r'(?:at|in|venue)\s+([a-zA-Z\s]{3,40})$', q)
+        known_venues = ["wankhede", "eden", "chinnaswamy", "chepauk", "narendra modi", "uppal", "arun jaitley", "lord", "melbourne", "mcG"]
+        venue_kw = next((v.lower() for v in known_venues if v.lower() in q), None)
+        if not venue_kw and venue_m and any(k in q for k in ["score", "venue", "ground", "stadium", "par", "matches", "average"]):
+            venue_kw = venue_m.group(1).strip()
+        if venue_kw:
+            sql = """SELECT 
     venue,
     COUNT(DISTINCT match_id) as total_matches,
-    ROUND(AVG(target_score - 1), 1) as avg_first_innings_score,
-    MAX(target_score - 1) as highest_score
+    ROUND(AVG(NULLIF(target_score, 0) - 1), 1) as avg_first_innings_score,
+    MAX(NULLIF(target_score, 0) - 1) as highest_score
 FROM matches
 WHERE LOWER(venue) LIKE ?
 GROUP BY venue"""
-                return sql, [f"%{v}%"]
+            return sql, [f"%{venue_kw}%"]
 
         # 6. Death overs or Powerplay phase statistics
         if any(k in q for k in ["death", "powerplay", "middle"]):
