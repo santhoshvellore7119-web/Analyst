@@ -1,0 +1,16 @@
+# Pinned production dependencies for PitchIQ (verified on Python 3.12+; for Python 3.10-3.11 run `pip install -e .`)
+duckdb==2.0.1
+fastapi==0.143.0
+lightgbm==4.7.0
+numpy==2.5.4
+pandas==3.0.6
+pyarrow==26.0.1
+pydantic==2.14.0
+pydantic_core==2.50.0
+requests==2.34.2
+scikit-learn==1.9.1
+scipy==1.18.1
+uvicorn==0.54.0
+websockets==17.2
+httpx==0.28.1
+httpx2==2.16.2

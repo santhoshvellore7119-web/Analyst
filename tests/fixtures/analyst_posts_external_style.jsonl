@@ -1,0 +1,60 @@
+{"id": 1, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Absolute road out there tonight!! Zero seam off the deck, batters cashing in from ball 1 #T20"}
+{"id": 2, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Track grip is nasty right now — balls stopping in the surface, spinners dictating terms."}
+{"id": 3, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Green mamba with 6mm live grass left on top; quicks gonna feast all morning session."}
+{"id": 4, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "220 looks under par on this postage-stamp ground. True carry straight onto the willow."}
+{"id": 5, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Day 4 rough outside off is exploding with dust puffs, impossible to trust low bounce."}
+{"id": 6, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Lightning outfield + rock-hard centre = boundaries every time you pierce the ring."}
+{"id": 7, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BOWLING_EDGE", "text": "Heavy moisture under the covers kept the seam alive — sharp nip both ways early."}
+{"id": 8, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "NEUTRAL", "text": "Groundsmen rolled the central strip evenly; balanced contest between new ball and bat."}
+{"id": 9, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "BATTING_EDGE", "text": "Zero sideways movement through 5 overs, ball coming on nicely under lights."}
+{"id": 10, "split": "external_holdout", "topic": "PITCH_CONDITIONS", "edge": "NEUTRAL", "text": "Curator note: twin-paced strip typical for mid-season fixture, par around 165-170."}
+{"id": 11, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BOWLING_EDGE", "text": "Bringing on left-arm SLA vs two righties — smart matchup, SR drops below 105 historically."}
+{"id": 12, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BOWLING_EDGE", "text": "Leg-slip and deep square in place: short-ball barrage targeting ribs worked instantly."}
+{"id": 13, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BATTING_EDGE", "text": "Left-hander at the crease forcing off-spinner out of the attack, clear power-hitting advantage."}
+{"id": 14, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BATTING_EDGE", "text": "Stepping outside off to negate the wide yorker line — smart batting counter to death bowling."}
+{"id": 15, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BOWLING_EDGE", "text": "Two slips + gully still hovering in over 14, captain squeezing singles around the bat."}
+{"id": 16, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "NEUTRAL", "text": "Interesting chess match: skipper saving premier pacer for overs 17 and 19 against finishers."}
+{"id": 17, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BATTING_EDGE", "text": "No third man inside the ring? Opener immediately ramps over fine leg for four."}
+{"id": 18, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BOWLING_EDGE", "text": "Fifth-stump channel with deep point back starving the cut shot completely — dot-ball pressure building."}
+{"id": 19, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "NEUTRAL", "text": "Tactical shift: straighter mid-on moved squarer while mid-off drops deep for straight loft."}
+{"id": 20, "split": "external_holdout", "topic": "TACTICAL_MATCHUP", "edge": "BATTING_EDGE", "text": "Part-timer handed over 16 with shorter boundary square — clear mismatch for clean hitters."}
+{"id": 21, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BATTING_EDGE", "text": "24 off the over!! Completely flipped the chase on its head, RRR down from 12.4 to 9.8!"}
+{"id": 22, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BOWLING_EDGE", "text": "Double-wicket maiden!! Game turns upside down in six deliveries, huge win-prob crash for batting side."}
+{"id": 23, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BOWLING_EDGE", "text": "Collapse alert: 3 wickets in 9 balls leaves lower order exposed with 45 still required."}
+{"id": 24, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BATTING_EDGE", "text": "50 partnership off just 21 balls — bowling unit suddenly looks shell-shocked and out of plans."}
+{"id": 25, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BOWLING_EDGE", "text": "14 dots in the last 3 overs! Scoring rate choked completely, pressure telling on middle order."}
+{"id": 26, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BATTING_EDGE", "text": "Back-to-back sixes over cow corner shift momentum right back into the chasing camp."}
+{"id": 27, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BOWLING_EDGE", "text": "Losing both set batters in consecutive overs hands full control back to the fielding team."}
+{"id": 28, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "NEUTRAL", "text": "Trading punches here: boundary followed by a tight yorker leaves the contest razor-thin at 50-50."}
+{"id": 29, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "BATTING_EDGE", "text": "Powerplay blitz of 68/0 puts fielding side miles behind before the spinners even arrive."}
+{"id": 30, "split": "external_holdout", "topic": "MOMENTUM_SWING", "edge": "NEUTRAL", "text": "Drinks break after a wild phase; both camps regrouping with required rate hovering right on par."}
+{"id": 31, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BATTING_EDGE", "text": "Strike bowler limping off holding his hamstring mid-over — massive blow to bowling attack."}
+{"id": 32, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BOWLING_EDGE", "text": "Number four batter averages just 14 against high-pace across last 12 outings, visibly rusty."}
+{"id": 33, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BATTING_EDGE", "text": "Red-hot opener has 4 fifties in 5 knocks — middling everything from ball two today."}
+{"id": 34, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BOWLING_EDGE", "text": "Pacer is in lethal rhythm this month, 11 wickets at 6.1 economy and sharp wrist position."}
+{"id": 35, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BATTING_EDGE", "text": "Wicketkeeper subbing on after cramp forced front-line quick off the park for treatment."}
+{"id": 36, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BOWLING_EDGE", "text": "Skipper struggling for timing with 12 off 22 — lean patch stretching into third straight game."}
+{"id": 37, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "NEUTRAL", "text": "Team sheet update: uncapped all-rounder makes debut while veteran spinner rests a sore shoulder."}
+{"id": 38, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "NEUTRAL", "text": "Physio taping the fielder's bruised finger near boundary; expected back on field next over."}
+{"id": 39, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BATTING_EDGE", "text": "Wrist-spinner nursing blistered fingers, struggling to land his googly consistently today."}
+{"id": 40, "split": "external_holdout", "topic": "INJURY_FORM", "edge": "BOWLING_EDGE", "text": "Veteran seamer back from ankle rehab hitting 142 kph right away, top form confirmed."}
+{"id": 41, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "BATTING_EDGE", "text": "Won toss, bowl first — heavy evening dew expected after 8pm will make gripping ball tough."}
+{"id": 42, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "BOWLING_EDGE", "text": "Overcast grey skies and humid breeze across the ground; huge swing upside at toss."}
+{"id": 43, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "NEUTRAL", "text": "Rain delay stop-start: covers coming off now, DLS par score recalculated for 16-over game."}
+{"id": 44, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "BATTING_EDGE", "text": "Toss win -> chase every time here; wet outfield later turns spinners into dart throwers."}
+{"id": 45, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "BOWLING_EDGE", "text": "Dark floodlight clouds trapping moisture in the air — massive decision to insert opposition."}
+{"id": 46, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "NEUTRAL", "text": "Play suspended due to lightning within 5km radius; umpires monitoring radar updates."}
+{"id": 47, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "NEUTRAL", "text": "Coin falls in visitors' favor: batting first on dry afternoon surface, clear blue skies."}
+{"id": 48, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "BOWLING_EDGE", "text": "Strong crosswind blowing toward deep midwicket holding up big hits off the slow track."}
+{"id": 49, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "NEUTRAL", "text": "Wet patches inside 30-yard circle pushed start back 25 mins, no overs lost yet."}
+{"id": 50, "split": "external_holdout", "topic": "WEATHER_TOSS", "edge": "BATTING_EDGE", "text": "Dew already pooling on boundary ropes in inning 2 — slippery seams helping chase."}
+{"id": 51, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BOWLING_EDGE", "text": "CASTLED!! Off stump cartwheels across the turf, 144kph tailing in-swinger beats the gate!"}
+{"id": 52, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BATTING_EDGE", "text": "BOOM! Picked the slower bouncer early and dispatched it 92 meters over deep square leg!"}
+{"id": 53, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BOWLING_EDGE", "text": "Nick behind! Feather edge straight into keeper's gloves, UltraEdge confirms crisp spike."}
+{"id": 54, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BATTING_EDGE", "text": "Crisp cover drive off the front foot, splits extra cover and mid-off for four."}
+{"id": 55, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BOWLING_EDGE", "text": "Plumb LBW! Traps him dead in front on the crease trying to play across the line."}
+{"id": 56, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "NEUTRAL", "text": "Nudged gently to short third for a quick single, sharp calling between the wickets."}
+{"id": 57, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BATTING_EDGE", "text": "No-ball free hit coming up after overstepping — batter lines up the straight boundary."}
+{"id": 58, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "NEUTRAL", "text": "Solid forward defense straight back to bowler, respectful block against sharp seam."}
+{"id": 59, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BOWLING_EDGE", "text": "Top-edge skyer swirling high — mid-on settles underneath and pouches a clean grab!"}
+{"id": 60, "split": "external_holdout", "topic": "BALL_EVENT", "edge": "BATTING_EDGE", "text": "Reverse sweep threads backward point cleanly and skips away to the rope."}

@@ -1,0 +1,2 @@
+# LightGBM model files require LF line endings cleanly across Windows and Linux clones
+pitchiq/models/saved/*.txt text eol=lf

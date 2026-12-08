@@ -1,0 +1,23 @@
+{
+  "status": "success",
+  "data": {
+    "id": "cric_t20_001",
+    "name": "India vs Australia, 3rd T20I",
+    "matchType": "t20",
+    "status": "In progress - India 148/3 (16.2 ov)",
+    "venue": "Melbourne Cricket Ground, Melbourne",
+    "date": "2026-11-30",
+    "dateTimeGMT": "2026-11-30T08:00:00",
+    "teams": ["India", "Australia"],
+    "teamInfo": [
+      {"name": "India", "shortname": "IND"},
+      {"name": "Australia", "shortname": "AUS"}
+    ],
+    "tossWinner": "India",
+    "tossChoice": "bat",
+    "matchStarted": true,
+    "matchEnded": false,
+    "target": 0,
+    "bbbEnabled": true
+  }
+}

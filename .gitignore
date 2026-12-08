@@ -1,0 +1,35 @@
+# Large data files and databases
+*.duckdb
+*.duckdb.wal
+*.db
+*.db-wal
+*.db-shm
+*.zip
+*.parquet
+*.pkl
+
+# Byte-compiled / build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Testing and linters
+.pytest_cache/
+.coverage
+htmlcov/
+.ruff_cache/
+
+# Logs and virtual environments
+*.log
+.env
+.venv/
+env/
+venv/
+pitchiq/data/recordings/*.jsonl
+pitchiq/models/saved/versions/
+pitchiq/models/saved/current_version.txt
+.DS_Store
+Thumbs.db

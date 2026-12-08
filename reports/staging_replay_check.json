@@ -1,0 +1,7 @@
+{
+  "checked_at": "2026-12-08T10:51:48.040447",
+  "source_jsonl": "1535465.jsonl",
+  "events_replayed": 4,
+  "deterministic_identical": true,
+  "status": "PASS"
+}

@@ -1,0 +1,56 @@
+{
+  "typeMatches": [
+    {
+      "matchType": "International",
+      "seriesMatches": [
+        {
+          "seriesAdWrapper": {
+            "seriesId": 9123,
+            "seriesName": "India Tour of Australia 2026",
+            "matches": [
+              {
+                "matchInfo": {
+                  "matchId": 8801,
+                  "seriesId": 9123,
+                  "seriesName": "India Tour of Australia 2026",
+                  "matchDesc": "3rd T20I",
+                  "matchFormat": "T20",
+                  "startDate": "1733000000000",
+                  "endDate": "1733020000000",
+                  "state": "In Progress",
+                  "status": "India opt to bat",
+                  "team1": {
+                    "teamId": 2,
+                    "teamName": "India",
+                    "teamSName": "IND"
+                  },
+                  "team2": {
+                    "teamId": 3,
+                    "teamName": "Australia",
+                    "teamSName": "AUS"
+                  },
+                  "venueInfo": {
+                    "id": 45,
+                    "ground": "Melbourne Cricket Ground",
+                    "city": "Melbourne",
+                    "timezone": "+11:00"
+                  }
+                },
+                "matchScore": {
+                  "team1Score": {
+                    "inngs1": {
+                      "inningsId": 1,
+                      "runs": 156,
+                      "wickets": 3,
+                      "overs": 17.0
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

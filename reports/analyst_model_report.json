@@ -1,0 +1,34 @@
+{
+  "generated_at": "2026-12-04T10:19:50.081062",
+  "dataset": "tests\\fixtures\\analyst_posts_labelled.jsonl",
+  "external_dataset": "tests\\fixtures\\analyst_posts_external_style.jsonl",
+  "scope_note": "Display-only classifier trained on 180 examples and evaluated on two 60-example holdouts: an out-of-style social/ticker benchmark (76.67% topic / 81.67% edge; external_style_passed=False) and an in-style split (96.67% topic / 88.33% edge; in_style_passed=True). all_passed requires every gate (both in-style and external-style) to pass; both sets were written by the project authors and do not alter core simulator or LightGBM predictions.",
+  "train_count": 180,
+  "holdout_count": 60,
+  "holdout_metrics": {
+    "topic_accuracy_pct": 96.67,
+    "topic_macro_f1": 0.9666,
+    "topic_logloss": 0.9092,
+    "edge_accuracy_pct": 88.33,
+    "edge_macro_f1": 0.8844,
+    "edge_logloss": 0.7279
+  },
+  "external_style_holdout_metrics": {
+    "count": 60,
+    "topic_accuracy_pct": 76.67,
+    "topic_macro_f1": 0.7609,
+    "topic_logloss": 1.2409,
+    "edge_accuracy_pct": 81.67,
+    "edge_macro_f1": 0.8226,
+    "edge_logloss": 0.8342
+  },
+  "gates": {
+    "topic_acc_ge_85_pct": true,
+    "edge_acc_ge_85_pct": true,
+    "in_style_passed": true,
+    "external_style_topic_ge_85_pct": false,
+    "external_style_edge_ge_85_pct": false,
+    "external_style_passed": false,
+    "all_passed": false
+  }
+}

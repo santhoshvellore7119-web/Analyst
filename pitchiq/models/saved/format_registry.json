@@ -1,0 +1,25 @@
+{
+  "updated_at": "2026-12-01T13:10:13.662574",
+  "formats": {
+    "IPL": {
+      "ui_enabled": true,
+      "artifact": "ball_outcome_model.txt",
+      "status": "GATES_PASSED"
+    },
+    "T20": {
+      "ui_enabled": true,
+      "artifact": "ball_outcome_model.txt",
+      "status": "GATES_PASSED"
+    },
+    "ODI": {
+      "ui_enabled": true,
+      "artifact": "ball_outcome_model_odi.txt",
+      "status": "GATES_PASSED"
+    },
+    "TEST": {
+      "ui_enabled": true,
+      "artifact": "ball_outcome_model_test.txt",
+      "status": "GATES_PASSED"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "live_match": {
+    "match_id": "generic_live_99",
+    "innings": 1,
+    "over": 5,
+    "ball": 3,
+    "current_score": 42,
+    "wickets": 1,
+    "striker": "Jos Buttler",
+    "non_striker": "Phil Salt",
+    "bowler": "Shaheen Afridi",
+    "runs_scored": 4,
+    "extras": 0,
+    "is_wicket": false,
+    "wicket_type": "",
+    "event_seq": 33
+  }
+}
