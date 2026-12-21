@@ -772,28 +772,61 @@ def render_coach_report_html(report: Dict[str, Any]) -> str:
     brand_title = html.escape(brand["academy"] or "PitchIQ")
     brand_sub = f"<div><strong>Prepared By:</strong> {html.escape(brand['summary_line'])}</div>" if brand["summary_line"] else ""
 
-    top_zones = ((report.get("concession_analysis") or {}).get("top_scoring_zones") or [])[:6]
+    top_zones = ((report.get("concession_analysis") or {}).get("top_scoring_zones") or [])[:8]
     zones_svg = ""
     if top_zones:
+        import math as _math
+
+        zone_angles = {
+            "Straight": 0.0, "Long On": 15.0, "Mid-On": 22.0, "Midwicket": 55.0,
+            "Cow Corner": 62.0, "Square Leg": 90.0, "Backward Square Leg": 112.0,
+            "Fine Leg": 135.0, "Third Man": 210.0, "Gully": 222.0,
+            "Backward Point": 245.0, "Point": 265.0, "Cover Point": 285.0,
+            "Cover": 298.0, "Deep Cover": 298.0, "Extra Cover": 312.0,
+            "Deep Extra Cover": 312.0, "Mid-Off": 338.0, "Long Off": 345.0,
+        }
         max_r = max(int(z.get("runs") or 0) for z in top_zones) or 1
         bars_svg = []
+        wheel_spokes = []
+        cx, cy, max_rad = 110, 110, 88
         for idx, z in enumerate(top_zones):
             y = 14 + idx * 28
-            w = max(12, int((int(z.get("runs") or 0) / max_r) * 280))
-            lbl = html.escape(str(z.get("zone") or ""))
             val = int(z.get("runs") or 0)
             bdy = int(z.get("boundaries") or 0)
+            w = max(12, int((val / max_r) * 200))
+            lbl = html.escape(str(z.get("zone") or ""))
             bars_svg.append(
-                f'<text x="4" y="{y + 13}" font-size="12" fill="#0f172a" font-weight="600">{lbl}</text>'
-                f'<rect x="145" y="{y}" width="{w}" height="18" rx="4" fill="#0d9488"/>'
-                f'<text x="{152 + w}" y="{y + 13}" font-size="11" fill="#334155">{val}r ({bdy} bdy)</text>'
+                f'<text x="4" y="{y + 13}" font-size="11" fill="#0f172a" font-weight="600">{lbl}</text>'
+                f'<rect x="125" y="{y}" width="{w}" height="18" rx="4" fill="#0d9488"/>'
+                f'<text x="{132 + w}" y="{y + 13}" font-size="11" fill="#334155">{val}r ({bdy} bdy)</text>'
             )
-        svg_h = 20 + len(top_zones) * 28
-        zones_svg = (
-            f'<h2>Scoring &amp; Concession Zone Map</h2>'
-            f'<svg width="560" height="{svg_h}" viewBox="0 0 560 {svg_h}" style="max-width:100%;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px">'
-            + "".join(bars_svg)
+            deg = zone_angles.get(str(z.get("zone") or ""), (idx * 45.0) % 360.0)
+            rad = _math.radians(deg)
+            len_r = max(24.0, (val / max_r) * max_rad)
+            x2 = round(cx + len_r * _math.sin(rad), 1)
+            y2 = round(cy + len_r * _math.cos(rad), 1)
+            stroke = "#e11d48" if bdy > 0 else "#0d9488"
+            wheel_spokes.append(
+                f'<line x1="{cx}" y1="{cy}" x2="{x2}" y2="{y2}" stroke="{stroke}" stroke-width="3" stroke-linecap="round"/>'
+                f'<circle cx="{x2}" cy="{y2}" r="4" fill="{stroke}"/>'
+            )
+
+        svg_h = max(220, 20 + len(top_zones) * 28)
+        wheel_svg = (
+            f'<svg width="220" height="220" viewBox="0 0 220 220" style="background:#0f172a;border-radius:12px;flex-shrink:0">'
+            f'<circle cx="110" cy="110" r="96" fill="#064e3b" stroke="#34d399" stroke-width="2" opacity="0.45"/>'
+            f'<circle cx="110" cy="110" r="54" fill="none" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1"/>'
+            f'<rect x="104" y="88" width="12" height="44" rx="2" fill="#d6b384"/>'
+            + "".join(wheel_spokes)
             + "</svg>"
+        )
+        zones_svg = (
+            f'<h2>Scoring &amp; Concession Zone Map (Wagon Wheel)</h2>'
+            f'<div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px">'
+            + wheel_svg
+            + f'<svg width="420" height="{svg_h}" viewBox="0 0 420 {svg_h}" style="max-width:100%">'
+            + "".join(bars_svg)
+            + "</svg></div>"
         )
 
     return f"""<!doctype html>

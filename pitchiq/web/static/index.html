@@ -150,10 +150,10 @@
       </nav>
 
       <!-- Workspace Persona Switcher (Fans / Coaches / Analysts) -->
-      <div class="hidden md:flex items-center bg-surface-900 border border-slate-800 rounded-lg p-0.5 ml-2 text-[11px]" role="group" aria-label="Workspace Role">
-        <button id="persona-btn-fan" onclick="setWorkspacePersona('fan')" class="px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition">Fans</button>
-        <button id="persona-btn-coach" onclick="setWorkspacePersona('coach')" class="px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition">Coaches</button>
-        <button id="persona-btn-analyst" onclick="setWorkspacePersona('analyst')" class="px-2.5 py-0.5 rounded-md font-semibold bg-brand-600 text-white transition">Pro Analysts</button>
+      <div class="flex items-center bg-surface-900 border border-slate-800 rounded-lg p-0.5 ml-1 sm:ml-2 text-[10px] sm:text-[11px]" role="group" aria-label="Workspace Role">
+        <button id="persona-btn-fan" onclick="setWorkspacePersona('fan')" class="px-2 sm:px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition">Fans</button>
+        <button id="persona-btn-coach" onclick="setWorkspacePersona('coach')" class="px-2 sm:px-2.5 py-0.5 rounded-md font-semibold text-slate-400 hover:text-white transition">Coaches</button>
+        <button id="persona-btn-analyst" onclick="setWorkspacePersona('analyst')" class="px-2 sm:px-2.5 py-0.5 rounded-md font-semibold bg-brand-600 text-white transition">Pro Analysts</button>
       </div>
     </div>
 
@@ -3889,7 +3889,11 @@
         if (!res.ok) return;
         const rep = await res.json();
         if (!rep.ready) {
-          box.innerHTML = `<div class="text-slate-500 italic">${rep.message || 'No deliveries recorded yet.'}</div>`;
+          box.innerHTML = `
+            <div class="space-y-2">
+              <div class="text-slate-400 italic">${rep.message || 'No deliveries recorded yet.'}</div>
+              <button onclick="loadDemoAcademyPackUI()" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-500 text-white rounded-lg text-[11px] font-bold transition">Try Sample Academy Session (1 Click)</button>
+            </div>`;
           return;
         }
         const brand = (rep.academy_profile && rep.academy_profile.academy_name) ? `${rep.academy_profile.academy_name} · ` : '';
@@ -3904,16 +3908,47 @@
           const splitTxt = [pc, sp].filter(Boolean).join(' · ') || '--';
           return `<tr class="border-b border-slate-800/50"><td class="py-1 font-semibold text-white">${b.batter}</td><td class="py-1 font-mono">${b.runs}(${b.balls})</td><td class="py-1 font-mono">${b.strike_rate}</td><td class="py-1 text-[10px] text-teal-300">${splitTxt}</td></tr>`;
         }).join('');
-        const zones = ((rep.concession_analysis || {}).top_scoring_zones || []).slice(0, 4).map(z =>
+        const zoneList = ((rep.concession_analysis || {}).top_scoring_zones || []).slice(0, 6);
+        const zones = zoneList.map(z =>
           `<span class="px-1.5 py-0.5 bg-slate-800 rounded text-[10px] font-mono">${z.zone}: ${z.runs}r (${z.boundaries}bdy)</span>`
         ).join(' ');
+        let wheelHtml = '';
+        if (zoneList.length) {
+          const zAngles = {
+            'Straight': 0, 'Long On': 15, 'Mid-On': 22, 'Midwicket': 55, 'Cow Corner': 62,
+            'Square Leg': 90, 'Backward Square Leg': 112, 'Fine Leg': 135, 'Third Man': 210,
+            'Gully': 222, 'Backward Point': 245, 'Point': 265, 'Cover Point': 285,
+            'Cover': 298, 'Deep Cover': 298, 'Extra Cover': 312, 'Deep Extra Cover': 312,
+            'Mid-Off': 338, 'Long Off': 345
+          };
+          const maxZR = Math.max(...zoneList.map(z => Number(z.runs || 0)), 1);
+          const spokes = zoneList.map((z, idx) => {
+            const deg = zAngles[z.zone] ?? ((idx * 45) % 360);
+            const rad = (deg * Math.PI) / 180;
+            const r = Math.max(14, (Number(z.runs || 0) / maxZR) * 44);
+            const x2 = (60 + r * Math.sin(rad)).toFixed(1);
+            const y2 = (60 + r * Math.cos(rad)).toFixed(1);
+            const col = Number(z.boundaries || 0) > 0 ? '#f43f5e' : '#2dd4bf';
+            return `<line x1="60" y1="60" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="2.5" stroke-linecap="round"/><circle cx="${x2}" cy="${y2}" r="2.8" fill="${col}"/>`;
+          }).join('');
+          wheelHtml = `
+            <div class="pt-1 flex items-center gap-3">
+              <svg width="120" height="120" viewBox="0 0 120 120" class="rounded-xl bg-slate-950 border border-slate-800 shrink-0">
+                <circle cx="60" cy="60" r="52" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="1.5"/>
+                <circle cx="60" cy="60" r="28" fill="none" stroke="#64748b" stroke-dasharray="3 2" stroke-width="0.8"/>
+                <rect x="57" y="48" width="6" height="24" rx="1" fill="#d6b384"/>
+                ${spokes}
+              </svg>
+              <div class="flex flex-wrap gap-1">${zones}</div>
+            </div>`;
+        }
         box.innerHTML = `
           <div class="space-y-2.5 text-xs">
             <div class="font-bold text-teal-400">${brand}Coach Insights (${rep.match_overview.deliveries_analyzed} balls · ${rep.match_overview.provenance})</div>
             <ul class="space-y-1 text-slate-200">${recs}</ul>
             ${phases ? `<div class="pt-1 border-t border-slate-800"><div class="text-[10px] uppercase text-slate-400 font-bold mb-1">Phase Efficiency</div>${phases}</div>` : ''}
             ${batRows ? `<div class="pt-1 border-t border-slate-800 overflow-x-auto"><table class="w-full text-left text-[11px]"><thead><tr class="text-slate-400 border-b border-slate-800"><th>Batter</th><th>R(B)</th><th>SR</th><th>Pace vs Spin</th></tr></thead><tbody>${batRows}</tbody></table></div>` : ''}
-            ${zones ? `<div class="pt-1 flex flex-wrap gap-1 items-center"><span class="text-[10px] text-slate-400 font-bold">Hotspots:</span>${zones}</div>` : ''}
+            ${wheelHtml}
           </div>`;
       } catch (e) {
         console.error('loadCoachReportPreview failed:', e);
@@ -5579,7 +5614,31 @@
         const h2hHtml = (d.head_to_head || []).map(x =>
           `<div class="text-[11px] text-amber-300">H2H: ${x.matchup} — ${x.runs}r (${x.balls}b, ${x.outs}w, SR ${x.strike_rate})</div>`
         ).join('');
-        box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${renderCard(d.player_a)}${renderCard(d.player_b)}</div>${h2hHtml ? `<div class="mt-2">${h2hHtml}</div>` : ''}`;
+        const batA = d.player_a?.batting;
+        const batB = d.player_b?.batting;
+        let barsHtml = '';
+        if (batA && batB) {
+          const metrics = [
+            ['Pace SR', batA.pace_vs_spin?.Pace?.strike_rate || 0, batB.pace_vs_spin?.Pace?.strike_rate || 0],
+            ['Spin SR', batA.pace_vs_spin?.Spin?.strike_rate || 0, batB.pace_vs_spin?.Spin?.strike_rate || 0],
+            ['Powerplay SR', batA.phase_splits?.Powerplay?.strike_rate || 0, batB.phase_splits?.Powerplay?.strike_rate || 0],
+            ['Death SR', batA.phase_splits?.Death?.strike_rate || 0, batB.phase_splits?.Death?.strike_rate || 0],
+          ];
+          barsHtml = '<div class="mt-2 pt-2 border-t border-slate-800 space-y-1.5">' + metrics.map(([lbl, va, vb]) => {
+            const mx = Math.max(va, vb, 100);
+            const wa = Math.min(100, Math.round((va / mx) * 100));
+            const wb = Math.min(100, Math.round((vb / mx) * 100));
+            return `
+              <div class="text-[10px] space-y-0.5">
+                <div class="flex justify-between text-slate-400"><span>${lbl}</span><span class="font-mono"><strong class="text-teal-300">${va}</strong> vs <strong class="text-indigo-300">${vb}</strong></span></div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <div class="h-1.5 bg-slate-800 rounded overflow-hidden"><div class="h-full bg-teal-400" style="width:${wa}%"></div></div>
+                  <div class="h-1.5 bg-slate-800 rounded overflow-hidden"><div class="h-full bg-indigo-400" style="width:${wb}%"></div></div>
+                </div>
+              </div>`;
+          }).join('') + '</div>';
+        }
+        box.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${renderCard(d.player_a)}${renderCard(d.player_b)}</div>${barsHtml}${h2hHtml ? `<div class="mt-2">${h2hHtml}</div>` : ''}`;
       } catch (e) {
         console.error('runPlayerCompareUI failed:', e);
       }
