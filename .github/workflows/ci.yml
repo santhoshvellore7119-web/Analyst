@@ -99,7 +99,7 @@ jobs:
           bandit -r pitchiq -ll -s B310,B608
 
       - name: Secret leak scan (Gitleaks)
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -108,7 +108,7 @@ jobs:
           docker build -t pitchiq:ci .
 
       - name: Container vulnerability scan (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.35.0
         with:
           image-ref: "pitchiq:ci"
           format: "table"

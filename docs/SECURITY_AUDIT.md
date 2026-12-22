@@ -40,8 +40,8 @@ This document records the hardening architecture, dependency lock workflow, CI s
 The `.github/workflows/ci.yml` `security` job runs on every push and pull request using pinned GitHub Actions:
 - **`pip-audit`** (`pip-audit -r requirements.txt --ignore-vuln CVE-2026-92786`)
 - **`Bandit`** (`bandit -r pitchiq -lll` and `bandit -r pitchiq -ll -s B310,B608`)
-- **`Gitleaks`** (`gitleaks/gitleaks-action@v2`)
-- **`Trivy` Container Scan** (`aquasecurity/trivy-action@0.28.0` on built Docker image for `CRITICAL,HIGH`)
+- **`Gitleaks`** (`gitleaks/gitleaks-action@v2.3.9`)
+- **`Trivy` Container Scan** (`aquasecurity/trivy-action@v0.35.0` on built Docker image for `CRITICAL,HIGH`)
 
 ### Reviewed Exceptions
 | Tool / ID | Target | Justification & Mitigation |
