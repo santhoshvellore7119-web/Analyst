@@ -29,7 +29,8 @@ python -m pitchiq.cli doctor
 # Run full unit/integration test suite:
 python -m pitchiq.cli test
 ```
-- Production / Commercial deployment checklist (BYOK vs SaaS, API auth, signed webhooks, RSS syndication policy): [`docs/COMMERCIAL_DEPLOYMENT.md`](docs/COMMERCIAL_DEPLOYMENT.md)
+- Production / Commercial deployment checklist (BYOK vs SaaS, API auth, cookie sessions, signed webhooks, RSS syndication policy): [`docs/COMMERCIAL_DEPLOYMENT.md`](docs/COMMERCIAL_DEPLOYMENT.md)
+- Security & dependency hardening audit (`HttpOnly`/CSRF sessions, `uv.lock`, `pip-audit`, `Bandit`, `Gitleaks`, `Trivy`): [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)
 
 ### Launch Server & Docker
 ```bash
@@ -39,7 +40,8 @@ python -m pitchiq.cli score
 ```
 - Web dashboard: [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - Legal & Attribution notice: [http://127.0.0.1:8000/legal](http://127.0.0.1:8000/legal)
-- Docker Compose configuration is provided in [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml).
+- Docker Compose configuration is provided in [`Dockerfile`](Dockerfile) and [`docker-compose.yml`](docker-compose.yml) (enforces `--workers 1` for process-local match state, explicit `PITCHIQ_TRUSTED_PROXIES`, and required strong `PITCHIQ_API_KEYS`).
+- Reproducible dependency lockfile: [`uv.lock`](uv.lock) (verify with `uv lock --check`).
 
 ---
 

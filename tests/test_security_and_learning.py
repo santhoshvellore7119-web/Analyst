@@ -15,7 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from pitchiq.api.server import app
+from pitchiq.api.server import app, validate_production_security_config
 from pitchiq.engine.nl_query import query_engine
 from pitchiq.engine.persistence import RuntimeStore
 from pitchiq.engine.simulator import simulator
@@ -33,6 +33,7 @@ class TestSecurityAndFastLearning(unittest.TestCase):
         self._iso_store = RuntimeStore(db_path=os.path.join(self._tmp.name, "sec_learn.db"))
         persistence_mod.runtime_store = self._iso_store
         server_mod.runtime_store = self._iso_store
+        server_mod._RATE_BUCKETS.clear()
 
         self._orig_ledger = continuous_learner.ledger_path
         self._orig_rt_priors = cl_mod.RUNTIME_PRIORS_PATH
@@ -46,6 +47,7 @@ class TestSecurityAndFastLearning(unittest.TestCase):
 
         persistence_mod.runtime_store = self._orig_store
         server_mod.runtime_store = self._orig_store
+        server_mod._RATE_BUCKETS.clear()
         continuous_learner.ledger_path = self._orig_ledger
         cl_mod.RUNTIME_PRIORS_PATH = self._orig_rt_priors
         self._tmp.cleanup()
@@ -110,6 +112,139 @@ class TestSecurityAndFastLearning(unittest.TestCase):
             fast_resp = client.post("/api/model/learn-fast", params={"match_id": "FAST_LEARN_01"})
             self.assertEqual(fast_resp.status_code, 200)
             self.assertEqual(fast_resp.json()["status"], "ONLINE_PRIORS_UPDATED")
+
+    def test_05_server_managed_cookie_session_csrf_expiration_and_revocation(self):
+        strong_key = "strong-prod-key-123456"
+        with patch.dict(
+            os.environ,
+            {
+                "PITCHIQ_ENV": "production",
+                "PITCHIQ_API_KEYS": strong_key,
+                "PITCHIQ_REQUIRE_API_KEY": "true",
+                "PITCHIQ_COOKIE_SECURE": "false",
+            },
+        ):
+            with TestClient(app) as client:
+                # 1. Unauthenticated protected route fails with 401
+                unauth = client.get("/api/live/status")
+                self.assertEqual(unauth.status_code, 401)
+
+                # 2. Invalid login key fails with 401
+                bad_login = client.post("/api/auth/login", json={"api_key": "wrong-key-1234567890"})
+                self.assertEqual(bad_login.status_code, 401)
+
+                # 3. Valid login sets HttpOnly, SameSite=lax cookie and returns csrf_token
+                login = client.post("/api/auth/login", json={"api_key": strong_key})
+                self.assertEqual(login.status_code, 200)
+                set_cookie = login.headers.get("set-cookie", "").lower()
+                self.assertIn("pitchiq_session=", set_cookie)
+                self.assertIn("httponly", set_cookie)
+                self.assertIn("samesite=lax", set_cookie)
+                csrf_token = login.json().get("csrf_token")
+                self.assertTrue(csrf_token)
+
+                # 4. GET /api/auth/session confirms active cookie session
+                sess = client.get("/api/auth/session")
+                self.assertEqual(sess.status_code, 200)
+                self.assertTrue(sess.json()["authenticated"])
+                self.assertEqual(sess.json()["csrf_token"], csrf_token)
+
+                # 5. Cookie-authenticated mutation WITHOUT or WRONG X-CSRF-Token is rejected (403)
+                csv_payload = {
+                    "content": "innings,over,ball,batter,bowler,bowler_type,runs_batter,extra_runs,extra_type,is_wicket,wicket_kind\n1,0,1,A,B,Pace,1,0,,0,",
+                    "file_format": "csv",
+                    "match_id": "CSRF_TEST_01",
+                }
+                no_csrf = client.post("/api/coach/import", json=csv_payload)
+                self.assertEqual(no_csrf.status_code, 403)
+
+                bad_csrf = client.post(
+                    "/api/coach/import",
+                    json=csv_payload,
+                    headers={"X-CSRF-Token": "forged-csrf-token"},
+                )
+                self.assertEqual(bad_csrf.status_code, 403)
+
+                # 6. Cookie-authenticated mutation WITH valid X-CSRF-Token succeeds
+                good_csrf = client.post(
+                    "/api/coach/import",
+                    json=csv_payload,
+                    headers={"X-CSRF-Token": csrf_token},
+                )
+                self.assertEqual(good_csrf.status_code, 200)
+
+                # 7. Logout revokes the active session
+                logout = client.post("/api/auth/logout", headers={"X-CSRF-Token": csrf_token})
+                self.assertEqual(logout.status_code, 200)
+                after_logout = client.get("/api/live/status")
+                self.assertEqual(after_logout.status_code, 401)
+
+                # 8. Revoke-all invalidates all issued sessions
+                login2 = client.post("/api/auth/login", json={"api_key": strong_key})
+                self.assertEqual(login2.status_code, 200)
+                csrf2 = login2.json()["csrf_token"]
+                revoke_all = client.post("/api/auth/revoke-all", headers={"X-CSRF-Token": csrf2})
+                self.assertEqual(revoke_all.status_code, 200)
+                self.assertEqual(client.get("/api/live/status").status_code, 401)
+
+        # 9. Expired session is rejected once current time passes expires_at
+        expired_sess = self._iso_store.create_auth_session("fp1234", ttl_seconds=60)
+        with patch("pitchiq.engine.persistence.time.time", return_value=expired_sess["expires_at"] + 5):
+            self.assertIsNone(self._iso_store.validate_auth_session(expired_sess["session_token"]))
+
+    def test_06_no_browser_storage_of_master_credentials(self):
+        html = (REPO_ROOT / "pitchiq" / "web" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("localStorage.setItem('pitchiq_api_key'", html)
+        self.assertNotIn("localStorage.setItem(\"pitchiq_api_key\"", html)
+        self.assertNotIn("localStorage.getItem('pitchiq_api_key'", html)
+        self.assertNotIn("localStorage.setItem('pitchiq_llm_key'", html)
+        self.assertNotIn("sessionStorage.setItem('pitchiq_api_key'", html)
+        self.assertNotIn("sessionStorage.setItem('pitchiq_llm_key'", html)
+        self.assertIn("/api/auth/login", html)
+        self.assertIn("X-CSRF-Token", html)
+
+    def test_07_production_security_config_validation_and_deployment_files(self):
+        # Missing keys in production -> RuntimeError
+        with patch.dict(os.environ, {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": ""}, clear=False):
+            with self.assertRaises(RuntimeError):
+                validate_production_security_config()
+
+        # Weak/default fallback key -> RuntimeError
+        with patch.dict(os.environ, {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "change-this-demo-key"}, clear=False):
+            with self.assertRaises(RuntimeError):
+                validate_production_security_config()
+
+        # Short key (<16 chars) -> RuntimeError
+        with patch.dict(os.environ, {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "short-key"}, clear=False):
+            with self.assertRaises(RuntimeError):
+                validate_production_security_config()
+
+        # Disabled API key requirement in production -> RuntimeError
+        with patch.dict(
+            os.environ,
+            {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "strong-prod-key-123456", "PITCHIQ_REQUIRE_API_KEY": "false"},
+            clear=False,
+        ):
+            with self.assertRaises(RuntimeError):
+                validate_production_security_config()
+
+        # Valid strong production config -> passes
+        with patch.dict(
+            os.environ,
+            {"PITCHIQ_ENV": "production", "PITCHIQ_API_KEYS": "strong-prod-key-123456", "PITCHIQ_REQUIRE_API_KEY": "true"},
+            clear=False,
+        ):
+            validate_production_security_config()
+
+        # Deployment configuration enforcement
+        dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        compose = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("--workers 1", dockerfile)
+        self.assertNotIn("--forwarded-allow-ips=*", dockerfile)
+        self.assertNotIn("forwarded-allow-ips \"*\"", dockerfile)
+        self.assertIn("PITCHIQ_TRUSTED_PROXIES", dockerfile)
+        self.assertNotIn("change-this-demo-key", compose)
+        self.assertNotIn(".env.example", compose)
 
 
 if __name__ == "__main__":

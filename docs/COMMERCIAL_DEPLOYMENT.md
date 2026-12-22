@@ -22,15 +22,20 @@ Set these environment variables before exposing PitchIQ beyond `127.0.0.1`:
 ```env
 PITCHIQ_ENV=production
 PITCHIQ_REQUIRE_API_KEY=true
-PITCHIQ_API_KEYS=<generate-strong-random-key-1>,<key-2>
+PITCHIQ_API_KEYS=<generate-strong-random-key-1-at-least-16-chars>,<key-2>
 PITCHIQ_WEBHOOK_SECRET=<generate-hmac-sha256-secret>
+PITCHIQ_TRUSTED_PROXIES=127.0.0.1
+PITCHIQ_COOKIE_SECURE=true
+PITCHIQ_SESSION_TTL_SECONDS=28800
 PITCHIQ_RATE_LIMIT_PER_MIN=120
 ALLOWED_ORIGINS=https://your-domain.com
 ALLOW_PUBLIC_RSS_DISPLAY=false
 ```
 
 ### What This Enforces Automatically
-- All `/v1/*` routes and **all `/api/*` routes (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, excluding public `/api/legal` and non-secret `/api/auth/session`)** reject unauthenticated requests with **HTTP `401`** unless a valid `X-API-Key` or `Authorization: Bearer` header matches `PITCHIQ_API_KEYS` (while `/`, `/health`, `/metrics`, `/legal`, `/api/legal`, and `/api/auth/session` remain accessible). When `auth_required` is true, the web Studio displays an automatic **Unlock PitchIQ Workspace** modal to save `X-API-Key` in browser storage.
+- Startup validation (`validate_production_security_config`) **refuses to boot** in `PITCHIQ_ENV=production` if `PITCHIQ_API_KEYS` is missing, shorter than 16 characters, uses weak defaults (`change-this-demo-key`), or sets `PITCHIQ_REQUIRE_API_KEY=false`.
+- All `/v1/*` routes and **all `/api/*` routes (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, excluding public `/api/legal` and non-secret `/api/auth/session`, `/api/auth/login`)** reject unauthenticated requests with **HTTP `401`** unless a valid `X-API-Key` / `Authorization: Bearer` header or an active server-managed `HttpOnly` `pitchiq_session` cookie (with `X-CSRF-Token` on mutations) is presented. Master API keys are never persisted in browser `localStorage` or `sessionStorage`.
+- Proxy headers (`X-Forwarded-For` / `X-Forwarded-Proto`) are only trusted from `PITCHIQ_TRUSTED_PROXIES` (default `127.0.0.1`; never `*`). See [`docs/SECURITY_AUDIT.md`](SECURITY_AUDIT.md) for the full security and CI scanning audit.
 - `GET /metrics` exposes **non-sensitive aggregate counters only** (`latency_p50_ms`, `latency_p95_ms`, `latency_samples`, `active_websocket_connections`, `events_processed_total`) with zero secrets, keys, webhook URLs, or match/user payloads.
 - Fixed-window per-client rate limiting returns **HTTP `429`** with `Retry-After: 60`.
 - Registered webhooks (`POST /v1/webhooks`) enforce `https://` and block SSRF targets (localhost, `.local`/`.internal`/`metadata.google.internal`, private, loopback, link-local `169.254.0.0/16`, CGNAT, and reserved IPs) at registration and dispatch (`follow_redirects=False`). Live webhook dispatch pins the connection directly to the validated IP (preserving `Host` and TLS `sni_hostname`) to close DNS TOCTOU races, signs payloads with `X-PitchIQ-Signature: sha256=...`, and persists receipts to SQLite WAL (`pitchiq/data/pitchiq_runtime.db`).

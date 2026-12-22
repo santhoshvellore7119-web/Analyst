@@ -398,6 +398,136 @@ class TestCanonicalSchemaAndStateEngine(unittest.TestCase):
                 except Exception:
                     pass
 
+    def test_08_non_striker_run_out_and_dismissal_crossing_rules(self):
+        """Verifies non-striker run-out, caught-no-cross (MCC Law 18.11), and end-of-over interaction."""
+        m = MatchStateManager(match_id="m_laws_1", format="T20")
+        m.striker = "Rohit"
+        m.non_striker = "Gill"
+
+        # Non-striker backed up too far -> run out without crossing
+        m.process_delivery(
+            batter="Rohit",
+            non_striker="Gill",
+            bowler="Starc",
+            runs_batter=0,
+            is_wicket=True,
+            wicket_kind="run out",
+            dismissed_player="Gill",
+            new_batter="Kohli",
+        )
+        self.assertEqual(m.striker, "Rohit")
+        self.assertEqual(m.non_striker, "Kohli")
+        self.assertEqual(m.bowling_scorecard["Starc"]["wickets"], 0, "Run-out must not credit bowler")
+        self.assertTrue(m.batting_scorecard["Gill"]["is_out"])
+
+        # Striker & non-striker cross for 1 run, then Kohli (former non-striker) is run out going for 2nd
+        m.process_delivery(
+            batter="Rohit",
+            non_striker="Kohli",
+            bowler="Starc",
+            runs_batter=1,
+            is_wicket=True,
+            wicket_kind="run out",
+            dismissed_player="Kohli",
+            new_batter="Surya",
+        )
+        # After 1 completed run, Kohli became striker-end and was replaced by Surya; Rohit is at non-striker
+        self.assertEqual(m.striker, "Surya")
+        self.assertEqual(m.non_striker, "Rohit")
+
+        # MCC Law 18.11: Caught dismissal does NOT cross even if batters crossed mid-air
+        m.process_delivery(
+            batter="Surya",
+            non_striker="Rohit",
+            bowler="Starc",
+            runs_batter=1,
+            is_wicket=True,
+            wicket_kind="caught",
+            dismissed_player="Surya",
+            new_batter="Pant",
+        )
+        self.assertEqual(m.striker, "Pant")
+        self.assertEqual(m.non_striker, "Rohit")
+        self.assertEqual(m.bowling_scorecard["Starc"]["wickets"], 1)
+
+    def test_09_noball_with_byes_wides_with_runs_and_over_end_strike(self):
+        """Verifies no-ball+byes/leg-byes, wides with completed runs, and 6th-ball odd-run strike."""
+        m = MatchStateManager(match_id="m_laws_2", format="T20")
+        m.striker = "A"
+        m.non_striker = "B"
+
+        # 1. No-ball + 1 bye (total extras = 2: 1 nb + 1 bye); odd physical run swaps A and B
+        m.process_delivery(batter="A", non_striker="B", bowler="Bowler1", runs_batter=0, extra_runs=2, extra_type="noball+bye")
+        self.assertEqual(m.legal_balls, 0)
+        self.assertEqual(m.current_score, 2)
+        self.assertEqual(m.extras["noball"], 1)
+        self.assertEqual(m.extras["bye"], 1)
+        self.assertEqual(m.bowling_scorecard["Bowler1"]["runs_conceded"], 1, "Bye on no-ball is not charged to bowler")
+        self.assertEqual(m.striker, "B")
+        self.assertEqual(m.non_striker, "A")
+
+        # 2. Wide + 1 completed run (total extras = 2: 2 wides); odd physical run swaps B and A back
+        m.process_delivery(batter="B", non_striker="A", bowler="Bowler1", runs_batter=0, extra_runs=2, extra_type="wide")
+        self.assertEqual(m.legal_balls, 0)
+        self.assertEqual(m.current_score, 4)
+        self.assertEqual(m.extras["wide"], 2)
+        self.assertEqual(m.bowling_scorecard["Bowler1"]["runs_conceded"], 3)
+        self.assertEqual(m.batting_scorecard["B"]["balls"], 0, "Wide does not count as ball faced")
+        self.assertEqual(m.striker, "A")
+        self.assertEqual(m.non_striker, "B")
+
+        # 3. Complete 6 legal balls, finishing with 1 run on 6th ball -> double swap keeps A on strike!
+        for i in range(5):
+            m.process_delivery(batter=m.striker, non_striker=m.non_striker, bowler="Bowler1", runs_batter=0)
+        self.assertEqual(m.striker, "A")
+        m.process_delivery(batter=m.striker, non_striker=m.non_striker, bowler="Bowler1", runs_batter=1)
+        self.assertEqual(m.over, 1)
+        self.assertEqual(m.ball, 0)
+        self.assertEqual(m.striker, "A", "1 run on 6th ball + over-end swap keeps A on strike")
+        self.assertEqual(m.non_striker, "B")
+
+    def test_10_innings_transition_test_sessions_and_scorecard_reconciliation(self):
+        """Verifies innings transition, Test session auto-calculation, and full scorecard reconciliation."""
+        m = MatchStateManager(match_id="m_reconcile", format="T20", team1="IND", team2="ENG")
+        m.process_delivery(batter="Open1", non_striker="Open2", bowler="Fast1", runs_batter=4)
+        m.process_delivery(batter="Open1", non_striker="Open2", bowler="Fast1", runs_batter=0, extra_runs=1, extra_type="legbye")
+        m.process_delivery(batter="Open1", non_striker="Open2", bowler="Fast1", runs_batter=0, extra_runs=2, extra_type="wide")
+        m.process_delivery(
+            batter="Open1",
+            non_striker="Open2",
+            bowler="Fast1",
+            runs_batter=0,
+            is_wicket=True,
+            wicket_kind="bowled",
+            dismissed_player="Open1",
+            new_batter="Bat3",
+        )
+        sc1 = m.get_full_scorecard()["innings"][0]
+        bat_runs = sum(row["runs"] for row in sc1["batting"])
+        self.assertEqual(sc1["total_runs"], bat_runs + sc1["extras"]["total"])
+        bowl_runs = sum(row["runs_conceded"] for row in sc1["bowling"])
+        self.assertEqual(sc1["total_runs"], bowl_runs + sc1["extras"]["bye"] + sc1["extras"]["legbye"])
+        self.assertEqual(len(sc1["fall_of_wickets"]), sc1["wickets"])
+
+        # Transition to innings 2
+        m.start_next_innings()
+        self.assertEqual(m.innings, 2)
+        self.assertEqual(m.target, 8)
+        self.assertEqual(m.current_score, 0)
+        self.assertEqual(m.wickets, 0)
+        full = m.get_full_scorecard()
+        self.assertEqual(len(full["innings"]), 2)
+        self.assertEqual(full["innings"][0]["total_runs"], 7)
+
+        # Test match auto-session calculation when session is None
+        tm = MatchStateManager(match_id="m_test_sess", format="TEST")
+        tm.over = 10
+        self.assertEqual(tm.get_phase(), "session_1")
+        tm.over = 40
+        self.assertEqual(tm.get_phase(), "session_2")
+        tm.over = 75
+        self.assertEqual(tm.get_phase(), "session_3")
+
 
 if __name__ == "__main__":
     unittest.main()

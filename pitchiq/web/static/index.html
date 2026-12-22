@@ -5320,7 +5320,7 @@
       const stEl = document.getElementById('llm-test-status');
       localStorage.setItem('pitchiq_llm_provider', prov);
       if (mdl) localStorage.setItem('pitchiq_llm_model', mdl); else localStorage.removeItem('pitchiq_llm_model');
-      if (key) localStorage.setItem('pitchiq_llm_key', key);
+      if (key) transientLlmKey = key;
       if (stEl) stEl.textContent = 'Testing...';
       try {
         const res = await fetch('/api/ai/test', { method: 'POST' });
@@ -5339,7 +5339,7 @@
     function clearLLMConfig() {
       localStorage.removeItem('pitchiq_llm_provider');
       localStorage.removeItem('pitchiq_llm_model');
-      localStorage.removeItem('pitchiq_llm_key');
+      transientLlmKey = '';
       const kEl = document.getElementById('llm-key-input');
       const stEl = document.getElementById('llm-test-status');
       if (kEl) kEl.value = '';
@@ -5418,11 +5418,19 @@
       }
     }
 
+    // Ephemeral in-memory credentials & CSRF token (never persisted in localStorage or sessionStorage)
+    let activeCsrfToken = '';
+    let transientLlmKey = '';
+    try {
+      localStorage.removeItem('pitchiq_api_key');
+      localStorage.removeItem('pitchiq_llm_key');
+    } catch (e) {}
+
     function openWorkspaceAuthModal(msg = '') {
       const modal = document.getElementById('workspace-auth-modal');
       const errEl = document.getElementById('workspace-auth-error');
       const inp = document.getElementById('workspace-api-key-input');
-      if (inp) inp.value = localStorage.getItem('pitchiq_api_key') || '';
+      if (inp) inp.value = '';
       if (errEl) {
         if (msg) {
           errEl.textContent = msg;
@@ -5439,8 +5447,11 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    function clearWorkspaceApiKey() {
-      localStorage.removeItem('pitchiq_api_key');
+    async function clearWorkspaceApiKey() {
+      activeCsrfToken = '';
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      } catch (e) {}
       const inp = document.getElementById('workspace-api-key-input');
       if (inp) inp.value = '';
       closeWorkspaceAuthModal();
@@ -5453,26 +5464,39 @@
         openWorkspaceAuthModal('Please paste a valid workspace API key.');
         return;
       }
-      localStorage.setItem('pitchiq_api_key', val);
-      const ok = await checkWorkspaceSession();
-      if (!ok) {
-        openWorkspaceAuthModal('Key rejected (401). Verify PITCHIQ_API_KEYS and retry.');
-        return;
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ api_key: val }),
+        });
+        if (!res.ok) {
+          openWorkspaceAuthModal('Key rejected (401). Verify PITCHIQ_API_KEYS and retry.');
+          return;
+        }
+        const data = await res.json();
+        activeCsrfToken = data.csrf_token || '';
+        const inp = document.getElementById('workspace-api-key-input');
+        if (inp) inp.value = '';
+        closeWorkspaceAuthModal();
+        bootstrapStudio();
+      } catch (e) {
+        openWorkspaceAuthModal('Login request failed.');
       }
-      closeWorkspaceAuthModal();
-      bootstrapStudio();
     }
 
     async function checkWorkspaceSession() {
       try {
-        const res = await fetch('/api/auth/session');
+        const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
         if (!res.ok) return true;
         const sess = await res.json();
+        if (sess.csrf_token) activeCsrfToken = sess.csrf_token;
         applyAcademyProfileToUI(sess.academy_profile);
         const lbl = document.getElementById('workspace-key-label');
         if (lbl) lbl.textContent = sess.authenticated ? (sess.auth_required ? 'Unlocked' : 'Open') : 'Locked';
         if (sess.auth_required && !sess.authenticated) {
-          openWorkspaceAuthModal('This PitchIQ server requires an API key.');
+          openWorkspaceAuthModal('This PitchIQ server requires workspace authentication.');
           return false;
         }
         return true;
@@ -5481,25 +5505,26 @@
       }
     }
 
-    // Inject optional X-API-Key and BYOK X-LLM-* headers on same-origin requests when configured in browser storage
+    // Inject same-origin cookies, CSRF token on mutations, and optional in-memory BYOK X-LLM-* headers
     (function wrapFetchForApiKey() {
       const origFetch = window.fetch.bind(window);
       window.fetch = async function(input, init = {}) {
-        const key = localStorage.getItem('pitchiq_api_key');
         const llmProv = localStorage.getItem('pitchiq_llm_provider');
         const llmModel = localStorage.getItem('pitchiq_llm_model');
-        const llmKey = localStorage.getItem('pitchiq_llm_key');
+        const method = String((init && init.method) || 'GET').toUpperCase();
         if (typeof input === 'string' && input.startsWith('/')) {
           const headers = new Headers(init.headers || {});
-          if (key && !headers.has('X-API-Key')) headers.set('X-API-Key', key);
+          if (activeCsrfToken && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers.has('X-CSRF-Token')) {
+            headers.set('X-CSRF-Token', activeCsrfToken);
+          }
           if (llmProv && llmProv !== 'auto' && !headers.has('X-LLM-Provider')) headers.set('X-LLM-Provider', llmProv);
           if (llmModel && !headers.has('X-LLM-Model')) headers.set('X-LLM-Model', llmModel);
-          if (llmKey && !headers.has('X-LLM-API-Key')) headers.set('X-LLM-API-Key', llmKey);
-          init = { ...init, headers };
+          if (transientLlmKey && !headers.has('X-LLM-API-Key')) headers.set('X-LLM-API-Key', transientLlmKey);
+          init = { ...init, credentials: init.credentials || 'same-origin', headers };
         }
         const resp = await origFetch(input, init);
-        if (resp.status === 401 && typeof input === 'string' && input.startsWith('/api/') && input !== '/api/auth/session') {
-          openWorkspaceAuthModal('Session locked (401). Enter workspace API key to continue.');
+        if (resp.status === 401 && typeof input === 'string' && input.startsWith('/api/') && !input.startsWith('/api/auth/')) {
+          openWorkspaceAuthModal('Session expired or locked (401). Sign in with workspace key.');
         }
         return resp;
       };

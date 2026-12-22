@@ -249,6 +249,8 @@ class PitchIQSimulator:
             base = bundle["baseline_probs"] if bundle else self.baseline_probs
             return np.tile(base, (len(states_mat), 1))
         n_expected = booster.num_feature()
+        if n_expected > states_mat.shape[1]:
+            raise ValueError(f"Feature schema mismatch: booster expects {n_expected} features, got {states_mat.shape[1]}")
         probs = booster.predict(states_mat[:, :n_expected])
         probs = np.maximum(probs, 1e-9)
         return probs / probs.sum(axis=1, keepdims=True)
@@ -312,9 +314,12 @@ class PitchIQSimulator:
 
         features = self._build_feature_row(state, bundle=bundle)
         n_expected = booster.num_feature()
+        if n_expected > len(features):
+            raise ValueError(f"Feature schema mismatch: booster expects {n_expected} features, got {len(features)}")
         X = np.array([features[:n_expected]], dtype=float)
-        probs = booster.predict(X)[0]
-        return probs
+        probs = np.asarray(booster.predict(X)[0], dtype=float)
+        probs = np.maximum(probs, 1e-9)
+        return probs / probs.sum()
 
     def _batter_skill_multipliers(self, batter_name: str, avg_hint: Optional[float] = None, sr_hint: Optional[float] = None, fmt: str = "T20") -> tuple:
         """Returns (scoring_mult, wicket_mult) relative to league prior for coupled simulations."""

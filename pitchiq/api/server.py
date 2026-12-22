@@ -6,6 +6,7 @@ live health/metrics monitoring, manual scorer endpoints, and natural language qu
 
 import os
 import hmac
+import hashlib
 import json
 import time
 import logging
@@ -57,9 +58,38 @@ API_AUDIT_LOGS: List[Dict[str, Any]] = runtime_store.list_audit_logs(500)
 REGISTERED_WEBHOOKS: List[Dict[str, Any]] = runtime_store.list_webhooks()
 live_feed.webhooks = REGISTERED_WEBHOOKS
 
+WEAK_API_KEYS = {
+    "change-this-demo-key",
+    "changeme",
+    "secret",
+    "password",
+    "demo",
+    "test",
+    "admin",
+    "pitchiq",
+}
+
+
+def validate_production_security_config() -> None:
+    """Fails startup cleanly if production mode lacks strong API key enforcement."""
+    env_mode = os.getenv("PITCHIQ_ENV", "development").strip().lower()
+    if env_mode != "production":
+        return
+    req_raw = os.getenv("PITCHIQ_REQUIRE_API_KEY", "true").strip().lower()
+    if req_raw in ("0", "false", "no"):
+        raise RuntimeError("PITCHIQ_REQUIRE_API_KEY cannot be disabled when PITCHIQ_ENV=production.")
+    configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
+    if not configured_keys:
+        raise RuntimeError("PITCHIQ_API_KEYS must be configured with strong keys when PITCHIQ_ENV=production.")
+    for k in configured_keys:
+        if len(k) < 16 or k.lower() in WEAK_API_KEYS:
+            raise RuntimeError("Weak or default API key detected in PITCHIQ_API_KEYS for production mode (minimum 16 chars).")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: connect active adapter and start background loop
+    # Startup: validate security config, connect active adapter and start background loop
+    validate_production_security_config()
     await live_feed.adapter.connect()
     live_feed.start()
     yield
@@ -79,9 +109,18 @@ ALLOWED_ORIGINS = [o.strip() for o in _allowed_origins_raw.split(",") if o.strip
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "X-API-Key",
+        "X-CSRF-Token",
+        "X-LLM-Provider",
+        "X-LLM-Model",
+        "X-LLM-API-Key",
+        "X-LLM-Base-URL",
+    ],
 )
 
 _structured_logger = logging.getLogger("pitchiq.access")
@@ -96,6 +135,29 @@ _RATE_BUCKETS: Dict[str, deque] = defaultdict(deque)
 # Mount static files
 if os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+SESSION_COOKIE_NAME = "pitchiq_session"
+
+
+def _cookie_secure_flag(request: Request) -> bool:
+    override = os.getenv("PITCHIQ_COOKIE_SECURE", "").strip().lower()
+    if override in ("1", "true", "yes"):
+        return True
+    if override in ("0", "false", "no"):
+        return False
+    is_prod = os.getenv("PITCHIQ_ENV", "development").strip().lower() == "production"
+    proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip().lower()
+    return is_prod or request.url.scheme == "https" or proto == "https"
+
+
+def _extract_header_api_key(headers) -> str:
+    provided_key = headers.get("X-API-Key", "").strip()
+    if not provided_key:
+        auth_hdr = headers.get("Authorization", "")
+        if auth_hdr.lower().startswith("bearer "):
+            provided_key = auth_hdr[7:].strip()
+    return provided_key
+
 
 def _is_valid_api_key(provided_key: str, configured_keys: List[str]) -> bool:
     """Constant-time API key comparison to prevent timing side-channels."""
@@ -113,28 +175,34 @@ def _extract_auth_policy() -> tuple[List[str], bool]:
 
 @app.middleware("http")
 async def audit_log_middleware(request: Request, call_next):
-    """Enforces API key auth, rate limiting, and HTTP security headers across all /v1/* and /api/* routes."""
+    """Enforces API key or HttpOnly cookie session auth, CSRF protection, rate limiting, and security headers."""
     t0 = time.time()
     path = request.url.path
     client_host = request.client.host if request.client else "unknown"
 
+    public_api_paths = ("/api/legal", "/api/auth/session", "/api/auth/login", "/api/auth/logout")
     is_protected_surface = path.startswith("/v1") or (
-        path.startswith("/api") and path not in ("/api/legal", "/api/auth/session")
+        path.startswith("/api") and path not in public_api_paths
     )
     if is_protected_surface:
         configured_keys, require_key = _extract_auth_policy()
-        provided_key = request.headers.get("X-API-Key", "").strip()
-        if not provided_key:
-            auth_hdr = request.headers.get("Authorization", "")
-            if auth_hdr.lower().startswith("bearer "):
-                provided_key = auth_hdr[7:].strip()
+        provided_key = _extract_header_api_key(request.headers)
+        header_valid = _is_valid_api_key(provided_key, configured_keys)
+        cookie_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+        cookie_sess = runtime_store.validate_auth_session(cookie_token) if cookie_token else None
 
-        if (configured_keys or require_key) and not _is_valid_api_key(provided_key, configured_keys):
-            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key."})
+        if (configured_keys or require_key) and not header_valid and cookie_sess is None:
+            return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key or session."})
+
+        # Enforce CSRF token on cookie-authenticated mutating calls
+        if cookie_sess is not None and not header_valid and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            csrf_hdr = request.headers.get("X-CSRF-Token", "").strip()
+            if not csrf_hdr or not hmac.compare_digest(csrf_hdr, cookie_sess["csrf_token"]):
+                return JSONResponse(status_code=403, content={"detail": "Missing or invalid CSRF token."})
 
         rate_limit = int(os.getenv("PITCHIQ_RATE_LIMIT_PER_MIN", "120"))
         if rate_limit > 0:
-            bucket_id = provided_key or client_host
+            bucket_id = provided_key or (cookie_sess["key_fingerprint"] if cookie_sess else client_host)
             now = time.time()
             dq = _RATE_BUCKETS[bucket_id]
             while dq and (now - dq[0]) > 60.0:
@@ -460,14 +528,12 @@ async def websocket_live_endpoint(websocket: WebSocket):
     configured_keys, require_key = _extract_auth_policy()
     if configured_keys or require_key:
         ws_key = (
-            websocket.headers.get("X-API-Key", "").strip()
+            _extract_header_api_key(websocket.headers)
             or websocket.query_params.get("api_key", "").strip()
         )
-        if not ws_key:
-            auth_hdr = websocket.headers.get("Authorization", "")
-            if auth_hdr.lower().startswith("bearer "):
-                ws_key = auth_hdr[7:].strip()
-        if not _is_valid_api_key(ws_key, configured_keys):
+        ws_cookie = websocket.cookies.get(SESSION_COOKIE_NAME, "").strip()
+        cookie_ok = bool(ws_cookie and runtime_store.validate_auth_session(ws_cookie))
+        if not _is_valid_api_key(ws_key, configured_keys) and not cookie_ok:
             await websocket.close(code=1008)
             return
     await live_feed.connect(websocket)
@@ -831,22 +897,76 @@ async def export_coach_scouting(player: Optional[str] = None, team: Optional[str
         return JSONResponse(content=dossier)
     raise HTTPException(status_code=422, detail="Unsupported export format. Choose 'md', 'html', or 'json'.")
 
+class AuthLoginRequest(BaseModel):
+    api_key: str
+
+
+@app.post("/api/auth/login")
+async def auth_login(req: AuthLoginRequest, request: Request):
+    """Validates workspace API key and issues an HttpOnly, SameSite, Secure server-managed session cookie."""
+    configured_keys, require_key = _extract_auth_policy()
+    if not configured_keys and not require_key:
+        return {"authenticated": True, "auth_required": False, "csrf_token": None}
+    if not _is_valid_api_key(req.api_key.strip(), configured_keys):
+        raise HTTPException(status_code=401, detail="Invalid API key.")
+    ttl = int(os.getenv("PITCHIQ_SESSION_TTL_SECONDS", "28800"))
+    key_fp = hashlib.sha256(req.api_key.strip().encode("utf-8")).hexdigest()[:12]
+    sess = runtime_store.create_auth_session(key_fingerprint=key_fp, ttl_seconds=ttl)
+    resp = JSONResponse(
+        content={
+            "authenticated": True,
+            "auth_required": True,
+            "csrf_token": sess["csrf_token"],
+            "expires_at": sess["expires_at"],
+        }
+    )
+    resp.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=sess["session_token"],
+        httponly=True,
+        secure=_cookie_secure_flag(request),
+        samesite="lax",
+        max_age=ttl,
+        path="/",
+    )
+    return resp
+
+
+@app.post("/api/auth/logout")
+async def auth_logout(request: Request):
+    """Revokes the active server session and clears the session cookie."""
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    if cookie_token:
+        runtime_store.revoke_auth_session(cookie_token)
+    resp = JSONResponse(content={"success": True, "authenticated": False})
+    resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return resp
+
+
+@app.post("/api/auth/revoke-all")
+async def auth_revoke_all():
+    """Revokes all active browser sessions (for key rotation / incident response)."""
+    revoked = runtime_store.revoke_all_auth_sessions()
+    return {"success": True, "revoked_sessions": revoked}
+
+
 @app.get("/api/auth/session")
 async def get_auth_session(request: Request):
-    """Returns non-secret auth status and academy branding profile for UI bootstrapping."""
-    configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
+    """Returns non-secret auth status, CSRF token for active cookie sessions, and academy profile."""
+    configured_keys, require_key = _extract_auth_policy()
     env_mode = os.getenv("PITCHIQ_ENV", "development").lower()
-    require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes") or env_mode == "production"
     auth_required = bool(configured_keys or require_key)
-    provided_key = request.headers.get("X-API-Key", "").strip()
-    if not provided_key:
-        auth_hdr = request.headers.get("Authorization", "")
-        if auth_hdr.lower().startswith("bearer "):
-            provided_key = auth_hdr[7:].strip()
-    authenticated = (not auth_required) or (bool(configured_keys) and provided_key in configured_keys)
+    provided_key = _extract_header_api_key(request.headers)
+    header_valid = _is_valid_api_key(provided_key, configured_keys)
+    cookie_token = request.cookies.get(SESSION_COOKIE_NAME, "").strip()
+    cookie_sess = runtime_store.validate_auth_session(cookie_token) if cookie_token else None
+    authenticated = (not auth_required) or header_valid or (cookie_sess is not None)
     return {
         "auth_required": auth_required,
         "authenticated": authenticated,
+        "auth_mode": "header" if header_valid else ("cookie" if cookie_sess is not None else "none"),
+        "csrf_token": cookie_sess["csrf_token"] if cookie_sess is not None else None,
+        "expires_at": cookie_sess["expires_at"] if cookie_sess is not None else None,
         "env": env_mode,
         "academy_profile": runtime_store.get_academy_profile(),
     }

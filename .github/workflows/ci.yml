@@ -37,6 +37,17 @@ jobs:
           pip install -e ".[dev]"
         shell: bash
 
+      - name: Verify uv.lock consistency (Python 3.12)
+        if: matrix.python-version == '3.12' && runner.os == 'Linux'
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: false
+
+      - name: Check uv.lock matches pyproject.toml
+        if: matrix.python-version == '3.12' && runner.os == 'Linux'
+        run: uv lock --check
+        shell: bash
+
       - name: Static syntax & fatal lint checks
         run: |
           python -m compileall -q pitchiq tests scripts
@@ -53,3 +64,54 @@ jobs:
       - name: Daily staging deterministic replay check
         run: |
           python scripts/staging_replay_check.py
+
+  security:
+    name: Security Scans (pip-audit, Bandit, Gitleaks, Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies & scanners
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e ".[dev]"
+
+      - name: Dependency CVE scan (pip-audit)
+        run: |
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-92786
+
+      - name: Python SAST scan (Bandit)
+        run: |
+          bandit -r pitchiq -lll
+          bandit -r pitchiq -ll -s B310,B608
+
+      - name: Secret leak scan (Gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Docker image for container scan
+        run: |
+          docker build -t pitchiq:ci .
+
+      - name: Container vulnerability scan (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: "pitchiq:ci"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: "CRITICAL,HIGH"

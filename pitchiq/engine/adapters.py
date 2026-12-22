@@ -17,7 +17,7 @@ import time
 import json
 import os
 import re
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -426,10 +426,21 @@ class CricketDataOrgAdapter(BaseProviderAdapter):
             return []
 
         bbb_data = data["data"]
-        deliveries_list = bbb_data.get("bbb") or bbb_data.get("ballByBall") or bbb_data.get("deliveries") or []
+        deliveries_list = list(bbb_data.get("bbb") or bbb_data.get("ballByBall") or bbb_data.get("deliveries") or [])
         if not deliveries_list:
             self._finalize_ball_fetch(norm_id, [], [], data, delay_ms)
             return []
+
+        def _delivery_sort_key(item: Dict[str, Any]):
+            return (
+                int(item.get("inning", 1) or 1),
+                int(item.get("over", 0) or 0),
+                int(item.get("ball", 1) or 1),
+            )
+
+        if len(deliveries_list) > 1 and _delivery_sort_key(deliveries_list[0]) > _delivery_sort_key(deliveries_list[-1]):
+            deliveries_list.reverse()
+        deliveries_list.sort(key=_delivery_sort_key)
 
         sc_runs = bbb_data.get("totalRuns") or (bbb_data.get("score")[0].get("r") if isinstance(bbb_data.get("score"), list) and bbb_data.get("score") else None)
         sc_wkts = bbb_data.get("totalWickets") or (bbb_data.get("score")[0].get("w") if isinstance(bbb_data.get("score"), list) and bbb_data.get("score") else None)

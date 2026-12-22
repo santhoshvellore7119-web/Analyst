@@ -80,6 +80,7 @@ def cmd_score(args):
 def cmd_test(args):
     """Runs automated test suite."""
     import unittest
+    os.environ.setdefault("PITCHIQ_RATE_LIMIT_PER_MIN", "1000")
     tests_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "tests")
     print(f"Discovering and running tests in {tests_dir}...")
     loader = unittest.TestLoader()

@@ -262,7 +262,14 @@ class MatchStateManager:
             if is_wide:
                 self.extras["wide"] += extra_runs
             elif is_noball:
-                self.extras["noball"] += extra_runs
+                if is_legbye and extra_runs > 1:
+                    self.extras["noball"] += 1
+                    self.extras["legbye"] += extra_runs - 1
+                elif is_bye and extra_runs > 1:
+                    self.extras["noball"] += 1
+                    self.extras["bye"] += extra_runs - 1
+                else:
+                    self.extras["noball"] += extra_runs
             elif is_legbye:
                 self.extras["legbye"] += extra_runs
             elif is_bye:
@@ -362,7 +369,10 @@ class MatchStateManager:
             physical_runs = runs_batter
 
         # Strike rotates if odd physical runs were completed
-        if physical_runs % 2 == 1:
+        # MCC Law 18.11: on non-run-out dismissals (caught, bowled, lbw, stumped, hit wicket),
+        # batters do not cross for strike; incoming batter takes the striker's end (before over-end swap).
+        is_run_out_dismissal = is_wicket and "run out" in wicket_kind.lower()
+        if physical_runs % 2 == 1 and (not is_wicket or is_run_out_dismissal):
             self.striker, self.non_striker = self.non_striker, self.striker
 
         # If a wicket fell, replace the dismissed player with new_batter

@@ -6,8 +6,10 @@ analytical archives: webhook subscriptions & delivery receipts, API audit logs, 
 classified cricketer/analyst notes.
 """
 
+import hashlib
 import json
 import os
+import secrets
 import sqlite3
 import threading
 import time
@@ -97,6 +99,14 @@ class RuntimeStore:
                         key TEXT PRIMARY KEY,
                         value_json TEXT NOT NULL,
                         updated_at REAL NOT NULL
+                    );
+                    CREATE TABLE IF NOT EXISTS auth_sessions (
+                        session_id_hash TEXT PRIMARY KEY,
+                        csrf_token TEXT NOT NULL,
+                        key_fingerprint TEXT NOT NULL,
+                        created_at REAL NOT NULL,
+                        expires_at REAL NOT NULL,
+                        revoked INTEGER NOT NULL DEFAULT 0
                     );
                     """
                 )
@@ -372,6 +382,78 @@ class RuntimeStore:
                 self.save_scored_match(rec)
                 restored += 1
         return {"restored_matches": restored, "matches_restored": restored, "academy_profile": self.get_academy_profile()}
+
+    # --- Server-Managed Auth Sessions ---
+    @staticmethod
+    def _hash_session_token(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def create_auth_session(self, key_fingerprint: str, ttl_seconds: int = 28800) -> Dict[str, Any]:
+        token = secrets.token_urlsafe(32)
+        csrf_token = secrets.token_urlsafe(24)
+        now = time.time()
+        expires_at = now + max(60, int(ttl_seconds))
+        sid_hash = self._hash_session_token(token)
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute(
+                    "INSERT INTO auth_sessions (session_id_hash, csrf_token, key_fingerprint, created_at, expires_at, revoked) VALUES (?, ?, ?, ?, ?, 0)",
+                    (sid_hash, csrf_token, str(key_fingerprint), now, expires_at),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+        return {"session_token": token, "csrf_token": csrf_token, "expires_at": expires_at}
+
+    def validate_auth_session(self, token: str) -> Optional[Dict[str, Any]]:
+        if not token:
+            return None
+        sid_hash = self._hash_session_token(token)
+        now = time.time()
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT csrf_token, key_fingerprint, created_at, expires_at, revoked FROM auth_sessions WHERE session_id_hash = ?",
+                    (sid_hash,),
+                ).fetchone()
+                if not row:
+                    return None
+                csrf_token, fp, created_at, expires_at, revoked = row
+                if int(revoked) != 0 or float(expires_at) <= now:
+                    return None
+                return {
+                    "csrf_token": str(csrf_token),
+                    "key_fingerprint": str(fp),
+                    "created_at": float(created_at),
+                    "expires_at": float(expires_at),
+                }
+            finally:
+                conn.close()
+
+    def revoke_auth_session(self, token: str) -> bool:
+        if not token:
+            return False
+        sid_hash = self._hash_session_token(token)
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute("UPDATE auth_sessions SET revoked = 1 WHERE session_id_hash = ?", (sid_hash,))
+                conn.commit()
+                return cur.rowcount > 0
+            finally:
+                conn.close()
+
+    def revoke_all_auth_sessions(self) -> int:
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute("UPDATE auth_sessions SET revoked = 1 WHERE revoked = 0")
+                conn.commit()
+                return int(cur.rowcount or 0)
+            finally:
+                conn.close()
 
 
 runtime_store = RuntimeStore()

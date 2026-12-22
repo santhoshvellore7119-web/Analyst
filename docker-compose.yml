@@ -4,12 +4,16 @@ services:
     container_name: pitchiq-platform
     ports:
       - "8000:8000"
-    env_file:
-      - .env.example
     environment:
       PITCHIQ_ENV: production
-      PITCHIQ_API_KEYS: ${PITCHIQ_API_KEYS:-change-this-demo-key}
-      ALLOWED_ORIGINS: http://localhost:8000,http://127.0.0.1:8000
+      PITCHIQ_REQUIRE_API_KEY: "true"
+      PITCHIQ_API_KEYS: ${PITCHIQ_API_KEYS:?PITCHIQ_API_KEYS must be set in .env or shell environment}
+      PITCHIQ_WEBHOOK_SECRET: ${PITCHIQ_WEBHOOK_SECRET:-}
+      PITCHIQ_TRUSTED_PROXIES: ${PITCHIQ_TRUSTED_PROXIES:-127.0.0.1}
+      PITCHIQ_COOKIE_SECURE: ${PITCHIQ_COOKIE_SECURE:-true}
+      PITCHIQ_SESSION_TTL_SECONDS: ${PITCHIQ_SESSION_TTL_SECONDS:-28800}
+      ALLOW_PUBLIC_RSS_DISPLAY: ${ALLOW_PUBLIC_RSS_DISPLAY:-false}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
       PITCHIQ_RATE_LIMIT_PER_MIN: "120"
     volumes:
       - ./pitchiq/data:/app/pitchiq/data
