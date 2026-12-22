@@ -6,8 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install runtime dependencies cleanly
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# Install runtime dependencies cleanly and apply OS security patches
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     libgomp1 \
     curl \
     && rm -rf /var/lib/apt/lists/*
