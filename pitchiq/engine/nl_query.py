@@ -35,7 +35,10 @@ class PitchIQQueryEngine:
         """
         Executes parameterized SQL query in strict read-only mode.
         """
-        clean_query = sql_query.strip().rstrip(";")
+        # Strip SQL block and line comments before safety validation to prevent comment obfuscation
+        stripped_comments = re.sub(r"/\*.*?\*/", " ", sql_query or "", flags=re.DOTALL)
+        stripped_comments = re.sub(r"--[^\r\n]*", " ", stripped_comments)
+        clean_query = stripped_comments.strip().rstrip(";")
         upper = clean_query.upper()
 
         # Reject multi-statement queries to prevent injection chaining

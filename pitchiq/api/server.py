@@ -5,6 +5,7 @@ live health/metrics monitoring, manual scorer endpoints, and natural language qu
 """
 
 import os
+import hmac
 import json
 import time
 import logging
@@ -96,9 +97,23 @@ _RATE_BUCKETS: Dict[str, deque] = defaultdict(deque)
 if os.path.exists(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+def _is_valid_api_key(provided_key: str, configured_keys: List[str]) -> bool:
+    """Constant-time API key comparison to prevent timing side-channels."""
+    if not provided_key or not configured_keys:
+        return False
+    return any(hmac.compare_digest(provided_key, k) for k in configured_keys)
+
+
+def _extract_auth_policy() -> tuple[List[str], bool]:
+    configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
+    is_prod = os.getenv("PITCHIQ_ENV", "development").lower() == "production"
+    require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes") or is_prod
+    return configured_keys, require_key
+
+
 @app.middleware("http")
 async def audit_log_middleware(request: Request, call_next):
-    """Enforces API key auth & rate limiting across all /v1/* and /api/* routes (except /api/legal)."""
+    """Enforces API key auth, rate limiting, and HTTP security headers across all /v1/* and /api/* routes."""
     t0 = time.time()
     path = request.url.path
     client_host = request.client.host if request.client else "unknown"
@@ -107,16 +122,14 @@ async def audit_log_middleware(request: Request, call_next):
         path.startswith("/api") and path not in ("/api/legal", "/api/auth/session")
     )
     if is_protected_surface:
-        configured_keys = [k.strip() for k in os.getenv("PITCHIQ_API_KEYS", "").split(",") if k.strip()]
-        is_prod = os.getenv("PITCHIQ_ENV", "development").lower() == "production"
-        require_key = os.getenv("PITCHIQ_REQUIRE_API_KEY", "false").lower() in ("1", "true", "yes") or is_prod
+        configured_keys, require_key = _extract_auth_policy()
         provided_key = request.headers.get("X-API-Key", "").strip()
         if not provided_key:
             auth_hdr = request.headers.get("Authorization", "")
             if auth_hdr.lower().startswith("bearer "):
                 provided_key = auth_hdr[7:].strip()
 
-        if (configured_keys or require_key) and (not configured_keys or provided_key not in configured_keys):
+        if (configured_keys or require_key) and not _is_valid_api_key(provided_key, configured_keys):
             return JSONResponse(status_code=401, content={"detail": "Invalid or missing API key."})
 
         rate_limit = int(os.getenv("PITCHIQ_RATE_LIMIT_PER_MIN", "120"))
@@ -135,6 +148,12 @@ async def audit_log_middleware(request: Request, call_next):
             dq.append(now)
 
     response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=()")
+    if path.startswith("/v1") or path.startswith("/api"):
+        response.headers.setdefault("Cache-Control", "no-store")
     latency_ms = round((time.time() - t0) * 1000.0, 2)
     if path.startswith("/v1") or path.startswith("/api") or path in ("/health", "/metrics"):
         entry = {
@@ -438,6 +457,19 @@ a{color:#34d399}</style></head><body>
 # WebSocket Real-Time Endpoint
 @app.websocket("/ws/live")
 async def websocket_live_endpoint(websocket: WebSocket):
+    configured_keys, require_key = _extract_auth_policy()
+    if configured_keys or require_key:
+        ws_key = (
+            websocket.headers.get("X-API-Key", "").strip()
+            or websocket.query_params.get("api_key", "").strip()
+        )
+        if not ws_key:
+            auth_hdr = websocket.headers.get("Authorization", "")
+            if auth_hdr.lower().startswith("bearer "):
+                ws_key = auth_hdr[7:].strip()
+        if not _is_valid_api_key(ws_key, configured_keys):
+            await websocket.close(code=1008)
+            return
     await live_feed.connect(websocket)
     try:
         while True:
@@ -830,9 +862,13 @@ async def save_coach_profile(req: AcademyProfileRequest):
     saved = runtime_store.save_academy_profile(req.model_dump() if hasattr(req, "model_dump") else req.dict())
     return {"success": True, "academy_profile": saved}
 
+MAX_IMPORT_BYTES = 5 * 1024 * 1024  # 5 MB upload ceiling
+
 @app.post("/api/coach/import")
 async def import_coach_match(req: MatchImportRequest):
     """Imports historical Cricsheet JSON or ball-by-ball CSV match data into SQLite."""
+    if len(req.content.encode("utf-8", errors="ignore")) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Import payload exceeds 5 MB limit.")
     try:
         res = import_match_payload(
             content=req.content,
@@ -846,6 +882,17 @@ async def import_coach_match(req: MatchImportRequest):
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    # Immediately update fast online Bayesian priors with the newly imported match deliveries
+    try:
+        fast_stats = continuous_learner.adapt_from_runtime_matches(match_ids=[res.get("match_id")])
+        if fast_stats.get("priors_updated"):
+            simulator.apply_online_priors(fast_stats.get("batter_priors"), fast_stats.get("bowler_priors"))
+        res["fast_learning"] = {
+            "priors_updated": fast_stats.get("priors_updated", 0),
+            "deliveries_processed": fast_stats.get("deliveries_processed", 0),
+        }
+    except Exception:
+        pass
     return {"success": True, **res}
 
 @app.post("/api/coach/demo-pack")
@@ -868,6 +915,8 @@ async def download_coach_backup():
 async def restore_coach_backup(req: BackupRestoreRequest):
     """Restores an academy backup JSON bundle into SQLite."""
     raw = req.bundle if req.bundle is not None else (req.model_dump(exclude_none=True) if hasattr(req, "model_dump") else req.dict(exclude_none=True))
+    if len(json.dumps(raw).encode("utf-8", errors="ignore")) > MAX_IMPORT_BYTES:
+        raise HTTPException(status_code=413, detail="Backup bundle exceeds 5 MB limit.")
     try:
         stats = runtime_store.restore_academy_backup(raw)
     except ValueError as exc:
@@ -1500,9 +1549,17 @@ async def get_timeline_ball_snapshot(ball_seq: int, mode: Optional[str] = None):
 # Autonomous Continuous Learning Endpoints
 @app.post("/api/model/adapt")
 async def trigger_model_adaptation():
-    """Executes incremental daily model adaptation pipeline and hot-reloads booster in memory."""
+    """Executes regression-gated incremental adaptation + online priors and hot-reloads simulator."""
     res = continuous_learner.run_daily_adaptation()
     simulator.load_model()
+    return res
+
+@app.post("/api/model/learn-fast")
+async def trigger_fast_online_learning(match_id: Optional[str] = None):
+    """Updates Bayesian player priors instantaneously from newly scored/imported matches."""
+    res = continuous_learner.adapt_from_runtime_matches(match_ids=[match_id] if match_id else None)
+    if res.get("priors_updated"):
+        simulator.apply_online_priors(res.get("batter_priors"), res.get("bowler_priors"))
     return res
 
 @app.get("/api/model/adaptation-history")

@@ -19,6 +19,9 @@ FORMAT_REGISTRY_JSON = os.path.join(SAVED_DIR, "format_registry.json")
 TEST_WDL_TXT = os.path.join(SAVED_DIR, "test_wdl_model.txt")
 TEST_WDL_META = os.path.join(SAVED_DIR, "test_wdl_meta.json")
 WINPROB_CALIBRATOR_JSON = os.path.join(SAVED_DIR, "winprob_calibrator.json")
+DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
+RUNTIME_PRIORS_JSON = os.path.join(DATA_DIR, "runtime_priors.json")
+ADAPTED_MODEL_TXT = os.path.join(DATA_DIR, "adapted_ball_outcome_model.txt")
 
 class PitchIQSimulator:
     def __init__(self):
@@ -48,6 +51,17 @@ class PitchIQSimulator:
         }
         self.baseline_probs = np.array([0.30, 0.37, 0.06, 0.005, 0.11, 1e-6, 0.05, 0.05, 0.054])
         self.load_model()
+
+    def apply_online_priors(
+        self,
+        batter_priors: Optional[Dict[str, Dict[str, float]]] = None,
+        bowler_priors: Optional[Dict[str, Dict[str, float]]] = None,
+    ) -> None:
+        """Hot-updates in-memory player priors after fast online Bayesian learning."""
+        if isinstance(batter_priors, dict):
+            self.batter_priors.update(batter_priors)
+        if isinstance(bowler_priors, dict):
+            self.bowler_priors.update(bowler_priors)
 
     def _load_bundle(self, model_path: str, meta_path: Optional[str]) -> Optional[Dict[str, Any]]:
         """Loads a single format LightGBM booster and its paired metadata dict."""
@@ -91,6 +105,24 @@ class PitchIQSimulator:
                     priors = json.load(f)
                     self.batter_priors = priors.get("batters", {})
                     self.bowler_priors = priors.get("bowlers", {})
+
+            if os.path.exists(RUNTIME_PRIORS_JSON):
+                try:
+                    with open(RUNTIME_PRIORS_JSON, "r", encoding="utf-8") as f:
+                        rt_priors = json.load(f)
+                    self.apply_online_priors(rt_priors.get("batters"), rt_priors.get("bowlers"))
+                except Exception:
+                    pass
+
+            if os.path.exists(ADAPTED_MODEL_TXT):
+                try:
+                    adapted_b = lgb.Booster(model_file=ADAPTED_MODEL_TXT)
+                    self.model = adapted_b
+                    for k in ("IPL", "T20"):
+                        if k in self.format_bundles:
+                            self.format_bundles[k]["booster"] = adapted_b
+                except Exception:
+                    pass
 
             if os.path.exists(MULTIFORMAT_PRIORS_JSON):
                 with open(MULTIFORMAT_PRIORS_JSON, "r", encoding="utf-8") as f:
