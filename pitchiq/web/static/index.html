@@ -3775,11 +3775,18 @@
     }
 
     async function swapScorerStrike() {
+      const batEl = document.getElementById('scorer-batter');
+      const nonEl = document.getElementById('scorer-non-striker');
+      if (batEl && nonEl) {
+        const tmp = batEl.value;
+        batEl.value = nonEl.value;
+        nonEl.value = tmp;
+      }
       try {
         const res = await fetch('/api/scorer/swap-strike', { method: 'POST' });
         const data = await res.json();
         if (data.success) {
-          await refreshScorerScorecard(true);
+          await refreshScorerScorecard(false);
         }
       } catch (e) {
         console.error('swapScorerStrike failed:', e);
